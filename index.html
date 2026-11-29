@@ -38,6 +38,7 @@ h1,h2,p,dl,dd,ul{margin:0}
 .navigation .premium-nav{color:var(--gold);border:1px solid #ae86554e;margin-left:8px;background:#b68b4210}
 .icon-button{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:9px;color:var(--muted);flex:none}
 .icon-button:hover{background:#c19df52b;color:white}
+.top-controls{display:flex;align-items:center;gap:6px}.language-toggle{font:inherit;font-size:13px;white-space:nowrap;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}.language-toggle:hover{border-color:var(--lavender)}
 .menu-toggle{display:none}
 .home{position:relative;isolation:isolate}
 .hero-art{position:absolute;z-index:-1;inset:0 0 auto;height:650px;background:linear-gradient(0deg,var(--bg),transparent 57%),linear-gradient(90deg,#0c0c19b0 0%,#0c0c194d 44%,transparent 77%),url("./dream-sky.webp") center 42%/cover no-repeat,radial-gradient(ellipse at 78% 24%,#604374,#131123 55%,#0c0c19);pointer-events:none}
@@ -170,14 +171,17 @@ dialog .actions{justify-content:flex-end}
 <body>
   <div class="shell">
     <header class="topbar"><div class="top-inner">
-      <a class="brand" href="#home" aria-label="몽몽이 홈"><span class="brand-icon"><img src="./mongmongi-mascot.webp" alt=""></span><span class="brand-word">몽몽이 <small>MONGMONG AI</small></span></a>
+      <a class="brand" href="#home" aria-label="몽몽이 홈"><span class="brand-icon"><img src="./mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
       <nav class="navigation" aria-label="주 메뉴" id="navigation">
         <a href="#home">꿈 해몽</a><a href="#dictionary">꿈 사전</a>
       </nav>
-      <button class="icon-button menu-toggle" id="menu-toggle" aria-label="메뉴 열기" aria-expanded="false">☰</button>
+      <div class="top-controls">
+        <button class="language-toggle" type="button" data-action="language" lang="en">English</button>
+        <button class="icon-button menu-toggle" id="menu-toggle" aria-label="메뉴 열기" aria-expanded="false">☰</button>
+      </div>
     </div></header>
     <main id="content" tabindex="-1"></main>
-    <footer class="footer"><div class="site-width spread"><span>몽몽이 <b>MONGMONG AI</b></span><div class="footer-right"><p>회원가입 없이 이용하는 예시 꿈 해몽</p><button class="text-button legacy-delete" data-action="clear-legacy">이전 저장 기록 삭제</button></div></div></footer>
+    <footer class="footer"><div class="site-width spread"><span><span data-brand-name>몽몽이</span> <b>MONGMONG AI</b></span><div class="footer-right"><p>회원가입 없이 이용하는 예시 꿈 해몽</p><button class="text-button legacy-delete" data-action="clear-legacy">이전 저장 기록 삭제</button></div></div></footer>
   </div>
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
@@ -523,6 +527,88 @@ const extraSymbols=`동물|강아지|개,반려견|강아지가 다가온 장면
 const symbols=[...baseSymbols.map(symbol=>({...symbol,category:baseCategories[symbol.name],aliases:""})),...extraSymbols];
 const categories=["전체","동물","자연·날씨","사람·관계","장소","행동·사건","물건·기호","몸·감각","음식","탈것"];
 const moods=[["😌","평온함"],["😊","기쁨"],["😟","불안함"],["😨","두려움"],["😢","슬픔"],["😮","놀라움"]];
+const englishSymbols = [
+ ["바다","자연·날씨","Ocean","ocean,sea,wave,waves,beach","Think about whether the water felt calm or overwhelming. That contrast can help you name how you felt in the dream.","I walked by the ocean in the moonlight. The sound of the waves felt peaceful.","≈"],
+ ["뱀","동물","Snake","snake,snakes,serpent","Notice whether you watched the snake, moved away, or approached it. That response may bring a recent change or concern to mind.","I saw a small snake on a forest path and watched it from a distance.","♧"],
+ ["하늘을 나는 꿈","행동·사건","Flying","fly,flying,flew,in flight","Flying can bring up feelings of freedom or a wish to get away. Think about whether you could choose where to go.","I flew above the clouds. Looking down felt exciting and a little scary.","✦"],
+ ["이빨이 빠지는 꿈","몸·감각","Losing teeth","losing teeth,tooth fell,teeth fell,teeth fall,teeth falling,tooth falling,teeth came out","Think about how it felt when your teeth fell out. Did it bring to mind a situation you could not control?","I looked in the mirror and my teeth fell out one by one. I felt startled.","✧"],
+ ["고양이","동물","Cat","cat,cats,kitten,kittens","A cat might bring independence, curiosity, or closeness to mind. Notice whether it approached you or kept its distance.","A cat watched me from the window and then climbed into my lap.","♡"],
+ ["쫓기는 꿈","행동·사건","Being chased","chase,chased,chasing,pursued,running away","Recall what you were trying to reach or avoid. Think about whether that feeling resembles a situation in waking life.","Someone chased me down a dark alley. I found a door, but it would not open.","↝"],
+ ["달","자연·날씨","Moon","moon,moonlight,full moon,crescent","Notice how the moonlight changed the scene. It might bring a period of waiting or a recurring feeling to mind.","A huge moon filled the window and its light spilled across the room.","☾"],
+ ["강아지","동물","Dog","dog,dogs,puppy,puppies","Notice how you felt when the dog approached. The encounter might bring up trust, companionship, or the responsibility of caring for someone.","A friendly dog ran up to me and I stopped to pet it."],
+ ["코끼리","동물","Elephant","elephant,elephants","Recall whether the elephant felt reassuring or imposing. That can help you reflect on how you respond to something powerful.","I saw an elephant crossing a quiet road."],
+ ["새","동물","Bird","bird,birds","Think about where the bird was heading and how watching it made you feel.","A bird flew out of an open window."],
+ ["용","동물","Dragon","dragon,dragons","Notice whether the dragon brought up fear, awe, or both. Consider where you have felt that mix recently.","A dragon circled above me and then landed nearby."],
+ ["무지개","자연·날씨","Rainbow","rainbow,rainbows","Recall what happened just before you saw the rainbow. The change in the scene might remind you of recent relief or hope.","A rainbow appeared after a heavy storm."],
+ ["비","자연·날씨","Rain","rain,raining,downpour","Think about whether the rain felt comforting or isolating and what you did when it began.","I stood in the rain and listened to it hit the pavement."],
+ ["불","자연·날씨","Fire","fire,flames,blaze","Notice whether the fire felt warm or dangerous. Recall what you wanted to protect or move away from.","I sat by a fire and watched the flames."],
+ ["산","자연·날씨","Mountain","mountain,mountains","Think about where you stood on the mountain and whether the climb felt worth the effort.","I climbed a mountain and stopped to look back."],
+ ["할아버지","사람·관계","Grandfather","grandfather,grandpa","Recall what your grandfather said or did, and whether the encounter felt familiar or surprising.","My grandfather and I walked home together."],
+ ["친구","사람·관계","Friend","friend,friends","Think about how it felt to be with your friend. Did the interaction resemble your relationship in waking life?","I met an old friend and we talked for hours."],
+ ["낯선 사람","사람·관계","Stranger","stranger,strangers","Recall what drew your attention to the stranger and whether you wanted to get closer or leave.","A stranger asked me to show them the way."],
+ ["집","장소","Home","home,house,apartment","Notice what felt familiar or out of place. That contrast may bring up a feeling of safety, belonging, or change.","I returned to my childhood home and found a new room."],
+ ["학교","장소","School","school,classroom,exam","Think about what was expected of you and how prepared you felt. Does a current situation bring up a similar feeling?","I went back to school and could not find my classroom."],
+ ["숲","장소","Forest","forest,woods","Recall whether you followed a path or explored freely. Notice how it felt when you could no longer see what lay ahead.","I walked through a quiet forest."],
+ ["추락","행동·사건","Falling","falling,fell,fall down","Recall the moment you started falling. Think about whether you felt fear, surprise, or relief.","I was falling through the air and woke up before I landed."],
+ ["수영","행동·사건","Swimming","swimming,swam,swim","Think about whether swimming felt easy or whether you struggled against the water.","I swam across a lake and watched the shore get closer."],
+ ["열쇠","물건·기호","Key","key,keys","Recall what the key opened, or what you hoped it would open. That detail may bring an opportunity or obstacle to mind.","I found a key with no idea which door it opened."],
+ ["거울","물건·기호","Mirror","mirror,mirrors,reflection","Think about whether the reflection matched what you expected to see and how you reacted.","I looked into a mirror and saw myself as a child."],
+ ["말이 나오지 않는 꿈","몸·감각","Losing your voice","lost my voice,could not speak,couldn't speak,unable to speak","Think about what you wanted to say and who you hoped would hear it.","I tried to speak but no sound came out."],
+ ["과일","음식","Fruit","fruit,apple,apples,orange,oranges","Recall how the fruit looked and whether you wanted to eat it, keep it, or share it.","I picked an apple from a tree and shared it."],
+ ["기차","탈것","Train","train,trains,railway","Think about whether you chose the destination and how you felt about where the train was taking you.","I rode a train past towns I had never seen."],
+ ["자동차","탈것","Car","car,cars,driving,drove","Recall who was driving and whether you felt able to choose the route.","I drove down a road I did not recognize."],
+ ["비행기","탈것","Airplane","airplane,airplanes,aeroplane,plane,planes","Notice whether you were leaving, arriving, or waiting, and how you felt about the journey.","I boarded an airplane just before takeoff."]
+].map(([koreanName,category,name,aliases,description,prompt,mark="✧"])=>({
+ koreanName,category,name,aliases,description,prompt,mark,
+ pattern:new RegExp("\\b(?:"+aliases.replaceAll(",","|")+")\\b","i")
+}));
+const symbolPairs=englishSymbols.map(english=>({
+ english,korean:symbols.find(symbol=>symbol.name===english.koreanName)
+}));
+const englishByKorean=new Map(symbolPairs.map(({english,korean})=>[korean.name,english]));
+const koreanByEnglish=new Map(symbolPairs.map(({english,korean})=>[english.name,korean]));
+const languageKey="mongmongi.language";
+let language="ko";
+try {if(localStorage.getItem(languageKey)==="en")language="en"} catch {}
+const t=(ko,en)=>language==="en"?en:ko;
+const currentSymbols=()=>t(symbols,englishSymbols);
+const locale=()=>t("ko-KR","en-US");
+const formatCount=count=>count.toLocaleString(locale());
+const wordCount=count=>t(formatCount(count)+"개",formatCount(count)+" words");
+const moodNames={"평온함":"Calm","기쁨":"Joy","불안함":"Anxiety","두려움":"Fear","슬픔":"Sadness","놀라움":"Surprise"};
+const categoryNames={"전체":"All","동물":"Animals","자연·날씨":"Nature & weather","사람·관계":"People & relationships","장소":"Places","행동·사건":"Actions & events","물건·기호":"Objects & signs","몸·감각":"Body & senses","음식":"Food","탈것":"Transportation"};
+const moodLabel=name=>t(name,moodNames[name]);
+function interpretEnglish(input){
+ const selected=input.word&&input.text.includes(input.word)?input.word:"";
+ const entry=englishSymbols.find(s=>s.name===selected)??englishByKorean.get(selected);
+ const matched=symbolPairs.filter(({english,korean})=>english!==entry&&(english.pattern.test(input.text)||korean.pattern.test(input.text)))
+  .slice(0,selected?7:8).map(({english})=>english);
+ if(selected){
+  if(entry||!matched.some(s=>s.pattern.test(selected))){
+   matched.unshift(entry??{name:selected,description:"Recall what this detail looked like and how you felt when it appeared."});
+  }
+ }
+ const motif=matched[0]?.name;
+ const scene=motif?`“${motif}”`:"the scene you remember most clearly";
+ const feelings=input.moods.map(m=>moodNames[m].toLowerCase()).join(", ")||"the feeling that stayed with you after waking";
+ return {
+  summary:input.text.length>220?input.text.slice(0,220)+"…":input.text,
+  overview:`Start with ${scene}. Think about a recent experience that brought up similar feelings: ${feelings}.`,
+  elements:matched.map(({name,description})=>({name,description})),
+  tags:matched.map(({name})=>name),
+  traditional:`In folk dream interpretation, a striking image such as ${scene} can suggest a period of change. The details of the dream shape how people read the image.`,
+  psychological:`Dreams can mix recent memories with familiar feelings. Think about whether the feeling you had during ${scene} has come up in daily life.`,
+  areas:[
+   ["Money","Notice how you have felt about spending or saving lately."],
+   ["Business","Think about a decision you are making between a familiar option and a new one."],
+   ["Work","Recall a recent moment at work that stayed on your mind."],
+   ["Romance","Think about a moment in the dream when you wanted to get closer or have more space."],
+   ["Relationships","Compare how you felt when you were alone in the dream and when others were there."]
+  ],
+  message:motif?`Write down one word for how you feel when you remember ${scene}.`:"Write down the scene that stayed with you and take a moment to notice how it felt."
+ };
+}
+
 const key="dream-gyeol.records.v1";
 const pages=["home","dictionary","result"];
 const state={dream:"",moods:[],active:null,search:"",category:"전체",shown:24,answers:[],recognition:null,
@@ -534,13 +620,14 @@ const dateKey=value=>{const d=new Date(value);return [d.getFullYear(),String(d.g
 const chip=(label,attrs="")=>`<button type="button" class="chip" ${attrs}>${label}</button>`;
 const panel=(title,content)=>`<section class="panel result-panel"><h2>${title}</h2>${content}</section>`;
 const intro=(title,description)=>`<header class="page-intro"><span class="section-icon">✦</span><h1>${title}</h1><p>${description}</p></header>`;
-const ad=()=>'<aside class="ad-slot" aria-label="광고 영역"><span>ADVERTISEMENT</span></aside>';
+const ad=()=>`<aside class="ad-slot" aria-label="${t("광고 영역","Advertisement")}"><span>ADVERTISEMENT</span></aside>`;
 function notice(message){const box=document.querySelector("#toast");box.textContent=message;box.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>box.hidden=true,4000)}
 function interpret(input){
+ if(language==="en")return interpretEnglish(input);
  const selected=input.word&&input.text.includes(input.word)?input.word:"";
- const matched=symbols.filter(s=>s.name!==selected&&s.pattern.test(input.text)).slice(0,selected?7:8);
+ const entry=symbols.find(s=>s.name===selected)??koreanByEnglish.get(selected);
+ const matched=symbols.filter(s=>s!==entry&&(s.pattern.test(input.text)||englishByKorean.get(s.name)?.pattern.test(input.text))).slice(0,selected?7:8);
  if(selected) {
-  const entry=symbols.find(s=>s.name===selected);
   matched.unshift(entry??{name:selected,description:`꿈에서 ‘${selected}’의 모습이 어땠는지 떠올려 보세요. 그 순간의 감정과 비슷한 느낌을 최근에 경험했는지 살펴볼 수 있어요.`});
  }
  const people=[...new Set(input.text.match(/친구|가족|엄마|어머니|아빠|아버지|연인|동료|낯선 사람|누군가/g)||[])],motif=matched[0]?.name||"가장 선명한 장면",feeling=input.moods.join(", ")||"깨어난 뒤 가장 선명했던 감정";
@@ -553,34 +640,54 @@ function navigate(view){
  window.scrollTo(0,0);
 }
 function details(items){return `<dl class="details">${items.map(([name,text])=>`<div><dt>${esc(name)}</dt><dd>${esc(text)}</dd></div>`).join("")}</dl>`}
+function renderChrome(){
+ document.documentElement.lang=language;
+ document.title=t("몽몽이 | 당신의 밤이 남긴 이야기","Mongmongi | The story your night left behind");
+ document.querySelector('meta[name="description"]').content=t("몽몽이에서 회원가입 없이 꿈을 입력하고 예시 해몽을 확인해 보세요.","Explore example dream interpretations with Mongmongi. No account needed.");
+ for(const name of document.querySelectorAll("[data-brand-name]"))name.textContent=t("몽몽이","Mongmongi");
+ document.querySelector(".brand").setAttribute("aria-label",t("몽몽이 홈","Mongmongi home"));
+ const nav=document.querySelector("#navigation");
+ nav.setAttribute("aria-label",t("주 메뉴","Main menu"));
+ nav.querySelector('[href="#home"]').textContent=t("꿈 해몽","Interpret a dream");
+ nav.querySelector('[href="#dictionary"]').textContent=t("꿈 사전","Dream dictionary");
+ document.querySelector(".footer-right p").textContent=t("회원가입 없이 이용하는 예시 꿈 해몽","Example dream interpretations with no account needed");
+ document.querySelector(".legacy-delete").textContent=t("이전 저장 기록 삭제","Delete older dream records");
+ const toggle=document.querySelector('[data-action="language"]');
+ toggle.lang=t("en","ko");
+ toggle.textContent=t("English","한국어");
+}
 function render(){
  const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"home";
- document.querySelector("#navigation").classList.remove("expanded");document.querySelector("#menu-toggle").setAttribute("aria-expanded","false");
+ document.querySelector("#navigation").classList.remove("expanded");
+ const menu=document.querySelector("#menu-toggle");
+ menu.setAttribute("aria-expanded","false");
+ menu.setAttribute("aria-label",t("메뉴 열기","Open menu"));
+ menu.textContent="☰";
  document.querySelectorAll(".navigation a").forEach(a=>a.setAttribute("aria-current",a.hash==="#"+view?"page":"false"));
  root.className=view==="home"?"home":"inner";
- if(view==="home")root.innerHTML=`<div class="hero-art"></div><section class="hero site-width"><img class="hero-mascot" src="./mongmongi-mascot.webp" alt="라벤더 수면모를 쓴 골든리트리버 몽몽이"><div class="kicker">✦ 꿈을 기록하고, 마음을 읽다</div><h1>당신의 밤이 남긴<br><em>이야기</em></h1><p>흐릿해지기 전에, 오늘의 꿈을 들려주세요.<br>꿈속 장면과 감정에 담긴 의미를 함께 살펴봐요.</p></section><div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">어떤 꿈을 꾸셨나요?</label></h2><p>기억나는 장면, 사람, 감정을 자유롭게 적어보세요.</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="2000" placeholder="예. 달빛이 비치는 바다를 걷고 있었어요. 이상하게 마음이 편안했어요.">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ 음성 입력</button><button class="voice-button" type="button" data-action="sample-random">예시 입력</button></div><span id="counter">${state.dream.length} / 2,000</span></div></div><p class="error" id="dream-error" role="alert" hidden>기억나는 꿈의 장면을 입력해 주세요.</p><fieldset class="moods"><legend>꿈속에서 어떤 감정을 느꼈나요? <span>선택 · 복수 가능</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+name,`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit">✦ AI 꿈 해석하기</button><p class="composer-note">♧ 회원가입 없이 바로 확인해요. 꿈은 저장하지 않아요.</p></form><section class="popular"><div class="spread"><h2>✧ 인기 꿈 해몽 키워드</h2><a class="text-button" href="#dictionary">꿈 사전 보기 ›</a></div><div class="chips">${symbols.slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${ad()}</div>`;
- if(view==="result"){const a=state.active;if(!a){root.innerHTML=intro("꿈 해몽 결과","꿈을 입력하면 예시 해몽을 볼 수 있어요.")+`<button class="primary" data-action="goto" data-view="home">꿈 입력하기</button>`;return}
- const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ 꿈 입력으로 돌아가기</button>`+intro("몽몽이가 읽은 당신의 꿈","입력한 키워드와 감정으로 구성한 예시 해몽이에요. 미래 예측과 심리 진단은 제공하지 않아요.")+`<div class="result-grid">`+panel("꿈의 핵심 내용",`<p class="preserve">${esc(r.summary)}</p><div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(m)}</span>`).join("")}</div>`)+panel("전반적인 상징 해석",`<p>${esc(r.overview)}</p>`)+panel("주요 등장 요소",r.elements.length?details(r.elements.map(x=>[x.name,x.description])):"<p>가장 선명한 장소나 인물을 더 적어 보세요.</p>")+`<div class="split">`+panel("전통 해몽",`<p>${esc(r.traditional)}</p>`)+panel("현대 심리학적 관점",`<p>${esc(r.psychological)}</p>`)+`</div>`+panel("삶의 영역별로 살펴보기",details(r.areas))+panel("오늘의 메시지",`<p class="message">${esc(r.message)}</p>`)+panel("꿈에 대해 더 물어보기",`<p>궁금한 장면을 질문하면 예시 답변을 보여드려요.</p><ul class="answers">${state.answers.map(x=>`<li><strong>${esc(x.question)}</strong><p>${esc(x.answer)}</p></li>`).join("")}</ul><form id="question-form" class="inline-form"><input name="question" maxlength="300" required aria-label="추가 질문" placeholder="예. 바다는 어떤 의미인가요?"><button class="secondary">질문하기</button></form>`)+`</div><div class="actions"><button class="primary" data-action="goto" data-view="home">다른 꿈 해몽하기</button><button class="secondary" data-action="share">해몽 공유</button></div>${ad()}`; }
+ if(view==="home")root.innerHTML=`<div class="hero-art"></div><section class="hero site-width"><img class="hero-mascot" src="./mongmongi-mascot.webp" alt="${t("라벤더 수면모를 쓴 골든리트리버 몽몽이","Mongmongi, a golden retriever in a lavender nightcap")}"><div class="kicker">✦ ${t("꿈을 기록하고, 마음을 읽다","Remember your dreams and explore how they felt")}</div><h1>${t("당신의 밤이 남긴","The story your night")}<br>${t("<em>이야기</em>","<em>left behind</em>")}</h1><p>${t("흐릿해지기 전에, 오늘의 꿈을 들려주세요.","Tell us what you dreamed before the details fade.")}<br>${t("꿈속 장면과 감정에 담긴 의미를 함께 살펴봐요.","Explore the feelings and scenes you remember.")}</p></section><div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${t("어떤 꿈을 꾸셨나요?","What did you dream about?")}</label></h2><p>${t("기억나는 장면, 사람, 감정을 자유롭게 적어보세요.","Describe any scenes, people, or feelings you remember.")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="2000" placeholder="${t("예. 달빛이 비치는 바다를 걷고 있었어요. 이상하게 마음이 편안했어요.","For example, I walked by the ocean in the moonlight and felt surprisingly calm.")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${t("음성 입력","Voice input")}</button><button class="voice-button" type="button" data-action="sample-random">${t("예시 입력","Try an example")}</button></div><span id="counter">${state.dream.length} / 2,000</span></div></div><p class="error" id="dream-error" role="alert" hidden>${t("기억나는 꿈의 장면을 입력해 주세요.","Enter a scene you remember from your dream.")}</p><fieldset class="moods"><legend>${t("꿈속에서 어떤 감정을 느꼈나요?","How did you feel in the dream?")} <span>${t("선택 · 복수 가능","Optional · Select any")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit">✦ ${t("AI 꿈 해석하기","Interpret my dream")}</button><p class="composer-note">♧ ${t("회원가입 없이 바로 확인해요. 꿈은 저장하지 않아요.","No account needed. Your dream is not saved.")}</p></form><section class="popular"><div class="spread"><h2>✧ ${t("인기 꿈 해몽 키워드","Popular dream symbols")}</h2><a class="text-button" href="#dictionary">${t("꿈 사전 보기","Browse the dream dictionary")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${ad()}</div>`;
+ if(view==="result"){const a=state.active;if(!a){root.innerHTML=intro(t("꿈 해몽 결과","Dream interpretation"),t("꿈을 입력하면 예시 해몽을 볼 수 있어요.","Enter a dream to see an example interpretation."))+`<button class="primary" data-action="goto" data-view="home">${t("꿈 입력하기","Enter a dream")}</button>`;return}
+ const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${t("꿈 입력으로 돌아가기","Back to your dream")}</button>`+intro(t("몽몽이가 읽은 당신의 꿈","Your dream, interpreted by Mongmongi"),t("입력한 키워드와 감정으로 구성한 예시 해몽이에요. 미래 예측과 심리 진단은 제공하지 않아요.","This example interpretation uses your keywords and feelings. It cannot predict the future or provide a diagnosis."))+`<div class="result-grid">`+panel(t("꿈의 핵심 내용","Dream summary"),`<p class="preserve">${esc(r.summary)}</p><div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(t("전반적인 상징 해석","Overall interpretation"),`<p>${esc(r.overview)}</p>`)+panel(t("주요 등장 요소","Key symbols"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):t("<p>가장 선명한 장소나 인물을 더 적어 보세요.</p>","<p>Try describing the place or person you remember most clearly.</p>"))+`<div class="split">`+panel(t("전통 해몽","Traditional interpretation"),`<p>${esc(r.traditional)}</p>`)+panel(t("현대 심리학적 관점","Psychological perspective"),`<p>${esc(r.psychological)}</p>`)+`</div>`+panel(t("삶의 영역별로 살펴보기","Reflect on areas of your life"),details(r.areas))+panel(t("오늘의 메시지","Today's reflection"),`<p class="message">${esc(r.message)}</p>`)+panel(t("꿈에 대해 더 물어보기","Ask about your dream"),`<p>${t("궁금한 장면을 질문하면 예시 답변을 보여드려요.","Ask about a scene to get a reflection prompt.")}</p><ul class="answers">${state.answers.map(x=>`<li><strong>${esc(x.question)}</strong><p>${esc(x.answer)}</p></li>`).join("")}</ul><form id="question-form" class="inline-form"><input name="question" maxlength="300" required aria-label="${t("추가 질문","Follow-up question")}" placeholder="${t("예. 바다는 어떤 의미인가요?","For example, what might the ocean mean?")}"><button class="secondary">${t("질문하기","Ask")}</button></form>`)+`</div><div class="actions"><button class="primary" data-action="goto" data-view="home">${t("다른 꿈 해몽하기","Interpret another dream")}</button><button class="secondary" data-action="share">${t("해몽 공유","Share interpretation")}</button></div>${ad()}`; }
  if(view==="dictionary") {
-  root.innerHTML=intro("꿈 해몽 사전","꿈속에 나온 단어를 검색하거나 초성으로 찾아보세요.")+`
-   <label class="search">⌕ <input type="search" id="symbol-search" aria-label="상징 검색" value="${esc(state.search)}" placeholder="코끼리, 할아버지, 무지개 등 검색"></label>
-   <div class="word-scope" aria-label="검색 범위">
-    <button class="chip" data-action="word-mode" data-mode="symbols">상징 해몽</button>
-    <button class="chip" data-action="word-mode" data-mode="all">전체 단어
-     ${window.mongmongiWordData?window.mongmongiWordData.total.toLocaleString("ko-KR")+"개":""}</button>
+  root.innerHTML=intro(t("꿈 해몽 사전","Dream dictionary"),t("꿈속에 나온 단어를 검색하거나 초성으로 찾아보세요.","Search for dream symbols or browse the Korean word index."))+`
+   <label class="search">⌕ <input type="search" id="symbol-search" aria-label="${t("상징 검색","Search symbols")}" value="${esc(state.search)}" placeholder="${t("코끼리, 할아버지, 무지개 등 검색","Try elephant, grandfather, or rainbow")}"></label>
+   <div class="word-scope" aria-label="${t("검색 범위","Search scope")}">
+    <button class="chip" data-action="word-mode" data-mode="symbols">${t("상징 해몽","Symbol interpretations")}</button>
+    <button class="chip" data-action="word-mode" data-mode="all">${t("전체 단어","Korean word index")}
+     ${window.mongmongiWordData?wordCount(window.mongmongiWordData.total):""}</button>
    </div>
-   <section id="symbol-section" aria-label="상징 해몽">
+   <section id="symbol-section" aria-label="${t("상징 해몽","Symbol interpretations")}">
     <div class="dictionary-categories" id="dictionary-categories"></div>
     <p class="dictionary-count" id="dictionary-count" aria-live="polite"></p>
     <div class="dictionary" id="dictionary-list"></div>
     <div id="dictionary-more"></div>
    </section>
    <section class="word-section" id="word-section" aria-labelledby="word-heading" hidden>
-    <h2 id="word-heading">전체 단어 <span id="word-total" class="word-counter"></span></h2>
-    <p class="word-counter">단어의 첫 글자나 초성을 입력하세요. 단어를 누르면 그 장면을 꿈 입력에 담을 수 있어요.</p>
-    <button class="chip" data-action="animal-words" aria-pressed="false">동물 단어만</button>
-    <div id="word-initials" class="word-initials" aria-label="첫 초성">
-     ${wordIndex.initials.map((letter,index)=>chip(letter,`data-action="word-initial" data-initial="${index}" aria-label="${letter} 단어"`)).join("")}
+    <h2 id="word-heading">${t("전체 단어","Korean word index")} <span id="word-total" class="word-counter"></span></h2>
+    <p class="word-counter">${t("단어의 첫 글자나 초성을 입력하세요. 단어를 누르면 그 장면을 꿈 입력에 담을 수 있어요.","Enter the first Korean letter or initial consonant. Select a word to add it to your dream.")}</p>
+    <button class="chip" data-action="animal-words" aria-pressed="false">${t("동물 단어만","Animal words only")}</button>
+    <div id="word-initials" class="word-initials" aria-label="${t("첫 초성","Initial Korean consonant")}">
+     ${wordIndex.initials.map((letter,index)=>chip(letter,`data-action="word-initial" data-initial="${index}" aria-label="${letter} · ${t("단어","Korean words")}"`)).join("")}
     </div>
     <p id="word-status" class="word-counter" role="status" tabindex="-1"></p>
     <div id="word-grid" class="word-grid"></div>
@@ -599,14 +706,15 @@ function renderDictionary(){
  for(const button of document.querySelectorAll('[data-action="word-mode"]')) {
   button.setAttribute("aria-pressed", (button.dataset.mode==="all")===state.wordMode);
  }
- const filtered=symbols.filter(s=>(state.category==="전체"||s.category===state.category)&&(!q||(s.name+" "+s.aliases).toLocaleLowerCase("ko-KR").includes(q)));
- document.querySelector("#dictionary-categories").innerHTML=categories.map(category=>chip(esc(category),`data-action="category" data-name="${esc(category)}" aria-pressed="${state.category===category}"`)).join("");
- document.querySelector("#dictionary-count").textContent=filtered.length.toLocaleString("ko-KR")+"개의 상징 해몽";
- document.querySelector("#dictionary-list").innerHTML=filtered.slice(0,state.shown).map(s=>panel(esc(s.mark)+" "+esc(s.name),`<p>${esc(s.description)}</p><button class="text-button" data-action="sample" data-index="${symbols.indexOf(s)}">이 상징으로 예시 입력 ›</button>`)).join("")||'<div class="empty">검색 결과가 없어요. 다른 단어로 찾아보세요.</div>';
- document.querySelector("#dictionary-more").innerHTML=filtered.length>state.shown?`<button class="secondary more-button" data-action="more">더 보기 (${filtered.length-state.shown}개 남음)</button>`:"";
+ const entries=currentSymbols();
+ const filtered=entries.filter(s=>(state.category==="전체"||s.category===state.category)&&(!q||(s.name+" "+s.aliases).toLocaleLowerCase("ko-KR").includes(q)));
+ document.querySelector("#dictionary-categories").innerHTML=categories.map(category=>chip(esc(t(category,categoryNames[category])),`data-action="category" data-name="${esc(category)}" aria-pressed="${state.category===category}"`)).join("");
+ document.querySelector("#dictionary-count").textContent=t(formatCount(filtered.length)+"개의 상징 해몽",formatCount(filtered.length)+" symbol interpretations");
+ document.querySelector("#dictionary-list").innerHTML=filtered.slice(0,state.shown).map(s=>panel(esc(s.mark)+" "+esc(s.name),`<p>${esc(s.description)}</p><button class="text-button" data-action="sample" data-index="${entries.indexOf(s)}">${t("이 상징으로 예시 입력","Try this symbol")} ›</button>`)).join("")||`<div class="empty">${t("검색 결과가 없어요. 다른 단어로 찾아보세요.","No symbols found. Try a different search.")}</div>`;
+ document.querySelector("#dictionary-more").innerHTML=filtered.length>state.shown?`<button class="secondary more-button" data-action="more">${t(`더 보기 (${filtered.length-state.shown}개 남음)`,`Show more (${filtered.length-state.shown} remaining)`)}</button>`:"";
  clearTimeout(wordSearchTimer);
  const section=document.querySelector("#word-section");
- const showWords=state.wordMode||Boolean(q);
+ const showWords=state.wordMode||(Boolean(q)&&(language==="ko"||/[가-힣ㄱ-ㅎ]/.test(q)));
  section.hidden=!showWords;
  if(showWords) {
   section.querySelector("#word-initials").hidden=Boolean(q)||state.wordAnimals;
@@ -615,8 +723,8 @@ function renderDictionary(){
    button.setAttribute("aria-pressed",Number(button.dataset.initial)===state.wordInitial);
   }
   const total=state.wordAnimals?window.mongmongiWordData?.animals:window.mongmongiWordData?.total;
-  section.querySelector("#word-total").textContent=total?total.toLocaleString("ko-KR")+"개":"";
-  section.querySelector("#word-status").textContent="단어를 불러오는 중이에요.";
+  section.querySelector("#word-total").textContent=total?wordCount(total):"";
+  section.querySelector("#word-status").textContent=t("단어를 불러오는 중이에요.","Loading Korean words…");
   section.querySelector("#word-grid").replaceChildren();
   section.querySelector("#word-pagination").replaceChildren();
   wordSearchTimer=setTimeout(()=>renderWords(q,state.wordAnimals?"animals":state.wordInitial,state.wordPage,section),q?120:0);
@@ -631,24 +739,31 @@ async function renderWords(query,initial,page,section) {
   const result=await wordIndex.find(query,initial,page,pageSize);
   if(!section.isConnected||section.hidden||query!==state.search.trim().normalize("NFC").toLocaleLowerCase("ko-KR")||
    initial!==(state.wordAnimals?"animals":state.wordInitial)||page!==state.wordPage) return;
-  const number=result.total.toLocaleString("ko-KR");
-  status.textContent=result.total?number+"개의 단어":"해당 글자로 시작하는 단어가 없어요.";
+  status.textContent=result.total?t(formatCount(result.total)+"개의 단어",wordCount(result.total)):t("해당 글자로 시작하는 단어가 없어요.","No Korean words start with that query.");
   grid.innerHTML=result.words.map(word=>chip(esc(word),
    `data-action="word-detail" data-word="${esc(word)}"`)).join("");
   const totalPages=Math.ceil(result.total/pageSize);
   if(totalPages>1) navigation.innerHTML=`
-   <button class="secondary" data-action="word-page" data-page="${result.page-1}" ${result.page===0?"disabled":""}>이전</button>
+   <button class="secondary" data-action="word-page" data-page="${result.page-1}" ${result.page===0?"disabled":""}>${t("이전","Previous")}</button>
    <span>${result.page+1} / ${totalPages}</span>
-   <button class="secondary" data-action="word-page" data-page="${result.page+1}" ${result.page+1===totalPages?"disabled":""}>다음</button>`;
+   <button class="secondary" data-action="word-page" data-page="${result.page+1}" ${result.page+1===totalPages?"disabled":""}>${t("다음","Next")}</button>`;
  } catch {
   if(section.isConnected&&!section.hidden&&query===state.search.trim().normalize("NFC").toLocaleLowerCase("ko-KR")) {
-   status.textContent="단어 목록을 불러오지 못했어요.";
-   navigation.innerHTML='<button class="secondary" data-action="word-retry">다시 불러오기</button>';
+   status.textContent=t("단어 목록을 불러오지 못했어요.","Could not load the Korean word list.");
+   navigation.innerHTML=`<button class="secondary" data-action="word-retry">${t("다시 불러오기","Try again")}</button>`;
   }
  }
 }
-function modal(title,body){const d=document.querySelector("#modal");d.innerHTML=`<div class="dialog-heading"><h2 id="modal-title">${title}</h2><button class="icon-button" data-action="close" aria-label="닫기">✕</button></div>${body}`;d.showModal()}
-function followup(q){const r=state.active.result;const related=r.elements.find(x=>q.includes(x.name));if(related)return related.description+" 그 순간의 감정이 꿈이 끝날 때까지 이어졌나요?";if(/반복|또|자주/.test(q))return"같은 장면이 반복된다면 꿈을 꾼 날의 상황과 감정을 나란히 기록해 보세요.";if(/미래|예언|당첨|진단/.test(q))return"꿈을 통해 미래의 결과를 예측하거나 건강 상태를 진단할 수 없어요.";return `‘${r.tags[0]||"가장 선명한 장면"}’을 떠올리며 감정이 달라진 순간이 있었는지 살펴보세요.`}
+function modal(title,body){const d=document.querySelector("#modal");d.innerHTML=`<div class="dialog-heading"><h2 id="modal-title">${title}</h2><button class="icon-button" data-action="close" aria-label="${t("닫기","Close")}">✕</button></div>${body}`;d.showModal()}
+function followup(q){const r=state.active.result;
+ if(language==="en"){
+  const related=r.elements.find(x=>q.toLowerCase().includes(x.name.toLowerCase())||englishSymbols.find(s=>s.name===x.name)?.pattern.test(q));
+  if(related)return related.description+" Did you feel that way for the rest of the dream?";
+  if(/predict|future|diagnos|lottery/i.test(q))return "A dream cannot predict future outcomes or diagnose a health condition.";
+  if(/again|repeat|recurr|often|same dream/i.test(q))return "If the scene keeps recurring, write down what was happening that day and how you felt in the dream.";
+  return r.tags.length?`Think back to “${r.tags[0]}”. Was there a moment when your feelings changed?`:"Think back to the clearest scene. Was there a moment when your feelings changed?";
+ }
+const related=r.elements.find(x=>q.includes(x.name));if(related)return related.description+" 그 순간의 감정이 꿈이 끝날 때까지 이어졌나요?";if(/반복|또|자주/.test(q))return"같은 장면이 반복된다면 꿈을 꾼 날의 상황과 감정을 나란히 기록해 보세요.";if(/미래|예언|당첨|진단/.test(q))return"꿈을 통해 미래의 결과를 예측하거나 건강 상태를 진단할 수 없어요.";return `‘${r.tags[0]||"가장 선명한 장면"}’을 떠올리며 감정이 달라진 순간이 있었는지 살펴보세요.`}
 document.addEventListener("input",event=>{
  if(event.target.id==="dream"){state.dream=event.target.value;document.querySelector("#counter").textContent=state.dream.length+" / 2,000";document.querySelector("#dream-error").hidden=true}
  if(event.target.id==="symbol-search"){state.search=event.target.value;state.shown=24;state.wordPage=0;renderDictionary()}
@@ -664,6 +779,17 @@ document.addEventListener("submit",event=>{
 document.addEventListener("click",async event=>{
  const button=event.target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action;
+ if(action==="language"){
+  if(state.recognition){state.recognition.abort();state.recognition=null}
+  language=t("en","ko");
+  try {localStorage.setItem(languageKey,language)} catch {}
+  if(state.active){
+   state.active.result=interpret(state.active.input);
+   state.answers=state.answers.map(({question})=>({question,answer:followup(question)}));
+  }
+  renderChrome();
+  render();
+ }
  if(action==="goto")navigate(button.dataset.view);
  if(action==="category"){state.category=button.dataset.name;state.shown=24;renderDictionary()}
  if(action==="more"){state.shown+=24;renderDictionary()}
@@ -679,15 +805,15 @@ document.addEventListener("click",async event=>{
  if(action==="word-detail"){
   const word=button.dataset.word;
   const match=symbols.find(s=>s.name===word||s.aliases.split(",").includes(word));
-  const guidance=match?esc(match.description):"이 단어가 나온 장면에서 어떤 일이 있었고 어떤 감정이 들었나요?";
-  modal(esc(word),`<p>${guidance}</p><div class="actions"><button class="primary" data-action="use-word" data-word="${esc(match?.name??word)}">꿈 입력에 담기</button></div>`);
+  const guidance=match&&language==="ko"?esc(match.description):t("이 단어가 나온 장면에서 어떤 일이 있었고 어떤 감정이 들었나요?","What happened when this word appeared in your dream, and how did you feel?");
+  modal(esc(word),`<p>${guidance}</p><div class="actions"><button class="primary" data-action="use-word" data-word="${esc(match?.name??word)}">${t("꿈 입력에 담기","Add to dream")}</button></div>`);
  }
  if(action==="use-word"){
   const word=button.dataset.word;
   const addition=state.dream.includes(word)?"":(state.dream?"\n":"")+word+" ";
   if(state.dream.length+addition.length>2000){
    document.querySelector("#modal").close();
-   notice("꿈 입력 한도는 2,000자예요.");
+   notice(t("꿈 입력 한도는 2,000자예요.","Dream entries are limited to 2,000 characters."));
    return;
   }
   state.selectedWord=word;
@@ -698,19 +824,20 @@ document.addEventListener("click",async event=>{
   dreamInput.focus();
   dreamInput.setSelectionRange(state.dream.length,state.dream.length);
  }
- if(action==="sample-random"){const sample=symbols[Math.floor(Math.random()*symbols.length)];state.dream=sample.prompt;state.selectedWord=sample.name;state.moods=[];render();document.querySelector("#dream").focus()}
- if(action==="clear-legacy")modal("이전 꿈 기록을 삭제할까요?",'<p>이 브라우저에 과거 버전에서 저장한 꿈 기록이 있다면 모두 삭제돼요.</p><div class="actions"><button class="secondary" data-action="close">취소</button><button class="primary danger" data-action="confirm-clear">삭제하기</button></div>');
- if(action==="confirm-clear"){try{localStorage.removeItem(key);document.querySelector("#modal").close();notice("이전 꿈 기록을 삭제했어요.")}catch{notice("브라우저 저장소에 접근할 수 없어요.")}}
- if(action==="sample"){const symbol=symbols[Number(button.dataset.index)];state.dream=symbol.prompt;state.selectedWord=symbol.name;state.moods=[];navigate("home");document.querySelector("#dream").focus()}
+ if(action==="sample-random"){const entries=currentSymbols();const sample=entries[Math.floor(Math.random()*entries.length)];state.dream=sample.prompt;state.selectedWord=sample.name;state.moods=[];render();document.querySelector("#dream").focus()}
+ if(action==="clear-legacy")modal(t("이전 꿈 기록을 삭제할까요?","Delete older dream records?"),`<p>${t("이 브라우저에 과거 버전에서 저장한 꿈 기록이 있다면 모두 삭제돼요.","This removes any dream records saved by an older version in this browser.")}</p><div class="actions"><button class="secondary" data-action="close">${t("취소","Cancel")}</button><button class="primary danger" data-action="confirm-clear">${t("삭제하기","Delete")}</button></div>`);
+ if(action==="confirm-clear"){try{localStorage.removeItem(key);document.querySelector("#modal").close();notice(t("이전 꿈 기록을 삭제했어요.","Older dream records were deleted."))}catch{notice(t("브라우저 저장소에 접근할 수 없어요.","Browser storage is unavailable."))}}
+ if(action==="sample"){const symbol=currentSymbols()[Number(button.dataset.index)];state.dream=symbol.prompt;state.selectedWord=symbol.name;state.moods=[];navigate("home");document.querySelector("#dream").focus()}
  if(action==="mood"){const name=button.dataset.name;state.moods=state.moods.includes(name)?state.moods.filter(x=>x!==name):[...state.moods,name];button.setAttribute("aria-pressed",state.moods.includes(name))}
  if(action==="edit"){state.dream=state.active.input.text;state.selectedWord=state.active.input.word;state.moods=[...state.active.input.moods];navigate("home")}
  if(action==="close")document.querySelector("#modal").close();
- if(action==="share"){const text=["몽몽이 · 예시 해몽",state.active.result.overview,"오늘의 메시지",state.active.result.message].join("\n");try{if(navigator.share)await navigator.share({title:"몽몽이 · 예시 해몽",text});else{await navigator.clipboard.writeText(text);notice("예시 해몽을 복사했어요.")}}catch(error){if(error.name!=="AbortError")notice("공유 기능을 사용할 수 없어요.")}}
- if(action==="voice"){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){notice("이 브라우저에서는 음성 입력을 지원하지 않아요.");return}modal("음성으로 꿈을 입력할까요?",'<p>브라우저에 따라 음성이 인식 서비스로 전송될 수 있어요.</p><div class="actions"><button class="secondary" data-action="close">취소</button><button class="primary" data-action="voice-start">음성 입력 시작</button></div>')}
- if(action==="voice-start"){document.querySelector("#modal").close();try{const r=new (window.SpeechRecognition||window.webkitSpeechRecognition)();r.lang="ko-KR";r.onresult=e=>{state.dream=(state.dream+" "+Array.from(e.results).map(x=>x[0].transcript).join(" ")).trim().slice(0,2000);document.querySelector("#dream").value=state.dream;document.querySelector("#counter").textContent=state.dream.length+" / 2,000"};r.onerror=()=>notice("음성을 인식하지 못했어요. 마이크 권한을 확인해 주세요.");r.start();state.recognition=r}catch{notice("음성 입력을 시작할 수 없어요.")}}
+ if(action==="share"){const text=[t("몽몽이 · 예시 해몽","Mongmongi · Example dream interpretation"),state.active.result.overview,t("오늘의 메시지","Today's reflection"),state.active.result.message].join("\n");try{if(navigator.share)await navigator.share({title:t("몽몽이 · 예시 해몽","Mongmongi · Example dream interpretation"),text});else{await navigator.clipboard.writeText(text);notice(t("예시 해몽을 복사했어요.","Interpretation copied."))}}catch(error){if(error.name!=="AbortError")notice(t("공유 기능을 사용할 수 없어요.","Sharing is unavailable."))}}
+ if(action==="voice"){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){notice(t("이 브라우저에서는 음성 입력을 지원하지 않아요.","This browser does not support voice input."));return}modal(t("음성으로 꿈을 입력할까요?","Describe your dream by voice?"),`<p>${t("브라우저에 따라 음성이 인식 서비스로 전송될 수 있어요.","Your browser may send your audio to a speech recognition service.")}</p><div class="actions"><button class="secondary" data-action="close">${t("취소","Cancel")}</button><button class="primary" data-action="voice-start">${t("음성 입력 시작","Start voice input")}</button></div>`)}
+ if(action==="voice-start"){document.querySelector("#modal").close();try{const r=new (window.SpeechRecognition||window.webkitSpeechRecognition)();r.lang=locale();r.onresult=e=>{state.dream=(state.dream+" "+Array.from(e.results).map(x=>x[0].transcript).join(" ")).trim().slice(0,2000);const field=document.querySelector("#dream");if(field){field.value=state.dream;document.querySelector("#counter").textContent=state.dream.length+" / 2,000"}};r.onerror=e=>{if(e.error!=="aborted")notice(t("음성을 인식하지 못했어요. 마이크 권한을 확인해 주세요.","Speech was not recognized. Check your microphone permissions."))};r.onend=()=>{if(state.recognition===r)state.recognition=null};r.start();state.recognition=r}catch{notice(t("음성 입력을 시작할 수 없어요.","Could not start voice input."))}}
 });
-document.querySelector("#menu-toggle").addEventListener("click",event=>{const nav=document.querySelector("#navigation"),expanded=nav.classList.toggle("expanded");event.currentTarget.setAttribute("aria-expanded",expanded);event.currentTarget.textContent=expanded?"✕":"☰"});
+document.querySelector("#menu-toggle").addEventListener("click",event=>{const nav=document.querySelector("#navigation"),expanded=nav.classList.toggle("expanded");event.currentTarget.setAttribute("aria-expanded",expanded);event.currentTarget.textContent=expanded?"✕":"☰";event.currentTarget.setAttribute("aria-label",expanded?t("메뉴 닫기","Close menu"):t("메뉴 열기","Open menu"))});
 window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0)});
+renderChrome();
 render();
 
   </script>
