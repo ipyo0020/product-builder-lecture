@@ -99,6 +99,8 @@ textarea::placeholder,input::placeholder{color:#9f98b5}
 .result-panel .message{color:#f0d3aa;font-weight:700}
 .lotto-numbers{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
 .lotto-numbers li{display:grid;place-items:center;width:2.375rem;height:2.375rem;border:1px solid #a88acc;border-radius:50%;background:#37284e;color:#f3e5ff;font-weight:750;font-variant-numeric:tabular-nums}
+.lotto-numbers .lotto-bonus{color:#ffdfa9;border-color:#c69b63;background:#392b27}
+.lotto-numbers .lotto-plus{width:auto;border:0;background:transparent;color:var(--muted)}
 .preserve{white-space:pre-wrap}
 .details>div{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(72px,135px) 1fr;gap:12px}
 .details dt{color:#e4ceff;font-weight:730}
@@ -641,20 +643,22 @@ function dreamLottoNumbers(input){
  for(const char of seed)hash=Math.imul(hash^char.codePointAt(0),16777619);
  const pool=Array.from({length:45},(_,index)=>index+1);
  const numbers=[];
- for(let i=0;i<6;i++){
+ for(let i=0;i<7;i++){
   // Mix the dream hash before drawing each number from the remaining pool.
   hash^=hash<<13;
   hash^=hash>>>17;
   hash^=hash<<5;
   numbers.push(pool.splice((hash>>>0)%pool.length,1)[0]);
  }
- return numbers.sort((a,b)=>a-b);
+ const bonus=numbers.pop();
+ return {numbers:numbers.sort((a,b)=>a-b),bonus};
 }
 function dreamLottoPanel(input){
  const title=t("꿈에서 뽑은 로또 번호","Lotto numbers inspired by your dream");
- const numbers=dreamLottoNumbers(input);
+ const {numbers,bonus}=dreamLottoNumbers(input);
+ const bonusLabel=t("보너스 번호","Bonus number");
  return panel(title,
-  `<ul class="lotto-numbers" role="list" aria-label="${title}">${numbers.map(number=>`<li>${number}</li>`).join("")}</ul>
+  `<ul class="lotto-numbers" role="list" aria-label="${title}">${numbers.map(number=>`<li>${number}</li>`).join("")}<li class="lotto-plus" aria-hidden="true">+</li><li class="lotto-bonus" aria-label="${bonusLabel} ${bonus}" title="${bonusLabel}">${bonus}</li></ul>
   <p>${t("꿈 내용과 선택한 감정으로 만든 재미용 조합이에요. 모든 조합의 당첨 확률은 같아요.","This is a playful combination based on your dream and selected feelings. Every combination has the same odds.")}</p>`);
 }
 function navigate(view){
