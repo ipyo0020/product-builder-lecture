@@ -73,16 +73,25 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   const motif = session => session.result.tags[0] ?? session.result.elements[0]?.name ?? copy('motif');
   const localTime = value => new Intl.DateTimeFormat(getLanguage(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 
+  const manual = read('lottery');
+  if (enabled(manual)) lotteryId=manual;
+
   context().then(info => {
     country = info.country;
     live = info.liveLottery === true;
     if (live && !development) flags.lottery = true;
-    const manual = read('lottery');
-    lotteryId ??= enabled(manual) ? manual : settings.countryGames[country];
+    const regionalGame=settings.countryGames[country];
+    if (lotteryId==null && enabled(regionalGame)) lotteryId=regionalGame;
     const browser = navigator.language?.toLowerCase().split('-')[0];
     if (!read('language') && !supported(location.pathname.split('/')[1]) && !supported(browser)) {
       changeLanguage(country==='KR' && supported('ko') ? 'ko' : supported(settings.defaultLanguage) ? settings.defaultLanguage : 'en',false);
-    } else if (location.hash.slice(1) !== 'result') render();
+    } else {
+      const lotteryBox = root.querySelector('#global-lottery');
+      if (lotteryBox) {
+        lotteryBox.innerHTML = lotteryBody();
+        if (live && enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') void load();
+      }
+    }
   });
 
   async function load(before) {
@@ -136,7 +145,7 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   function lottery() {
     if (!settings.latest) return '';
     if (!flags.lottery && development) return '';
-    if (flags.lottery && enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') queueMicrotask(()=>load());
+    if (flags.lottery && live && enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') queueMicrotask(()=>load());
     return panel(copy('lottery'),`<div id="global-lottery" class="global-controls">${lotteryBody()}</div>`);
   }
 
