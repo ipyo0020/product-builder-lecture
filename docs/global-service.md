@@ -12,7 +12,7 @@
 
 ## Pages 빌드와 데이터 공급처
 
-`npm test`와 `npm run build`를 실행한다. Pages 프로젝트의 루트는 저장소 루트이며 빌드 명령은 `npm run build`, 출력은 `dist`다. Pages가 루트의 `functions/`를 빌드한다. 공개 정적 출력에 서버 코드, 문서 또는 Git 메타데이터를 복사하지 않는다. 로컬에 Wrangler가 설치되어 있으면 `npm run dev -- --binding LOTTERY_LIVE=true`로 API와 시뮬레이션 UI를 실행할 수 있다. 배포 환경의 `LOTTERY_LIVE`는 검토가 끝날 때까지 설정하지 않는다. 첫 방문의 복권 기본값은 한국 Lotto 6/45, 미국 Mega Millions다. 사용자가 저장한 선택을 우선한다. Cloudflare 국가 정보가 제공되지 않으면 브라우저 언어와 수동 복권 선택을 사용한다.
+`npm test`와 `npm run build`를 실행한다. Pages 프로젝트의 루트는 저장소 루트이며 빌드 명령은 `npm run build`, 출력은 `dist`다. Pages가 루트의 `functions/`를 빌드한다. 공개 정적 출력에 서버 코드, 문서 또는 Git 메타데이터를 복사하지 않는다. 로컬에 Wrangler가 설치되어 있으면 `npm run dev -- --binding LOTTERY_LIVE=true`로 API와 시뮬레이션 UI를 실행할 수 있다. 배포 환경의 `LOTTERY_LIVE`는 검토가 끝날 때까지 설정하지 않는다. 첫 방문의 복권 기본값은 한국 Lotto 6/45, 미국 Powerball이다. 사용자가 저장한 선택을 우선한다. Cloudflare 국가 정보가 제공되지 않으면 브라우저 언어와 수동 복권 선택을 사용한다.
 
 - [뉴욕주 Powerball 공개 데이터](https://data.ny.gov/d/d6yy-54nr)와 [뉴욕주 Mega Millions 공개 데이터](https://data.ny.gov/d/5xaw-6ayf)의 SODA JSON API를 사용한다. 식별자는 해당 공급처에서 제공하는 추첨일이다. 검증한 번호 규칙 구간은 Powerball 2015-10-07 이후와 Mega Millions 2017-10-31 이후다. 추첨시간은 [Ohio Lottery 공식 일정](https://www.ohiolottery.com/winning-numbers/drawings/draw-games-schedule)을 기준으로 현지 시간대에서 계산한다.
 - 공개 데이터셋과 [OPEN-NY 이용약관 항목](https://data.ny.gov/dataset/OPEN-NY-Terms-Of-Use/77gx-ii52)을 확인했다. 개발 환경에서 약관 원문 PDF를 가져올 수 없어 상업적 이용과 재게시 범위의 최종 확인은 보류한다. 미국 소스의 운영 활성화 전 약관 원문과 데이터셋별 예외를 확인하고 출처를 계속 표시한다.

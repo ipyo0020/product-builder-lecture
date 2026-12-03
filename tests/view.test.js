@@ -31,8 +31,8 @@ test('browser entry module renders development home, creates a result, and keeps
   assert.match(node('#navigation').innerHTML,/Try the demo/);
   const home=node('#content').innerHTML;
   assert.ok(home.indexOf('id="global-lottery"')<home.indexOf('id="dream-form"'));
-  assert.match(node('#global-lottery').innerHTML,/<option value="mega" selected>/);
-  assert.match(node('#global-lottery').innerHTML,/2026-12-01/);
+  assert.match(node('#global-lottery').innerHTML,/<option value="powerball" selected>/);
+  assert.match(node('#global-lottery').innerHTML,/2026-12-02/);
   location.hash='#demo';
   await dispatch('window:hashchange',node('#content'));
   assert.match(node('#content').innerHTML,/data-action="demo-example"/);
@@ -43,8 +43,7 @@ test('browser entry module renders development home, creates a result, and keeps
   await dispatch('submit',{id:'dream-form',querySelector:node});
   assert.equal(location.hash,'#result');
   assert.match(node('#content').innerHTML,/Dream meaning · Snake/);
-  assert.match(node('#content').innerHTML,/Mega Millions/);
-  assert.match(node('#content').innerHTML,/Mega Ball/);
+  assert.match(node('#content').innerHTML,/Powerball/);
   const text='Why did I see a snake?';
   await dispatch('input',{id:'follow-question',value:text});
   await dispatch('submit',{id:'global-question',elements:{question:{value:text}}});
