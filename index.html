@@ -231,7 +231,7 @@ const formatCount=count=>count.toLocaleString(locale());
 const wordCount=count=>t(formatCount(count)+"개",formatCount(count)+" words");
 const moodLabel=name=>t(name,moodNames[name]);
 const key="dream-gyeol.records.v1";
-const pages=["home","dictionary","result","hall","admin"];
+const pages=["home","dictionary","result","lottery","info","demo","hall","admin"];
 const state={dream:"",moods:[],active:null,search:"",category:"전체",shown:24,answers:[],recognition:null,
  wordMode:false,wordInitial:0,wordAnimals:false,wordPage:0,selectedWord:""};
 let wordSearchTimer;
@@ -260,8 +260,7 @@ function renderChrome(){
  document.querySelector(".brand").setAttribute("aria-label",legacy("text3"));
  const nav=document.querySelector("#navigation");
  nav.setAttribute("aria-label",legacy("text4"));
- nav.querySelector('[href="#home"]').textContent=legacy("text5");
- nav.querySelector('[href="#dictionary"]').textContent=legacy("text6");
+ nav.innerHTML=globalUi.navigation();
  document.querySelector(".footer-right p").textContent=globalUi.flags.interpretation?legacy("text7"):globalUi.copy("aboutBody");
  document.querySelector(".legacy-delete").textContent=legacy("text8");
  const toggle=document.querySelector('[data-action="language"]');
@@ -278,6 +277,16 @@ function render(){
  menu.textContent="☰";
  document.querySelectorAll(".navigation a").forEach(a=>a.setAttribute("aria-current",a.hash==="#"+view?"page":"false"));
  root.className=view==="home"?"home":"inner";
+ if(view==="lottery" || view==="info"){
+  root.innerHTML=view==="lottery"?globalUi.lottery():globalUi.info();
+  return;
+ }
+ if(view==="demo"){
+  if(!globalUi.development){history.replaceState(null,"","#home");render();return}
+  const examples=currentSymbols().slice(0,6);
+  root.innerHTML=globalUi.demo(examples.map((symbol,index)=>chip(esc(symbol.name),`data-action="demo-example" data-index="${index}"`)).join(""));
+  return;
+ }
  if(view==="admin" || view==="hall"){
   root.innerHTML=globalUi.development&&(view==="admin"||globalUi.flags.hall)?globalUi[view]():"";
   if(!root.innerHTML){history.replaceState(null,"","#home");render()}
@@ -446,7 +455,14 @@ document.addEventListener("click",async event=>{
  if(action==="sample-random"){const entries=currentSymbols();const sample=entries[Math.floor(Math.random()*entries.length)];state.dream=sample.prompt;state.selectedWord=sample.name;state.moods=[];render();document.querySelector("#dream").focus()}
  if(action==="clear-legacy")modal(legacy("text68"),`<p>${legacy("text69")}</p><div class="actions"><button class="secondary" data-action="close">${legacy("text70")}</button><button class="primary danger" data-action="confirm-clear">${legacy("text71")}</button></div>`);
  if(action==="confirm-clear"){try{localStorage.removeItem(key);document.querySelector("#modal").close();notice(legacy("text72"))}catch{notice(legacy("text73"))}}
- if(action==="sample"){const symbol=currentSymbols()[Number(button.dataset.index)];state.dream=symbol.prompt;state.selectedWord=symbol.name;state.moods=[];navigate("home");document.querySelector("#dream").focus()}
+ if(action==="sample"||action==="demo-example"){
+  const symbol=currentSymbols()[Number(button.dataset.index)];
+  if(!symbol)return;
+  Object.assign(state,{dream:symbol.prompt,selectedWord:symbol.name,moods:[]});
+  navigate("home");
+  if(action==="demo-example"&&globalUi.flags.interpretation)document.querySelector("#dream-form").requestSubmit();
+  else document.querySelector("#dream").focus();
+ }
  if(action==="mood"){const name=button.dataset.name;state.moods=state.moods.includes(name)?state.moods.filter(x=>x!==name):[...state.moods,name];button.setAttribute("aria-pressed",state.moods.includes(name))}
  if(action==="edit"){state.dream=state.active.input.text;state.selectedWord=state.active.input.word;state.moods=[...state.active.input.moods];navigate("home")}
  if(action==="close")document.querySelector("#modal").close();

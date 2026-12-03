@@ -1,4 +1,6 @@
 export default {
+  homeMenu:'꿈 해몽',
+  demo:'기능 체험', demoIntro:'이 화면의 꿈과 답변은 개발용 예시입니다.', demoDreams:'예시 꿈 해몽', demoResults:'복권 결과와 번호 비교', demoHall:'번호가 일치한 꿈 이야기', demoAdmin:'광고와 기능 설정', menuMore:'서비스 안내', demoSteps:'예시 꿈을 선택한 뒤 해몽 결과에서 추천 질문을 눌러보세요.',
   verifiedDraw:'최근 확인한 당첨번호', verifiedOn:'확인일', latestWinningNumbers:'최신 공식 당첨번호',
   aiComingSoon:'AI 해몽 준비 중',
   searchDictionary:'꿈 사전에서 검색하기',

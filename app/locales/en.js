@@ -1,4 +1,6 @@
 export default {
+  homeMenu:'Interpret a dream',
+  demo:'Try the demo', demoIntro:'Dreams and replies in this preview are simulated.', demoDreams:'Try an example dream', demoResults:'Draw results and number matches', demoHall:'Dreams with matching numbers', demoAdmin:'Ad and feature settings', menuMore:'Service information', demoSteps:'Choose an example dream, then try a suggested question on its result page.',
   verifiedDraw:'Last verified winning numbers', verifiedOn:'Verified on', latestWinningNumbers:'Latest official winning numbers',
   aiComingSoon:'AI interpretation coming soon',
   searchDictionary:'Search the dream dictionary',

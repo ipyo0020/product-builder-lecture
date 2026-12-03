@@ -1,4 +1,4 @@
-export const development = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+export const development = ['localhost','127.0.0.1','[::1]','demo.product-builder-lecture-5sa.pages.dev'].includes(location.hostname);
 export const defaults = Object.freeze({
   languages:true, interpretation:false, followup:false, lucky:false, lottery:false, hall:false,
   adsense:false, rewarded:false, coupang:false, ownAds:false

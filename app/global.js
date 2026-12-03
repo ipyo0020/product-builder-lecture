@@ -227,6 +227,25 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
       `<div class="chips">${Object.entries(articles).map(([slug,variants])=>`<a class="chip" href="/${code}/dictionary/${slug}/">${esc(variants[code==='ko'?0:1][0])}</a>`).join('')}</div>
        ${home?`<div class="actions"><a class="primary" href="#dictionary">${copy('searchDictionary')}</a></div>`:''}`);
   }
+  function navigation() {
+    const links = [['home','homeMenu'],['dictionary','dictionary'],['lottery','lottery'],['info','menuMore']];
+    if (development) links.push(['demo','demo']);
+    return links.map(([route,key])=>`<a href="#${route}">${copy(key)}</a>`).join('');
+  }
+  function info() {
+    const code=getLanguage();
+    const pages=['about','contact','terms','privacy','ads'];
+    return panel(copy('menuMore'),`<div class="chips">${pages.map(key=>`<a class="chip" href="/${code}/${key}/">${copy(key)}</a>`).join('')}${button('cookies','legal','data-key="cookies"')}</div>`);
+  }
+  function demo(examples) {
+    return panel(copy('demo'),`<p>${copy('demoIntro')}</p><h3>${copy('demoDreams')}</h3><p>${copy('demoSteps')}</p><div class="chips">${examples}</div>
+      <div class="global-links">
+        <a class="chip" href="#dictionary">${copy('dictionary')}</a>
+        ${flags.lottery?`<button type="button" class="chip" data-global="demo-lottery">${copy('demoResults')}</button>`:''}
+        ${flags.hall?`<a class="chip" href="#hall">${copy('demoHall')}</a>`:''}
+        <a class="chip" href="#admin">${copy('demoAdmin')}</a>
+      </div>`);
+  }
   function legal() {
     return `<div class="global-links">${['about','contact','terms','privacy','ads','cookies'].map(key=>`<button type="button" class="text-button" data-global="legal" data-key="${key}">${copy(key)}</button>`).join(' ')}
     ${development?`<a href="#admin">${copy('admin')}</a>${flags.hall?' <a href="#hall">'+copy('hall')+'</a>':''}`:''}</div>`;
@@ -334,6 +353,11 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
       dialog.close();
     }
     if (!development) return;
+    if (action==='demo-lottery' && flags.lottery) {
+      if (!enabled(lotteryId)) lotteryId=Object.keys(games).find(enabled);
+      liveStatus='demo';
+      navigate('lottery');
+    }
     if (action==='suggest' && session) {session.question=target.dataset.question;render();prompt(session);}
     if (action==='cancel') cancel(session);
     if (action==='prepare' && session && !session.reward && session.status!=='loading') {
@@ -378,7 +402,7 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, legal, articleLinks, admin, hall, lottery, lucky, question, consent, ads, development,
+  return {otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, legal, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, ads, development,
     initial: async input=>{
       const session=await mockDream.initial({input,interpret,game:flags.lucky&&enabled(lotteryId)?lotteryId:null});
       counts.initialReadings++;

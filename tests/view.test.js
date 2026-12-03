@@ -16,7 +16,7 @@ test('browser entry module renders development home, creates a result, and keeps
     return nodes.get(selector);
   };
   globalThis.location={hostname:'localhost',pathname:'/en/',hash:'#home'};
-  globalThis.window={scrollTo(){},addEventListener(){}};
+  globalThis.window={scrollTo(){},addEventListener:(event,fn)=>handlers.set("window:"+event,[...(handlers.get("window:"+event)??[]),fn])};
   globalThis.history={pushState:(_a,_b,hash)=>{location.hash=hash;}};
   globalThis.document={querySelector:node,querySelectorAll:()=>[],documentElement:{},head:{append(){}},createElement:()=>({}),
     addEventListener:(event,fn)=>handlers.set(event,[...(handlers.get(event)??[]),fn])};
@@ -27,6 +27,14 @@ test('browser entry module renders development home, creates a result, and keeps
   };
   await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
   assert.match(node('#content').innerHTML,/What did you dream about/);
+  assert.match(node('#navigation').innerHTML,/href="#lottery"/);
+  assert.match(node('#navigation').innerHTML,/Try the demo/);
+  location.hash='#demo';
+  await dispatch('window:hashchange',node('#content'));
+  assert.match(node('#content').innerHTML,/data-action="demo-example"/);
+  assert.match(node('#content').innerHTML,/Draw results and number matches/);
+  location.hash='#home';
+  await dispatch('window:hashchange',node('#content'));
   await dispatch('input',{id:'dream',value:'I dreamed about a snake.'});
   await dispatch('submit',{id:'dream-form',querySelector:node});
   assert.equal(location.hash,'#result');
