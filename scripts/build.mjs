@@ -17,7 +17,9 @@ for(const [code,locale] of Object.entries(languages)){
   const links=Object.entries(articles).map(([slug,variants])=>`<li><a href="/${code}/dictionary/${slug}/">${escape(variants[code==='ko'?0:1][0])}</a></li>`).join('');
   const landing=template.replace('<html lang="ko">',`<html lang="${code}">`)
     .replace(/<meta name="description"[^>]*>\s*<title>[^<]*<\/title>/,head(code,'',locale.title,locale.description))
-    .replace('<main id="content" tabindex="-1"></main>',`<main id="content" tabindex="-1"><section class="site-width"><h1>${escape(locale.title)}</h1><p>${escape(locale.description)}</p><h2>${escape(locale.dictionary)}</h2><ul>${links}</ul></section></main>`);
+    .replace('당신의 밤이 남긴 <em>이야기</em>',code==='en'?'The story your night <em>left behind</em>':'당신의 밤이 남긴 <em>이야기</em>')
+    .replace('몽몽이와 함께 꿈속 장면과 감정을 살펴보세요.',escape(locale.description))
+    .replace('<!-- static-content -->',`<section class="site-width"><h2>${escape(locale.lottery)}</h2><p>${escape(locale.unavailable)}</p><h2>${escape(locale.dictionary)}</h2><ul>${links}</ul></section>`);
   await writeFile(`dist/${code}/index.html`,landing);
   if(code==='en') await writeFile('dist/index.html',landing.replace(`href="${origin}/en/"><link rel="alternate"`,`href="${origin}/"><link rel="alternate"`));
   urls.push(`/${code}/`);

@@ -126,7 +126,10 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
       ${view.status==='unavailable'||view.status==='stale' ? button('retry','reload') : ''}` : '');
   }
   function lottery() {
-    if (!flags.lottery || !settings.latest) return '';
+    if (!settings.latest) return '';
+    if (!flags.lottery) {
+      return development ? '' : panel(copy('lottery'),`<p>${copy('unavailable')}</p>`);
+    }
     if (enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') queueMicrotask(()=>load());
     return panel(copy('lottery'),`<div id="global-lottery" class="global-controls">${lotteryBody()}</div>`);
   }

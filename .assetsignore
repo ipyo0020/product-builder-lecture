@@ -5,3 +5,8 @@
 !/word-index.js
 !/words/
 !/words/*.js
+!/app/
+!/app/*.js
+!/app/*.css
+!/app/locales/
+!/app/locales/*.js
