@@ -30,7 +30,7 @@ test('browser entry module renders development home, creates a result, and keeps
   assert.match(node('#navigation').innerHTML,/href="#lottery"/);
   assert.match(node('#navigation').innerHTML,/Try the demo/);
   const home=node('#content').innerHTML;
-  assert.ok(home.indexOf('id="global-lottery"')<home.indexOf('id="dream-form"'));
+  assert.ok(home.indexOf('id="global-lottery"')>home.indexOf('id="dream-form"'));
   assert.match(node('#global-lottery').innerHTML,/<option value="powerball" selected>/);
   assert.match(node('#global-lottery').innerHTML,/2026-12-02/);
   location.hash='#demo';
