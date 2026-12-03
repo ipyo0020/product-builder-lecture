@@ -1,0 +1,11 @@
+.global-controls,.global-links,.global-admin fieldset{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
+.global-controls{margin-block:1rem}.global-controls label,.global-admin label{display:inline-flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.global-controls select,.global-controls input,.global-admin input,.global-admin select,#global-game{max-width:100%;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:.5rem;padding:.55rem}
+.global-links{margin-block:.65rem;justify-content:flex-end}
+.global-example{border-top:1px solid var(--line);padding-block:1rem}
+.lotto-numbers .matched{outline:2px solid var(--lavender);outline-offset:2px}
+.global-admin{display:grid;gap:1rem;margin-block:1rem}.global-admin fieldset{border:1px solid var(--line);border-radius:.75rem;padding:1rem;min-width:0}
+.global-admin input:not([type=checkbox]){width:min(12rem,100%)}
+#global-lottery details{border-top:1px solid var(--line);padding:.55rem 0}
+#global-lottery,#follow-question,.global-admin{min-width:0}
+@media(max-width:560px){.global-links{justify-content:flex-start}.global-controls label{width:100%}}

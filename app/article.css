@@ -1,0 +1,4 @@
+:root{color-scheme:dark;background:#0c0c19;color:#f7f2ff;font:1rem/1.65 system-ui,sans-serif}
+main{width:min(42rem,calc(100% - 2rem));margin:4rem auto}
+a{color:#d9bbff}article{background:#171626;border:1px solid #302c43;border-radius:1rem;padding:clamp(1rem,5vw,2.5rem);margin:1rem 0}
+h1{line-height:1.2;margin-top:0}

@@ -1,6 +1,6 @@
 # 몽몽이 HTML 버전
 
-`index.html`을 브라우저에서 열면 회원가입 없이 예시 해몽을 확인할 수 있습니다. 이미지, `word-index.js`, `words` 폴더를 `index.html`과 함께 보관하세요. 웹에 올릴 때도 같은 폴더 구성을 사용합니다.
+개발 서버에서는 회원가입 없이 예시 해몽을 확인할 수 있습니다. 운영 사이트에서는 한·영 꿈 사전을 이용할 수 있습니다.
 
 ## 해몽 사전
 
@@ -24,3 +24,7 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
 꿈 입력 내용과 결과는 서버나 브라우저 저장소에 기록하지 않습니다. 과거 버전의 기록은 **이전 저장 기록 삭제**에서 지울 수 있습니다.
 
 광고 자리는 첫 화면과 해몽 결과 하단의 `.ad-slot`입니다. 실제 애드센스 광고 코드는 게시자 ID와 광고 단위 ID를 발급받은 뒤 적용할 수 있습니다. 운영용 URL에서는 HTTPS 정적 호스팅을 사용하세요.
+
+## 글로벌 프런트엔드 개발
+
+`npm test`와 `npm run build`를 실행해 검증합니다. 글로벌 버전은 언어별 URL과 JavaScript 모듈을 사용하므로 로컬 HTTP 서버에서 확인하세요. 실제 복권 API까지 테스트하려면 설치된 Wrangler에서 `npm run dev -- --binding LOTTERY_LIVE=true`를 실행하세요. Cloudflare Pages 빌드 및 데이터 모델은 [글로벌 서비스 개발 문서](docs/global-service.md)를 참고하세요.

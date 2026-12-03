@@ -27,7 +27,7 @@ const wordIndex = (() => {
     if (pending.has(group)) return pending.get(group);
     const request = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "./words/" + group + ".js";
+      script.src = "/words/" + group + ".js";
       script.onload = () => {
         script.remove();
         if (chunks.has(group)) resolve(chunks.get(group));

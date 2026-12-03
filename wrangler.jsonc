@@ -1,7 +1,5 @@
 {
-  "name": "product-builder-lecture",
+  "name": "product-builder-lecture-5sa",
   "compatibility_date": "2026-11-29",
-  "assets": {
-    "directory": "."
-  }
+  "pages_build_output_dir": "./dist"
 }

@@ -1,0 +1,91 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {games, ruleFor, compare, generate, validNumbers, scheduledDraw} from '../app/lottery.js';
+import {lotteryResponse} from '../functions/api/lottery.js';
+import {onRequestGet as context} from '../functions/api/context.js';
+
+test('all game combinations are sorted, stable, and within separate number pools',()=>{
+  for(const game of Object.values(games)) {
+    const rule=ruleFor(game);
+    for(let i=0;i<100;i++){
+      const seed='달빛 🐕 '+i;
+      const entry=generate(game,seed);
+      assert.deepEqual(entry,generate(game,seed));
+      assert.ok(validNumbers(entry.numbers,rule.count,rule.max));
+      assert.deepEqual(entry.numbers,entry.numbers.toSorted((a,b)=>a-b));
+      if(rule.special==='bonus') assert.equal(entry.special,null);
+      else assert.ok(validNumbers([entry.special],1,rule.specialMax));
+    }
+  }
+});
+
+test('Lotto 6/45 bonus, all five tiers, and cutoff are evaluated',()=>{
+  const id='lotto645';
+  const draw={id:'42',game:id,date:'2025-06-14',cutoff:'2025-06-14T11:00:00Z',numbers:[1,2,3,4,5,6],special:7};
+  const entry={game:id,drawId:draw.id,createdAt:'2025-06-14T10:59:59Z'};
+  for(const [numbers,tier] of [
+    [[1,2,3,4,5,6],1],[[1,2,3,4,5,7],2],[[1,2,3,4,5,8],3],
+    [[1,2,3,4,8,9],4],[[1,2,3,8,9,10],5],[[1,2,8,9,10,11],0]
+  ]) assert.equal(compare(games[id],{...entry,numbers},draw).tier,tier);
+  assert.equal(compare(games[id],{...entry,numbers:draw.numbers,createdAt:draw.cutoff},draw),null);
+  assert.equal(compare(games[id],{...entry,numbers:draw.numbers,drawId:'wrong'},draw),null);
+});
+
+test('US prize tiers use a separate ball and Mega Millions has dated rules',()=>{
+  for(const id of ['mega','powerball']){
+    const draw={id:'2025-06-14',game:id,date:'2025-06-14',cutoff:'2025-06-14T20:00:00Z',numbers:[1,2,3,4,5],special:5};
+    const entry={game:id,drawId:draw.id,createdAt:'2025-06-13T00:00:00Z',numbers:[6,7,8,9,10],special:5};
+    assert.equal(compare(games[id],entry,draw).tier,9);
+    assert.equal(compare(games[id],{...entry,numbers:draw.numbers},draw).tier,1);
+    assert.equal(compare(games[id],{...entry,numbers:draw.numbers,special:6},draw).tier,2);
+  }
+  assert.equal(ruleFor(games.mega,'2025-04-04').specialMax,25);
+  assert.equal(ruleFor(games.mega,'2025-04-08').specialMax,24);
+});
+
+test('draw schedules follow each local calendar across midnight and daylight saving',()=>{
+  assert.equal(scheduledDraw(games.powerball,new Date('2025-03-10T02:30:00Z')).date,'2025-03-10');
+  assert.equal(scheduledDraw(games.powerball,new Date('2025-03-11T02:59:00Z')).date,'2025-03-12');
+  assert.equal(scheduledDraw(games.lotto645,new Date('2025-06-14T11:34:00Z')).date,'2025-06-14');
+  assert.equal(scheduledDraw(games.lotto645,new Date('2025-06-14T11:35:00Z')).date,'2025-06-21');
+});
+
+const request=(query,enabled=true)=>({request:new Request('https://test.invalid/api/lottery?'+query),env:{LOTTERY_LIVE:String(enabled)}});
+test('availability, feature flag and country endpoint never substitute invented data',async()=>{
+  assert.equal((await lotteryResponse(request('game=powerball',false))).status,404);
+  assert.equal((await lotteryResponse(request('game=constructor'))).status,400);
+  const unavailable=await lotteryResponse(request('game=lotto645'));
+  assert.equal(unavailable.status,503);
+  const data=await unavailable.json();
+  assert.equal(data.status,'unavailable');
+  assert.equal(data.draws,undefined);
+  assert.equal((await context({request:{cf:{country:'KR'}},env:{}}).json()).country,'KR');
+});
+
+test('official adapters request the correct datasets with pagination and show stale data on error',async()=>{
+  let calls=0;
+  const storage=new Map();
+  const cache={match:key=>storage.get(key.url)?.clone(),put:(key,value)=>storage.set(key.url,value)};
+  const fetcher=async url=>{
+    calls++;
+    if(calls===3) throw Error('network');
+    if(url.pathname.includes('d6yy-54nr')){
+      assert.equal(url.searchParams.get('$order'),'draw_date DESC');
+      return Response.json([{draw_date:'2025-06-14T00:00:00.000',winning_numbers:'01 02 03 04 05 06'}]);
+    }
+    assert.match(url.searchParams.get('$where'),/2025-06-14T00:00:00/);
+    return Response.json([{draw_date:'2025-06-13T00:00:00.000',winning_numbers:'01 02 03 04 05',mega_ball:'06'}]);
+  };
+  const now=new Date('2025-06-15T15:00:00Z');
+  const power=request('game=powerball');
+  const body=await (await lotteryResponse(power,{fetcher,cache,now})).json();
+  assert.equal(body.draws[0].special,6);
+  assert.equal(body.status,'ok');
+  await lotteryResponse(power,{fetcher,cache,now});
+  assert.equal(calls,1);
+  const mega=await (await lotteryResponse(request('game=mega&before=2025-06-14'),{fetcher,cache,now})).json();
+  assert.equal(mega.draws[0].date,'2025-06-13');
+  const stale=await (await lotteryResponse(power,{fetcher,cache,now:new Date(now.getTime()+301_000)})).json();
+  assert.equal(stale.status,'stale');
+  assert.equal(stale.updatedAt,body.updatedAt);
+});
