@@ -261,7 +261,7 @@ function renderChrome(){
  const nav=document.querySelector("#navigation");
  nav.setAttribute("aria-label",legacy("text4"));
  nav.innerHTML=globalUi.navigation();
- document.querySelector(".footer-right p").textContent=globalUi.flags.interpretation?legacy("text7"):globalUi.copy("aboutBody");
+ document.querySelector(".footer-right p").textContent=globalUi.development&&globalUi.flags.interpretation?legacy("text7"):globalUi.copy("aboutBody");
  document.querySelector(".legacy-delete").textContent=legacy("text8");
  const toggle=document.querySelector('[data-action="language"]');
  toggle.hidden=!globalUi.flags.languages || !globalUi.otherLanguage();
@@ -292,7 +292,7 @@ function render(){
   if(!root.innerHTML){history.replaceState(null,"","#home");render()}
   return;
  }
- if(view==="home")root.innerHTML=`<div class="hero-art"></div><section class="hero site-width"><img class="hero-mascot" src="/mongmongi-mascot.webp" alt="${legacy("text12")}"><div class="kicker">✦ ${legacy("text13")}</div><h1>${legacy("text14")}<br>${legacy("text15")}</h1><p>${legacy("text16")}<br>${legacy("text17")}</p></section><div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit">✦ ${legacy("text26")}</button><p class="composer-note">♧ ${legacy("text27")}</p></form>${globalUi.lottery()}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
+ if(view==="home")root.innerHTML=`<div class="hero-art"></div><section class="hero site-width"><img class="hero-mascot" src="/mongmongi-mascot.webp" alt="${legacy("text12")}"><div class="kicker">✦ ${legacy("text13")}</div><h1>${legacy("text14")}<br>${legacy("text15")}</h1><p>${legacy("text16")}<br>${legacy("text17")}</p></section><div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit">✦ ${legacy("text26")}</button><p class="composer-note">♧ ${globalUi.liveReports()?globalUi.copy("livePrivacy"):legacy("text27")}</p></form>${globalUi.lottery()}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
  if(view==="home"&&!globalUi.flags.interpretation){
   const form=root.querySelector("#dream-form");
   const submit=form.querySelector('button[type="submit"]');
@@ -302,7 +302,7 @@ function render(){
   root.querySelector(".popular")?.remove();
  }
  if(view==="result"){const a=globalUi.flags.interpretation?state.active:null;if(!a){root.innerHTML=intro(legacy("text30"),legacy("text31"))+`<button class="primary" data-action="goto" data-view="home">${legacy("text32")}</button>`;return}
- const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p><div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+panel(legacy("text41"),details(r.areas))+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="goto" data-view="home">${legacy("text43")}</button><button class="secondary" data-action="share">${legacy("text44")}</button></div>${globalUi.ads("result")}`; }
+ const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),a.source==="live"?globalUi.copy("reportNotice"):legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p><div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+(r.areas.length?panel(legacy("text41"),details(r.areas)):"")+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),a.source==="live"?globalUi.livePrivacy():globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="goto" data-view="home">${legacy("text43")}</button><button class="secondary" data-action="share">${legacy("text44")}</button></div>${globalUi.ads("result")}`; }
  if(view==="dictionary") {
   root.innerHTML=intro(legacy("text45"),legacy("text46"))+`
    <label class="search">⌕ <input type="search" id="symbol-search" aria-label="${legacy("text47")}" value="${esc(state.search)}" placeholder="${legacy("text48")}"></label>
@@ -409,7 +409,7 @@ document.addEventListener("submit",async event=>{
   submit.disabled=true;
   submit.textContent=globalUi.copy("aiLoading");
   try {const session=await globalUi.initial(input);if(location.hash==="#home"||!location.hash){state.active=session;state.answers=[];navigate("result")}}
-  catch {notice(globalUi.copy("aiFirstError"))}
+  catch(error) {notice(globalUi.copy(error.message==="busy"?"aiBusy":error.message==="refused"?"aiRefused":"aiFirstError"))}
   finally {state.generating=false;submit.disabled=false;submit.textContent=label}
  }
 });
@@ -466,7 +466,14 @@ document.addEventListener("click",async event=>{
  if(action==="mood"){const name=button.dataset.name;state.moods=state.moods.includes(name)?state.moods.filter(x=>x!==name):[...state.moods,name];button.setAttribute("aria-pressed",state.moods.includes(name))}
  if(action==="edit"){state.dream=state.active.input.text;state.selectedWord=state.active.input.word;state.moods=[...state.active.input.moods];navigate("home")}
  if(action==="close")document.querySelector("#modal").close();
- if(action==="share"){const text=[legacy("text74"),state.active.result.overview,legacy("text42"),state.active.result.message].join("\n");try{if(navigator.share)await navigator.share({title:legacy("text74"),text});else{await navigator.clipboard.writeText(text);notice(legacy("text75"))}}catch(error){if(error.name!=="AbortError")notice(legacy("text76"))}}
+ if(action==="share"&&state.active){
+  const {result,source}=state.active;
+  const title=source==="live"?result.title:legacy("text74");
+  const sections=[[legacy("text36"),result.overview],[legacy("text39"),result.traditional],[legacy("text40"),result.psychological],[legacy("text42"),result.message]];
+  const text=[title,...sections.map(([heading,body])=>heading+"\n"+body)].join("\n\n");
+  try {if(navigator.share)await navigator.share({title,text});else{await navigator.clipboard.writeText(text);notice(globalUi.copy("reportCopied"))}}
+  catch(error){if(error.name!=="AbortError")notice(legacy("text76"))}
+ }
  if(action==="voice"){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){notice(legacy("text77"));return}modal(legacy("text78"),`<p>${legacy("text79")}</p><div class="actions"><button class="secondary" data-action="close">${legacy("text70")}</button><button class="primary" data-action="voice-start">${legacy("text80")}</button></div>`)}
  if(action==="voice-start"){document.querySelector("#modal").close();try{const r=new (window.SpeechRecognition||window.webkitSpeechRecognition)();r.lang=locale();r.onresult=e=>{state.dream=(state.dream+" "+Array.from(e.results).map(x=>x[0].transcript).join(" ")).trim().slice(0,globalUi.settings.maxInput);const field=document.querySelector("#dream");if(field){field.value=state.dream;document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale())}};r.onerror=e=>{if(e.error!=="aborted")notice(legacy("text81"))};r.onend=()=>{if(state.recognition===r)state.recognition=null};r.start();state.recognition=r}catch{notice(legacy("text82"))}}
 });
@@ -479,14 +486,14 @@ function changeLanguage(code, manual) {
   try {localStorage.setItem(languageKey,code)} catch {}
   history.replaceState(null,"","/"+code+"/"+location.search+location.hash);
  }
- if(state.active){
+ if(state.active&&state.active.source!=="live"){
   state.active.result=interpret(state.active.input);
   state.answers=state.answers.map(({question})=>({question,answer:followup(question)}));
  }
  renderChrome();
  render();
 }
-const globalUi=installGlobal({getLanguage:()=>language,changeLanguage,root,render,state,esc,panel,modal,notice,navigate,interpret,followup});
+const globalUi=installGlobal({getLanguage:()=>language,changeLanguage,root,renderChrome,render,state,esc,panel,modal,notice,navigate,interpret,followup});
 renderChrome();
 render();
 analytics();

@@ -8,7 +8,7 @@ import {mockDream, testAd} from './mock.js';
 
 const locales = {ko,en};
 const supported = value => Object.hasOwn(locales,value) && settings.enabledLanguages[value];
-let country, live = false, liveStatus = 'live', lotteryId;
+let country, live = false, liveReports = false, liveStatus = 'live', lotteryId;
 const draws = new Map();
 const filters = {game:'',date:'',tier:''};
 const hiddenExamples = new Set();
@@ -58,7 +58,7 @@ export function analytics() {
   }
 }
 
-export function installGlobal({getLanguage, changeLanguage, root, render, state, esc, panel, modal, notice, navigate, interpret, followup}) {
+export function installGlobal({getLanguage, changeLanguage, root, renderChrome, render, state, esc, panel, modal, notice, navigate, interpret, followup}) {
   const copy = key => locales[getLanguage()][key];
   const counts = {initialReadings:0,followups:0,adRequests:0,adRewards:0};
   const generated = {};
@@ -80,6 +80,13 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
     country = info.country;
     live = info.liveLottery === true;
     if (live && !development) flags.lottery = true;
+    liveReports = !development && info.dreamReports === true;
+    if (liveReports) {
+      flags.interpretation = true;
+      flags.lucky = info.dreamLucky === true;
+      renderChrome();
+      render();
+    }
     const regionalGame=settings.countryGames[country];
     if (lotteryId==null && enabled(regionalGame)) lotteryId=regionalGame;
     const browser = navigator.language?.toLowerCase().split('-')[0];
@@ -179,11 +186,13 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   function lucky(session) {
     if (!flags.lucky || !session.entry) return flags.lucky ? panel(copy('game'),`<select id="global-game" aria-label="${copy('game')}">${options(lotteryId)}</select>`) : '';
     const entry = session.entry;
-    return panel(copy('lucky'),`<p>${games[session.game].name} · ${copy('mock')}</p>${balls(entry,[],false,games[session.game])}
-      <details><summary>${copy('reason')}</summary><ul>${[...entry.numbers,...(entry.special===null?[]:[entry.special])].map((number,index)=>`<li>${number} · ${esc(session.result.tags[index%Math.max(1,session.result.tags.length)]??motif(session))}</li>`).join('')}</ul></details>
+    return panel(copy('lucky'),`<p>${games[session.game].name}${session.source==='live'?'':' · '+copy('mock')}</p>${balls(entry,[],false,games[session.game])}
+      <details><summary>${copy(session.source==='live'?'luckyReason':'reason')}</summary><ul>${[...entry.numbers,...(entry.special===null?[]:[entry.special])].map((number,index)=>`<li>${number} · ${esc(session.result.tags[index%Math.max(1,session.result.tags.length)]??motif(session))}</li>`).join('')}</ul></details>
       <p>${copy('odds')}</p>${button('copy','copy')}`);
   }
   function question(session) {
+    if (session.source==='live') return panel(copy('ask'),
+      `<ul>${session.result.suggestions.map(question=>`<li>${esc(question)}</li>`).join('')}</ul><p>${copy('liveFollowupLater')}</p>`);
     const pending = ['loading','answering','ready'].includes(session.status);
     const allowed = flags.followup && flags.rewarded;
     const suggestions = ['symbols','feelings','interests'].slice(0,settings.suggestions);
@@ -227,6 +236,9 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   dialog.addEventListener('click',event=>{
     if (event.target.closest('[data-action="close"]') && dialog.querySelector('[data-global="cancel"]')) cancel(state.active);
   });
+  function livePrivacy() {
+    return `<p>${copy('livePrivacy')}</p>${button('delete','delete')}`;
+  }
   function consent(session) {
     return `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('accepted')}</label></p><p>${copy('consentInfo')}</p>${button('delete','delete')}`;
   }
@@ -361,6 +373,16 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
       if (action==='decline' && document.querySelector('#optional-analytics').dataset.started) location.reload();
       dialog.close();
     }
+    if (action==='copy' && session?.entry) {
+      const {numbers,special}=session.entry;
+      try {await navigator.clipboard.writeText(numbers.join(', ')+(special===null?'':' + '+special));notice(copy('copied'));}
+      catch {notice(copy('copyError'));}
+    }
+    if (action==='delete') {
+      Object.assign(state,{active:null,answers:[],dream:'',moods:[],selectedWord:''});
+      navigate('home');
+      notice(copy('deleted'));
+    }
     if (!development) return;
     if (action==='demo-lottery' && flags.lottery) {
       if (!enabled(lotteryId)) lotteryId=Object.keys(games).find(enabled);
@@ -390,16 +412,6 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
       dialog.close();
       await answer(session);
     }
-    if (action==='copy' && session?.entry) {
-      const {numbers,special}=session.entry;
-      try {await navigator.clipboard.writeText(numbers.join(', ')+(special===null?'':' + '+special));notice(copy('copied'));}
-      catch {notice(copy('copyError'));}
-    }
-    if (action==='delete') {
-      Object.assign(state,{active:null,answers:[],dream:'',moods:[],selectedWord:''});
-      navigate('home');
-      notice(copy('deleted'));
-    }
     if (action==='hide') {hiddenExamples.add(target.dataset.key);render();}
     if (action==='recount') {Object.keys(games).forEach(example);notice(copy('saved'));}
   });
@@ -411,12 +423,24 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, legal, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, ads, development,
+  return {liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, legal, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
     initial: async input=>{
-      const session=await mockDream.initial({input,interpret,game:flags.lucky&&enabled(lotteryId)?lotteryId:null});
+      const game=flags.lucky&&enabled(lotteryId)?lotteryId:null;
+      if (liveReports) {
+        const response=await fetch('/api/dream',{
+          method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(30000),
+          body:JSON.stringify({dream:input.text,moods:input.moods,language:getLanguage(),game})
+        });
+        const data=await response.json();
+        if (!response.ok) throw Error(data.error);
+        const result={...data.report,tags:data.report.elements.map(element=>element.name),
+          areas:data.report.areas.map(({area,description})=>[copy('area_'+area),description])};
+        return {source:'live', input,result,game:data.game,entry:data.entry};
+      }
+      const session=await mockDream.initial({input,interpret,game});
       counts.initialReadings++;
       if(session.game) generated[session.game]=(generated[session.game]??0)+1;
       return session;
     },
-    title: session=>copy('articleTitle')+' · '+motif(session)};
+    title: session=>session.result.title ?? (copy('articleTitle')+' · '+motif(session))};
 }

@@ -1,4 +1,5 @@
 export default {
+  reportNotice:"꿈의 장면과 감정을 돌아보기 위한 AI 해몽이에요. 미래 예측이나 심리 진단을 제공하지 않아요.", livePrivacy:"해몽을 요청하면 입력한 꿈과 감정이 OpenAI로 전송돼요. 몽몽이는 이 내용을 따로 저장하지 않아요.", liveFollowupLater:"추가 질문 답변은 준비 중이에요.", luckyReason:"번호 선정 이유 · 꿈의 문장과 감정에서 만든 오락용 조합", aiBusy:"요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.", aiRefused:"이 내용으로는 해몽을 제공하기 어려워요. 공유해도 괜찮은 장면을 중심으로 다시 적어보세요.", area_wealth:"재물", area_business:"사업", area_work:"직장", area_romance:"연애", area_relationships:"인간관계", reportCopied:"해몽 보고서를 복사했어요.",
   homeMenu:'꿈 해몽',
   demo:'기능 체험', demoIntro:'이 화면의 꿈과 답변은 개발용 예시입니다.', demoDreams:'예시 꿈 해몽', demoResults:'복권 결과와 번호 비교', demoHall:'번호가 일치한 꿈 이야기', demoAdmin:'광고와 기능 설정', menuMore:'서비스 안내', demoSteps:'예시 꿈을 선택한 뒤 해몽 결과에서 추천 질문을 눌러보세요.',
   verifiedDraw:'최근 확인한 당첨번호', verifiedOn:'확인일', latestWinningNumbers:'최신 공식 당첨번호',
