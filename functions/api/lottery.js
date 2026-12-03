@@ -11,7 +11,7 @@ export async function lotteryResponse({request,env}, {fetcher=fetch, cache=globa
   const game = games[id];
   const provider = providers[game.provider];
   const meta = {kind:'official',game:id,source:provider.source,next:scheduledDraw(game,now)};
-  if (!provider.load) return json({...meta,status:'unavailable'},503);
+  if (id==='lotto645' && env.LOTTERY_KR_LIVE !== 'true') return json({...meta,status:'unavailable'},503);
   const cacheKey = new Request(new URL(`/api/lottery?game=${id}${before?'&before='+before:''}`,url.origin));
   let saved;
   try { saved = await (await cache?.match(cacheKey))?.json(); } catch {}
@@ -22,7 +22,7 @@ export async function lotteryResponse({request,env}, {fetcher=fetch, cache=globa
   try { rows = await provider.load({game,id,before,fetcher}); }
   catch { return saved ? present(saved,true) : json({...meta,status:'unavailable'},503); }
   const draws = rows.slice(0,20);
-  const data = {draws, updatedAt:now.toISOString(), before:rows.length > 20 ? draws.at(-1).date : null};
+  const data = {draws, updatedAt:now.toISOString(), before:provider.nextPage ? provider.nextPage(draws) : rows.length > 20 ? draws.at(-1).date : null};
   try { await cache?.put(cacheKey,Response.json(data,{headers:{'Cache-Control':'public, max-age=86400'}})); } catch {}
   return present(data);
 }

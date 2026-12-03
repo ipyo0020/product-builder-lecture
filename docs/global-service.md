@@ -16,7 +16,7 @@
 
 - [뉴욕주 Powerball 공개 데이터](https://data.ny.gov/d/d6yy-54nr)와 [뉴욕주 Mega Millions 공개 데이터](https://data.ny.gov/d/5xaw-6ayf)의 SODA JSON API를 사용한다. 식별자는 해당 공급처에서 제공하는 추첨일이다. 검증한 번호 규칙 구간은 Powerball 2015-10-07 이후와 Mega Millions 2017-10-31 이후다. 추첨시간은 [Ohio Lottery 공식 일정](https://www.ohiolottery.com/winning-numbers/drawings/draw-games-schedule)을 기준으로 현지 시간대에서 계산한다.
 - 공개 데이터셋과 [OPEN-NY 이용약관 항목](https://data.ny.gov/dataset/OPEN-NY-Terms-Of-Use/77gx-ii52)을 확인했다. 개발 환경에서 약관 원문 PDF를 가져올 수 없어 상업적 이용과 재게시 범위의 최종 확인은 보류한다. 미국 소스의 운영 활성화 전 약관 원문과 데이터셋별 예외를 확인하고 출처를 계속 표시한다.
-- Lotto 6/45는 공식 [동행복권 추첨 결과](https://www.dhlottery.co.kr/lt645/result) 링크를 제공한다. 안정적인 문서화 API와 재게시 권한을 갖춘 공급처를 확인할 때까지 해당 게임의 API는 조회 불가를 반환한다.
+- Lotto 6/45는 동행복권 홈페이지의 [최신 결과 JSON](https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do)과 회차별 JSON으로 조회한다. 최신 응답을 2026-12-03에 확인했다. 웹사이트 내부 조회 경로이며 공식 공개 API 계약이나 상업적 재게시 허가를 확인하지 못했다. 자동 조회는 기존 `LOTTERY_LIVE=true`와 별도 `LOTTERY_KR_LIVE=true`가 함께 설정된 환경에서만 실행한다. 로컬 확인은 `npm run dev -- --binding LOTTERY_LIVE=true --binding LOTTERY_KR_LIVE=true`로 실행한다. 설정이 꺼져 있거나 응답이 없으면 날짜와 출처를 붙인 최근 개별 확인 결과를 표시하며 최신 자동 결과로 표현하지 않는다.
 - `GET /api/context`는 접속 국가와 실제 복권 기능 설정을 반환한다. `GET /api/lottery?game=powerball|mega|lotto645&before=YYYY-MM-DD`는 서버 설정을 먼저 검사한다. 정상 응답은 `kind`, `draws`, `updatedAt`, 다음 추첨 표준 일정, 출처 및 다음 페이지 커서를 포함한다. 공식 피드 데이터는 5분 동안 재사용하며, 일시 실패 시 최대 24시간 보관한 데이터와 상태를 표시한다. 게시 지연과 최초 요청 실패는 구분한다. 캐시는 데이터센터별 캐시이며 영구 기록을 보장하지 않는다. 다음 일정은 정규 일정이므로 특별 변경을 반영하려면 향후 공식 일정 피드가 필요하다.
 
 ## 데이터 모델 초안

@@ -1,6 +1,7 @@
 import ko from './locales/ko.js';
 import en from './locales/en.js';
 import {articles} from './locales/symbol-pages.js';
+import {lotto645Snapshot} from './lotto645-snapshot.js';
 import {context, development, flags, read, settings, write} from './config.js';
 import {compare, games, ruleFor, scheduledDraw, validNumbers} from './lottery.js';
 import {mockDream, testAd} from './mock.js';
@@ -112,19 +113,22 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   function lotteryBody() {
     const game = games[lotteryId];
     const view = draws.get(lotteryId);
+    const verified = lotteryId==='lotto645' && !view?.draws?.length ? lotto645Snapshot : null;
+    const snapshot = verified ? `<h3>${copy('verifiedDraw')}</h3><p>${copy('date')} · ${verified.draw.date} · ${verified.draw.id}</p>${balls(verified.draw)}
+      <p><a href="${verified.source}">${copy('source')}</a> · ${copy('verifiedOn')} ${verified.verifiedOn}</p>` : '';
     const next = game && (view?.next ?? scheduledDraw(game));
     return `<label>${copy('game')} <select id="global-game">${options(lotteryId)}</select></label>`+
       (development ? ` <label><select id="global-data" aria-label="${copy('source')}"><option value="live">${copy('live')}</option><option value="demo" ${liveStatus==='demo'?'selected':''}>${copy('examples')}</option></select></label>` : '')+
       (next ? `<p>${copy('next')} · <time>${next.date} ${next.time}</time> (${next.zone})</p>` : '')+
-      (development && liveStatus==='demo' && game ? demoBody(lotteryId) : view ? `
+      (development && liveStatus==='demo' && game ? demoBody(lotteryId) : snapshot + (view ? `
       <div aria-live="polite">${['loading','unavailable','delayed','stale'].includes(view.status)?`<p>${copy(view.status)}</p>`:''}</div>
-      ${view.draws?.length ? `<h3>${copy('official')}</h3>`+view.draws.map((draw,index)=>index===0 ?
+      ${view.draws?.length ? `<h3>${copy('latestWinningNumbers')}</h3>`+view.draws.map((draw,index)=>index===0 ?
         `<p>${copy('date')} · <time>${esc(draw.date)}</time> · ${esc(draw.id)}</p>${balls(draw)}` :
         `<details><summary>${esc(draw.date)} · ${esc(draw.id)}</summary>${balls(draw)}</details>`).join('') : ''}
       ${view.source ? `<p><a href="${esc(view.source)}">${copy('source')}</a> ${view.updatedAt?'· '+copy('updated')+' '+localTime(view.updatedAt):''}</p>`:''}
       ${view.before ? button('older','older') : ''}
       ${view.status==='unavailable'||view.status==='stale' ? button('retry','reload') : ''}` :
-      !live ? `<p role="status">${copy('unavailable')}</p>` : '');
+      !live ? `<p role="status">${copy('unavailable')}</p>` : ''));
   }
   function lottery() {
     if (!settings.latest) return '';

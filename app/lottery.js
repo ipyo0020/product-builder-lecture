@@ -1,6 +1,6 @@
 const usTiers = [[5,true],[5,false],[4,true],[4,false],[3,true],[3,false],[2,true],[1,true],[0,true]];
 export const games = {
-  lotto645: {name:'Lotto 6/45', country:'KR', zone:'Asia/Seoul', days:[6], time:'20:35', provider:'unavailable', rules:[{since:'2002-12-07', count:6, max:45, specialMax:45, special:'bonus', tiers:[[6,null],[5,true],[5,false],[4,null],[3,null]]}]},
+  lotto645: {name:'Lotto 6/45', country:'KR', zone:'Asia/Seoul', days:[6], time:'20:35', provider:'dhlottery', rules:[{since:'2002-12-07', count:6, max:45, specialMax:45, special:'bonus', tiers:[[6,null],[5,true],[5,false],[4,null],[3,null]]}]},
   powerball: {name:'Powerball', country:'US', zone:'America/New_York', days:[1,3,6], time:'22:59', provider:'ny-powerball', rules:[{since:'2015-10-07', count:5, max:69, specialMax:26, special:'ball', tiers:usTiers}]},
   mega: {name:'Mega Millions', country:'US', zone:'America/New_York', days:[2,5], time:'23:00', provider:'ny-mega', rules:[{since:'2017-10-31', count:5, max:70, specialMax:25, special:'ball', tiers:usTiers},{since:'2025-04-08', count:5, max:70, specialMax:24, special:'ball', tiers:usTiers}]}
 };

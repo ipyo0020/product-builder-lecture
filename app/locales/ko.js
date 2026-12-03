@@ -1,4 +1,5 @@
 export default {
+  verifiedDraw:'최근 확인한 당첨번호', verifiedOn:'확인일', latestWinningNumbers:'최신 공식 당첨번호',
   aiComingSoon:'AI 해몽 준비 중',
   searchDictionary:'꿈 사전에서 검색하기',
   symbolQuestion:'이 꿈에서 {symbol}은(는) 어떤 의미일까요?',

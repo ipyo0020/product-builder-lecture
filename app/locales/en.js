@@ -1,4 +1,5 @@
 export default {
+  verifiedDraw:'Last verified winning numbers', verifiedOn:'Verified on', latestWinningNumbers:'Latest official winning numbers',
   aiComingSoon:'AI interpretation coming soon',
   searchDictionary:'Search the dream dictionary',
   symbolQuestion:'What might {symbol} mean in this dream?',

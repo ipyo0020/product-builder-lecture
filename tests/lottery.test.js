@@ -89,3 +89,24 @@ test('official adapters request the correct datasets with pagination and show st
   assert.equal(stale.status,'stale');
   assert.equal(stale.updatedAt,body.updatedAt);
 });
+
+test('Lotto 6/45 uses the verified latest endpoint and pages from a prior draw',async()=>{
+  const env={LOTTERY_LIVE:'true',LOTTERY_KR_LIVE:'true'};
+  const now=new Date('2026-12-03T12:00:00Z');
+  const row={ltEpsd:1252,ltRflYmd:'20261128',tm1WnNo:9,tm2WnNo:19,tm3WnNo:23,tm4WnNo:28,tm5WnNo:33,tm6WnNo:44,bnsWnNo:43};
+  const latest=await (await lotteryResponse({...request('game=lotto645'),env},{now,fetcher:async url=>{
+    assert.equal(url.pathname,'/lt645/selectPstLt645Info.do');
+    return Response.json({data:{list:[row]}});
+  }})).json();
+  assert.equal(latest.draws[0].id,'1252');
+  assert.equal(latest.draws[0].special,43);
+  assert.equal(latest.before,'2026-11-28');
+  const past=await (await lotteryResponse({...request('game=lotto645&before=2026-11-28'),env},{now,fetcher:async url=>{
+    assert.equal(url.pathname,'/lt645/selectPstLt645InfoNew.do');
+    assert.equal(url.searchParams.get('srchLtEpsd'),'1251');
+    return Response.json({data:{list:[row,{...row,ltEpsd:1251,ltRflYmd:'20261121',bnsWnNo:1}]}});
+  }})).json();
+  assert.deepEqual(past.draws.map(draw=>draw.id),['1251']);
+  const invalid=await lotteryResponse({...request('game=lotto645'),env},{now,fetcher:async()=>Response.json({data:{list:[{...row,bnsWnNo:9}]}})});
+  assert.equal(invalid.status,503);
+});
