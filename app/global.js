@@ -123,14 +123,13 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
         `<details><summary>${esc(draw.date)} · ${esc(draw.id)}</summary>${balls(draw)}</details>`).join('') : ''}
       ${view.source ? `<p><a href="${esc(view.source)}">${copy('source')}</a> ${view.updatedAt?'· '+copy('updated')+' '+localTime(view.updatedAt):''}</p>`:''}
       ${view.before ? button('older','older') : ''}
-      ${view.status==='unavailable'||view.status==='stale' ? button('retry','reload') : ''}` : '');
+      ${view.status==='unavailable'||view.status==='stale' ? button('retry','reload') : ''}` :
+      !live ? `<p role="status">${copy('unavailable')}</p>` : '');
   }
   function lottery() {
     if (!settings.latest) return '';
-    if (!flags.lottery) {
-      return development ? '' : panel(copy('lottery'),`<p>${copy('unavailable')}</p>`);
-    }
-    if (enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') queueMicrotask(()=>load());
+    if (!flags.lottery && development) return '';
+    if (flags.lottery && enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') queueMicrotask(()=>load());
     return panel(copy('lottery'),`<div id="global-lottery" class="global-controls">${lotteryBody()}</div>`);
   }
 
@@ -215,10 +214,11 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   function consent(session) {
     return `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('accepted')}</label></p><p>${copy('consentInfo')}</p>${button('delete','delete')}`;
   }
-  function articleLinks() {
+  function articleLinks(home = false) {
     const code = getLanguage();
-    return panel(copy('articleTitle'),
-      `<div class="chips">${Object.entries(articles).map(([slug,variants])=>`<a class="chip" href="/${code}/dictionary/${slug}/">${esc(variants[code==='ko'?0:1][0])}</a>`).join('')}</div>`);
+    return panel(copy(home?'dictionary':'articleTitle'),
+      `<div class="chips">${Object.entries(articles).map(([slug,variants])=>`<a class="chip" href="/${code}/dictionary/${slug}/">${esc(variants[code==='ko'?0:1][0])}</a>`).join('')}</div>
+       ${home?`<div class="actions"><a class="primary" href="#dictionary">${copy('searchDictionary')}</a></div>`:''}`);
   }
   function legal() {
     return `<div class="global-links">${['about','contact','terms','privacy','ads','cookies'].map(key=>`<button type="button" class="text-button" data-global="legal" data-key="${key}">${copy(key)}</button>`).join(' ')}
