@@ -1,7 +1,7 @@
 import ko from './locales/ko.js';
 import en from './locales/en.js';
 import {articles} from './locales/symbol-pages.js';
-import {lotto645Snapshot} from './lotto645-snapshot.js';
+import {lotterySnapshots} from './lottery-snapshots.js';
 import {context, development, flags, read, settings, write} from './config.js';
 import {compare, games, ruleFor, scheduledDraw, validNumbers} from './lottery.js';
 import {mockDream, testAd} from './mock.js';
@@ -66,9 +66,10 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
   const options = (selected, placeholder='select') => `<option value="">${copy(placeholder)}</option>`+
     Object.entries(games).filter(([id])=>enabled(id)).map(([id,game])=>`<option value="${id}" ${id===selected?'selected':''}>${game.name}</option>`).join('');
+  const specialLabel = game => game===games.powerball ? 'Powerball' : game===games.mega ? 'Mega Ball' : copy('bonus');
   const balls = (data, matched=[], specialMatch=false, game=games[lotteryId]) =>
     `<ul class="lotto-numbers">${data.numbers.map(number=>`<li class="${matched.includes(number)?'matched':''}">${number}</li>`).join('')}${data.special == null ? '' :
-      `<li class="lotto-bonus ${specialMatch?'matched':''}" aria-label="${copy(game.country==='KR'?'bonus':'special')} ${data.special}">${data.special}</li>`}</ul>`;
+      `<li class="lotto-bonus ${specialMatch?'matched':''}" aria-label="${specialLabel(game)} ${data.special}">${data.special}</li>`}</ul>`;
   const motif = session => session.result.tags[0] ?? session.result.elements[0]?.name ?? copy('motif');
   const localTime = value => new Intl.DateTimeFormat(getLanguage(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 
@@ -113,8 +114,10 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
   function lotteryBody() {
     const game = games[lotteryId];
     const view = draws.get(lotteryId);
-    const verified = lotteryId==='lotto645' && !view?.draws?.length ? lotto645Snapshot : null;
-    const snapshot = verified ? `<h3>${copy('verifiedDraw')}</h3><p>${copy('date')} · ${verified.draw.date} · ${verified.draw.id}</p>${balls(verified.draw)}
+    const lastVerified = lotterySnapshots[lotteryId];
+    const latest = view?.draws?.[0];
+    const verified = lastVerified && (!latest || latest.date<lastVerified.draw.date) ? lastVerified : null;
+    const snapshot = verified ? `<h3>${copy('verifiedDraw')}</h3><p>${copy('date')} · ${verified.draw.date}${verified.draw.id===verified.draw.date?'':' · '+verified.draw.id}</p>${balls(verified.draw)}<p>${specialLabel(game)} · ${verified.draw.special}</p>
       <p><a href="${verified.source}">${copy('source')}</a> · ${copy('verifiedOn')} ${verified.verifiedOn}</p>` : '';
     const next = game && (view?.next ?? scheduledDraw(game));
     return `<label>${copy('game')} <select id="global-game">${options(lotteryId)}</select></label>`+
@@ -122,8 +125,8 @@ export function installGlobal({getLanguage, changeLanguage, root, render, state,
       (next ? `<p>${copy('next')} · <time>${next.date} ${next.time}</time> (${next.zone})</p>` : '')+
       (development && liveStatus==='demo' && game ? demoBody(lotteryId) : snapshot + (view ? `
       <div aria-live="polite">${['loading','unavailable','delayed','stale'].includes(view.status)?`<p>${copy(view.status)}</p>`:''}</div>
-      ${view.draws?.length ? `<h3>${copy('latestWinningNumbers')}</h3>`+view.draws.map((draw,index)=>index===0 ?
-        `<p>${copy('date')} · <time>${esc(draw.date)}</time> · ${esc(draw.id)}</p>${balls(draw)}` :
+      ${view.draws?.length ? `<h3>${copy(verified?'official':'latestWinningNumbers')}</h3>`+view.draws.map((draw,index)=>index===0 ?
+        `<p>${copy('date')} · <time>${esc(draw.date)}</time>${draw.id===draw.date?'':' · '+esc(draw.id)}</p>${balls(draw)}<p>${specialLabel(game)} · ${draw.special}</p>` :
         `<details><summary>${esc(draw.date)} · ${esc(draw.id)}</summary>${balls(draw)}</details>`).join('') : ''}
       ${view.source ? `<p><a href="${esc(view.source)}">${copy('source')}</a> ${view.updatedAt?'· '+copy('updated')+' '+localTime(view.updatedAt):''}</p>`:''}
       ${view.before ? button('older','older') : ''}

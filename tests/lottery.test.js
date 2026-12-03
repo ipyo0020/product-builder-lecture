@@ -110,3 +110,14 @@ test('Lotto 6/45 uses the verified latest endpoint and pages from a prior draw',
   const invalid=await lotteryResponse({...request('game=lotto645'),env},{now,fetcher:async()=>Response.json({data:{list:[{...row,bnsWnNo:9}]}})});
   assert.equal(invalid.status,503);
 });
+
+test('verified display results contain valid balls for all three games',async()=>{
+  const {lotterySnapshots}=await import('../app/lottery-snapshots.js');
+  assert.deepEqual(Object.keys(lotterySnapshots),Object.keys(games));
+  for(const [id,{draw,verifiedOn}] of Object.entries(lotterySnapshots)){
+    const rule=ruleFor(games[id],draw.date);
+    assert.ok(verifiedOn>=draw.date);
+    assert.ok(validNumbers(draw.numbers,rule.count,rule.max));
+    assert.ok(validNumbers([draw.special],1,rule.specialMax));
+  }
+});
