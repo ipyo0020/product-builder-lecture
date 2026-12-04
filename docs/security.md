@@ -2,11 +2,17 @@
 
 ## 배포 설정
 
-1. Cloudflare Pages와 정기 실행 Worker에 같은 D1을 `HALL_DB`로 연결한다. Preview와 Production 사이에서는 DB와 Secret을 분리한다. `npx wrangler d1 migrations apply mongmong-hall --remote`를 배포 환경별로 실행해 `0003_hall_privacy.sql`까지 적용한다. 로컬 테스트는 `--local`을 사용한다.
-2. Cloudflare Turnstile에서 Managed 위젯을 만들고 실제 HTTPS 호스트를 허용 목록에 추가한다. Pages에서 공개 변수 `TURNSTILE_SITE_KEY`와 비밀 변수 `TURNSTILE_SECRET_KEY`를 설정한다. Siteverify는 현재 요청의 호스트명과 해당 요청 유형(`initial` 또는 `lucky_numbers`)을 확인한다. 프록시 때문에 요청 URL과 실제 위젯 호스트명이 다른 단일 호스트 배포에서는 `TURNSTILE_HOSTNAME`을 지정한다.
-3. Pages Secret에 별도의 고엔트로피 `MONGMONG_SESSION_SECRET`과 `SECURITY_ADMIN_SECRET`을 설정한다. 관리자 키를 환경별로 분리하고 서버 로그, 브라우저 저장소, Git에 기록하지 않는다. 기존 `OPENAI_API_KEY`와 `DREAM_AI_ENABLED=true`를 사용한다. 필수 설정이 없으면 서버는 실제 OpenAI 호출을 허용하지 않는다.
-4. [명예의 전당 Worker](hall-of-fame.md)를 재배포한다. 같은 예약에서 만료 데이터를 정리한다. Hall 공식 결과 연동을 준비 중이라면 Worker에 `HALL_SYNC_ENABLED=false`를 설정해 보안 정리만 실행할 수 있다.
-5. 광고를 운영하는 경우 검증 어댑터를 새 허가 ID 계약에 맞춘다. 서버가 발급한 허가 ID와 공급사의 보상 이벤트 모두를 대조한 뒤에만 보상 콜백에 서명한다. 공급사 정책과 배포 환경의 서버측 검증을 확인하기 전에는 실제 보상 공개를 활성화하지 않는다.
+1. Pages Production은 루트 `wrangler.jsonc`의 `env.production.d1_databases`로 `mongmong-production`을 `HALL_DB`에 연결한다. Live Preview는 `config/live-preview/wrangler.jsonc`의 별도 로컬 DB와 별도 Secret을 사용한다. 운영 바인딩을 배포하기 전에 아래 명령으로 운영 D1에 `0001`부터 `0003`까지 적용한다.
+2. 운영 Turnstile 위젯에 `mongmongai.com`을 허용하고 Pages Production에 `TURNSTILE_SITE_KEY`와 `TURNSTILE_SECRET_KEY`를 설정한다. Siteverify는 요청 호스트명과 작업 종류를 검사한다. 기존 `TURNSTILE_HOSTNAME`이 설정돼 있다면 운영 주소와 일치하는지 확인한다.
+3. Pages Production에 `DREAM_AI_ENABLED=true`를 설정한다. `OPENAI_API_KEY`와 `MONGMONG_SESSION_SECRET`은 Pages Secret으로 관리한다. `SECURITY_ADMIN_SECRET`은 관리자 화면을 사용할 때만 필요하다. 환경별 Secret은 서버 로그, 브라우저 저장소, Git에 기록하지 않는다.
+4. 운영에서 `LOTTERY_LIVE`, `LOTTERY_KR_LIVE`, `DREAM_LUCKY_ENABLED`는 미설정 또는 `false`로 유지하고, 보상 콜백을 활성화하는 `HALL_REWARD_SECRET`은 설정하지 않는다. 별도 [명예의 전당 Worker](hall-of-fame.md)를 보안 정리용으로 운영할 경우 동일한 운영 D1에 연결하고 `HALL_SYNC_ENABLED=false`를 사용한다.
+
+```sh
+npx wrangler d1 migrations apply mongmong-production --env production --remote
+npx wrangler d1 migrations list mongmong-production --env production --remote
+```
+
+운영 배포 후 `https://mongmongai.com/api/context`에서 `dreamReports: true`, `liveLottery: false`, `dreamLucky: false`를 확인한다. 이 응답은 구성 유무만 알려준다. 실제 검증을 위해 공식 홈페이지에서 개인정보가 없는 짧은 예시 꿈을 브라우저로 한 번 제출해 Turnstile과 OpenAI 응답까지 확인한다.
 
 세션 쿠키는 최초 앱 접속 시 `/api/context`에서 발급되며 `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` 속성과 24시간 만료를 사용한다. 실제 보안 흐름은 HTTPS Pages 또는 HTTPS 개발 주소에서 검증한다. `npm run preview`는 정적 화면과 예시 데이터용이다.
 

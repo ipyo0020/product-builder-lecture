@@ -1,5 +1,17 @@
 {
   "name": "product-builder-lecture-5sa",
   "compatibility_date": "2026-11-29",
-  "pages_build_output_dir": "./dist"
+  "pages_build_output_dir": "./dist",
+  "env": {
+    "production": {
+      "d1_databases": [
+        {
+          "binding": "HALL_DB",
+          "database_name": "mongmong-production",
+          "database_id": "055ed94c-4c2e-4529-9014-00145aa02b9a",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }
