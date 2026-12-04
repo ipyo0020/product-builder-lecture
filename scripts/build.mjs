@@ -1,5 +1,5 @@
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
-import {siteOrigin as origin,socialPreviewAlt} from '../app/site.js';
+import {siteOrigin as origin,socialCaption,socialPreviewAlt} from '../app/site.js';
 import ko from '../app/locales/ko.js';
 import en from '../app/locales/en.js';
 import {articles} from '../app/locales/symbol-pages.js';
@@ -64,6 +64,7 @@ const head=(code,path,title,description,{translated=true,root=false,indexable=tr
   const locale=code==='ko'?'ko_KR':'en_US';
   const otherLocale=code==='ko'?'en_US':'ko_KR';
   const imageAlt=socialPreviewAlt[code];
+  const shareDescription=!path||path.startsWith('dictionary/')?socialCaption(code,' '):description;
   const previewImage=officialUrl('/pwa/social-preview.png');
   return `<title>${escape(title)}</title>
 <meta name="description" content="${escape(description)}">
@@ -76,7 +77,7 @@ ${translated?`${alternate(path)}
 <meta property="og:site_name" content="몽몽이 MONGMONG AI">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${escape(title)}">
-<meta property="og:description" content="${escape(description)}">
+<meta property="og:description" content="${escape(shareDescription)}">
 <meta property="og:image" content="${previewImage}">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -86,7 +87,7 @@ ${translated?`${alternate(path)}
 ${translated?`<meta property="og:locale:alternate" content="${otherLocale}">`:''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escape(title)}">
-<meta name="twitter:description" content="${escape(description)}">
+<meta name="twitter:description" content="${escape(shareDescription)}">
 <meta name="twitter:image" content="${previewImage}">
 <meta name="twitter:image:alt" content="${escape(imageAlt)}">`;
 };
@@ -113,11 +114,10 @@ for(const [code,locale] of Object.entries(languages)){
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)
     .replace('<!-- brand-label -->몽몽이 홈',escape(labels.text3))
     .replace('<!-- navigation-label -->주 메뉴',escape(labels.text4))
-    .replace('<!-- menu-label -->메뉴 열기',escape(labels.text11))
     .replaceAll('<span data-brand-name>몽몽이</span>',`<span data-brand-name>${escape(labels.text2)}</span>`)
     .replace('href="/en/" lang="en">English</a>',`href="/${other}/" lang="${other}">${escape(labels.text10)}</a>`)
-    .replace('<!-- static-navigation --><a href="#home">꿈 해몽</a><a href="#dictionary">꿈 사전</a>',
-      `<a href="#home">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a>`)
+    .replace(/<!-- static-navigation -->[\s\S]*?<!-- \/static-navigation -->/,
+      `<a href="#home" aria-current="page">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a><a href="#hall">${locale.hall}</a><a href="#info">${locale.menuMore}</a>`)
     .replace('<!-- startup-title -->꿈과 현실이 만나는 순간',t('꿈과 현실이 만나는 순간','Where dreams meet reality'))
     .replace('<!-- startup-status -->꿈의 세계를 준비하고 있어요…',t('꿈의 세계를 준비하고 있어요…','Getting your dream space ready…'))
     .replace(/<!-- static-home -->[\s\S]*?<!-- \/static-home -->/,

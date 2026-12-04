@@ -8,6 +8,7 @@ const brandPaths = {
 };
 
 const actionPaths = {
+  card: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M9 5.5h6m-6 13h6M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z"/>',
   image: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
   copy: '<path d="M10 13a4 4 0 0 0 6 .6l4-4a4 4 0 0 0-5.6-5.6l-2.2 2.2m1.8 4.8a4 4 0 0 0-6-.6l-4 4a4 4 0 0 0 5.6 5.6l2.2-2.2"/>',
   native: '<path d="M12 15V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2"/>'

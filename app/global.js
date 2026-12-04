@@ -1,4 +1,4 @@
-import {siteOrigin,socialPreviewAlt} from './site.js';
+import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
 import {analytics} from './analytics.js';
 import ko from './locales/ko.js';
 import en from './locales/en.js';
@@ -73,7 +73,7 @@ export function metadata(language) {
   const openGraph = {
     'og:url':canonical.href,
     'og:title':title,
-    'og:description':description,
+    'og:description':socialCaption(language,' '),
     'og:image:alt':socialPreviewAlt[language],
     'og:locale':language==='ko' ? 'ko_KR' : 'en_US',
     'og:locale:alternate':language==='ko' ? 'en_US' : 'ko_KR'
@@ -84,7 +84,7 @@ export function metadata(language) {
   }
   const xCard = {
     'twitter:title':title,
-    'twitter:description':description,
+    'twitter:description':socialCaption(language,' '),
     'twitter:image:alt':socialPreviewAlt[language]
   };
   for (const [name,value] of Object.entries(xCard)) {
@@ -99,6 +99,9 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const generated = {};
   let demoGame;
   let recoveredEntry;
+  const cardReveals=new WeakMap();
+  const shareLucky=session=>flags.lucky && session?.source==='live' && state.active===session
+    ? cardReveals.get(session) : undefined;
   let turnstileSiteKey;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
@@ -344,11 +347,17 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   dialog.addEventListener('click',event=>{
     if (event.target.closest('[data-action="close"]') && dialog.querySelector('[data-global="cancel"]')) cancel(state.active);
   });
-  function livePrivacy() {
-    return `<p>${copy('livePrivacy')}</p><p>${copy('hallPrivacy')}</p>${button('delete','delete')}`;
-  }
-  function consent(session) {
-    return `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('hallConsent')}</label></p><p>${copy('consentInfo')}</p>${button('delete','delete')}`;
+  function showPrivacyChoices() {
+    const session=state.active;
+    const dreamControls=session ? (session.source==='live' ? '' :
+      `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('hallConsent')}</label></p>
+      <p>${copy('consentInfo')}</p>`) + button('delete','delete') : '';
+    const explanation=getLanguage()==='ko'
+      ? '선택적 분석에 동의하거나 거부할 수 있어요. 공개 동의와 개인정보는 개인정보 관리에서 확인하세요.'
+      : 'Choose whether to allow optional analytics. Manage your publication consent and personal data under Privacy management.';
+    modal(copy('cookies'),`<p>${explanation}</p><div class="actions">
+      ${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}
+      </div>${dreamControls}`);
   }
   function articleLinks(home = false) {
     const code = getLanguage();
@@ -362,11 +371,11 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   function navigation() {
     const links = [['home','homeMenu'],['dictionary','dictionary'],['hall','hall'],['info','menuMore']];
     if (development) links.push(['demo','demo']);
-    return links.map(([route,key])=>`<a href="#${route}">${copy(key)}</a>`).join('');
+    return links.map(([route,key])=>`<a${route==='demo'?' class="navigation-demo"':''} href="#${route}">${copy(key)}</a>`).join('');
   }
   function info() {
     const code=getLanguage();
-    const pages=['about','contact','terms','privacy','ads'];
+    const pages=['about','contact','terms','ads'];
     return panel(copy('menuMore'),`<div class="chips">${pages.map(key=>`<a class="chip" href="/${code}/${key}/">${copy(key)}</a>`).join('')}${button('cookies','legal','data-key="cookies"')}</div>`)+
       panel(copy('hallPrivacyMenu'),`<p>${copy('hallPolicy')}</p>${button('hallManage','hall-manage')}`);
   }
@@ -482,9 +491,9 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if (action==='reload') return load();
     if (action==='legal') {
       const key=target.dataset.key;
-      if (!['about','contact','terms','privacy','ads','cookies'].includes(key)) return;
-      const body=key==='cookies'?`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}`:`<p>${copy('legalDraft')}</p><p>${copy(key+'Body')}</p>`;
-      modal(copy(key),body);
+      if (!['about','contact','terms','ads','cookies'].includes(key)) return;
+      if (key==='cookies') showPrivacyChoices();
+      else modal(copy(key),`<p>${copy('legalDraft')}</p><p>${copy(key+'Body')}</p>`);
     }
     if (action==='allow'||action==='decline') {
       write('analytics',action);
@@ -620,6 +629,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         session.game=lucky.game;
         session.entry={numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null,
           explanations:lucky.explanations,generation_summary:lucky.generation_summary};
+        // Only the successful, authorized reveal for this live result can be shared.
+        cardReveals.set(session,{game:lucky.game,numbers:[...session.entry.numbers],special:session.entry.special});
       } catch (error) {
         if (error.message==='reward_required') session.rewardRequested=false;
         if (state.active===session) notice(copy(error.message==='reward_required'?'hallRewardPending':dreamError(error)));
@@ -634,6 +645,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       catch {notice(copy('copyError'));}
     }
     if (action==='delete') {
+      if (dialog.open) dialog.close();
       recoveredEntry=undefined;
       Object.assign(state,{active:null,answers:[],dream:'',moods:[],selectedWord:''});
       navigate('home');
@@ -672,13 +684,11 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   });
 
   function privacyFromLink() {
-    if (location.hash==='#privacy-choices') {
-      modal(copy('cookies'),`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}`);
-    }
+    if (location.hash==='#privacy-choices') showPrivacyChoices();
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {dreamError,previousLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
+  return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, ads, development,
     initial: async input=>{
       const preference=read('lottery');
       const game=flags.lucky&&enabled(preference)?preference:flags.lucky&&enabled(lotteryId)?lotteryId:null;

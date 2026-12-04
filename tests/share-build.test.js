@@ -70,6 +70,12 @@ test('generated public pages expose localized metadata, discoverable content and
   for(const [language,heading] of [['ko','서비스'],['en','Service']]){
     const home=await read(language+'/index.html');
     const hub=pages.get(origin+'/'+language+'/dictionary/');
+    const navigation=home.match(/<nav class="navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
+      ['#home',`/${language}/dictionary/`,'#hall','#info']);
+    assert.match(navigation,/href="#home" aria-current="page"/);
+    assert.doesNotMatch(home,/menu-toggle|navigation\.expanded/);
+    assert.match(home,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
     assert.ok(home.includes(`href="/${language}/dictionary/"`));
     assert.match(hub,/<nav class="page-breadcrumbs"/);
     const prefix=origin+'/'+language+'/dictionary/';
@@ -80,7 +86,10 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.match(article,/"@type":"BreadcrumbList"/);
     assert.match(article,/class="related-dreams"/);
     assert.match(await read(language+'/dictionary/snake/index.html'),/class="dream-scenarios"/);
+    const headline=language==='ko'?'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?':'What lottery numbers might be hidden in your dream?';
     for(const page of [home,article]){
+      assert.ok(page.includes('property="og:description" content="'+headline));
+      assert.ok(page.includes('name="twitter:description" content="'+headline));
       assert.match(page,/name="twitter:card" content="summary_large_image"/);
       assert.match(page,/property="og:image" content="https:\/\/mongmongai\.com\/pwa\/social-preview\.png"/);
       assert.ok(page.includes('name="kakao-javascript-key" content="'+testKey+'"'));

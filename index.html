@@ -61,7 +61,6 @@ h1,h2,p,dl,dd,ul{margin:0}
 .icon-button{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:9px;color:var(--muted);flex:none}
 .icon-button:hover{background:#c19df52b;color:white}
 .top-controls{display:flex;align-items:center;gap:6px}.language-toggle{font:inherit;font-size:13px;white-space:nowrap;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}.language-toggle:hover{border-color:var(--lavender)}
-.menu-toggle{display:none}
 .home{position:relative;isolation:isolate}
 .hero-art{position:absolute;z-index:-1;inset:0 0 auto;height:650px;background:linear-gradient(0deg,var(--bg),transparent 57%),linear-gradient(90deg,#0c0c19b0 0%,#0c0c194d 44%,transparent 77%),url("/dream-sky.webp") center 42%/cover no-repeat,radial-gradient(ellipse at 78% 24%,#604374,#131123 55%,#0c0c19);pointer-events:none}
 .hero{position:relative;padding-top:60px;padding-bottom:36px}.hero-mascot{position:absolute;z-index:1;width:245px;height:auto;right:7%;bottom:4px;filter:drop-shadow(0 15px 28px #0a071d8c);animation:mascot-float 5s ease-in-out infinite}@keyframes mascot-float{50%{transform:translateY(-9px)}}
@@ -120,6 +119,11 @@ textarea::placeholder,input::placeholder{color:#9f98b5}
 .result-panel h2{display:flex;gap:8px;align-items:center;font-size:20px;font-weight:750;letter-spacing:-.04em}
 .result-panel h2 svg,.empty>svg{color:var(--lavender)}
 .result-panel .message{color:#f0d3aa;font-weight:700}
+.result-next{display:grid;gap:14px;margin-top:20px}
+.result-next .share-block-result{margin:0}
+.reading-disclaimer{padding-inline:4px;color:var(--muted);font-size:.875rem}
+.result-next-actions{display:flex;justify-content:center;margin-top:6px}
+@media(max-width:580px){.result-next-actions button{width:100%}}
 .lotto-numbers{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
 .lotto-numbers li{display:grid;place-items:center;width:2.375rem;height:2.375rem;border:1px solid #a88acc;border-radius:50%;background:#37284e;color:#f3e5ff;font-weight:750;font-variant-numeric:tabular-nums}
 .lotto-numbers .lotto-bonus{color:#ffdfa9;border-color:#c69b63;background:#392b27}
@@ -175,7 +179,15 @@ dialog .actions{justify-content:flex-end}
 .danger{background:#f2bec8}
 .toast{position:fixed;z-index:5;bottom:20px;left:50%;translate:-50%;width:max-content;max-width:calc(100% - 28px);border:1px solid #776296;border-radius:12px;padding:11px 16px;background:#33284a;color:#f8eeff;font-size:14px;box-shadow:0 10px 40px #0007}
 @media(max-width:1050px){.navigation{gap:2px}.navigation a{padding-inline:8px}.top-inner{gap:12px}}
-@media(max-width:850px){.menu-toggle{display:inline-grid}.top-inner{height:62px}.navigation{display:none;position:absolute;top:calc(100% + 6px);left:16px;right:16px;background:#1c182d;border:1px solid var(--line);border-radius:15px;padding:8px;box-shadow:0 12px 35px #0009}.navigation.expanded{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.navigation a{justify-content:flex-start;padding:9px 11px}.navigation .premium-nav{margin-left:0}.hero-art{background-position:center,center,58% 38%,center}}
+@media(max-width:850px){
+ .top-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;height:auto;min-height:62px;gap:6px 12px;padding-block:9px 7px}
+ .top-controls{grid-column:2;grid-row:1}
+ .navigation{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .navigation a{min-height:44px;padding:6px 3px;border-bottom:2px solid transparent;font-size:clamp(11px,2.8vw,14px);line-height:1.2;text-align:center;white-space:normal;overflow-wrap:anywhere}
+ .navigation a[aria-current=page]{border-bottom-color:#c5a6f2}
+ .navigation .navigation-demo{display:none}
+ .hero-art{background-position:center,center,58% 38%,center}
+}
 @media(max-width:580px){.site-width,.inner,.top-inner{width:calc(100% - 32px)}.hero{padding-top:54px;padding-bottom:158px}.hero-mascot{width:135px;right:3%;bottom:0}.hero-art{height:460px;background-image:linear-gradient(0deg,var(--bg),transparent 63%),linear-gradient(90deg,#0c0c19bd,#0c0c1940 80%),url("/dream-sky.webp"),radial-gradient(ellipse at 80% 22%,#604374,#131123 60%,#0c0c19);background-position:center,center,64% center,center}.hero h1{font-size:clamp(42px,10.8vw,61px);margin:17px 0 14px}.hero p{font-size:14px}.composer{padding:16px 14px 13px;border-radius:16px}.composer-heading{gap:9px;margin-bottom:12px}.composer-heading h2{font-size:20px}.composer-heading .section-icon{width:37px;height:37px}.composer-heading p{font-size:13px}.composer-note{font-size:12px;text-align:center}.textarea-wrap textarea{min-height:109px;padding:11px 11px 3px}.chips{gap:6px}.chip{padding-inline:9px}.popular{margin-bottom:28px}.popular h2{font-size:14px}.popular .text-button{font-size:13px}.inner{padding-top:28px}.split,.dictionary{grid-template-columns:1fr}.result-panel{padding:16px}.details>div{grid-template-columns:minmax(64px,28%) 1fr;gap:8px}.inline-form button{white-space:nowrap;padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -235,11 +247,10 @@ dialog .actions{justify-content:flex-end}
     <header class="topbar"><div class="top-inner">
       <a class="brand" href="#home" aria-label="<!-- brand-label -->몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
       <nav class="navigation" aria-label="<!-- navigation-label -->주 메뉴" id="navigation">
-        <!-- static-navigation --><a href="#home">꿈 해몽</a><a href="#dictionary">꿈 사전</a>
+        <!-- static-navigation --><a href="#home" aria-current="page">꿈 해몽</a><a href="#dictionary">꿈 해몽 사전</a><a href="#hall">명예의 전당</a><a href="#info">서비스 안내</a><!-- /static-navigation -->
       </nav>
       <div class="top-controls">
         <a class="language-toggle" data-action="language" href="/en/" lang="en">English</a>
-        <button class="icon-button menu-toggle" id="menu-toggle" aria-label="<!-- menu-label -->메뉴 열기" aria-expanded="false" hidden>☰</button>
       </div>
     </div></header>
     <main id="content" class="home" tabindex="-1" data-clarity-mask="true">
@@ -324,18 +335,16 @@ function renderChrome(){
  toggle.hidden=!globalUi.flags.languages || !globalUi.otherLanguage();
  toggle.lang=legacy("text9");
  toggle.href="/"+globalUi.otherLanguage()+"/";
- document.querySelector("#menu-toggle").hidden=false;
  toggle.textContent=legacy("text10");
 }
 function render(){
  const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"home";
  if(view!=="home" && view!=="hall")statsDisplay.mount(null);
- document.querySelector("#navigation").classList.remove("expanded");
- const menu=document.querySelector("#menu-toggle");
- menu.setAttribute("aria-expanded","false");
- menu.setAttribute("aria-label",legacy("text11"));
- menu.textContent="☰";
- document.querySelectorAll(".navigation a").forEach(a=>a.setAttribute("aria-current",a.hash==="#"+view?"page":"false"));
+ const activeMenu=view==="result"?"home":view==="lottery"?"hall":view;
+ document.querySelectorAll(".navigation a").forEach(link=>{
+  if(link.hash==="#"+activeMenu)link.setAttribute("aria-current","page");
+  else link.removeAttribute("aria-current");
+ });
  root.className=view==="home"?"home":"inner view-"+view;
  if(view==="lottery" || view==="hall" || view==="info"){
   root.innerHTML=view==="info"?globalUi.info():globalUi.hall();
@@ -373,7 +382,38 @@ function render(){
    `<button class="secondary" data-action="edit">${legacy("text33")}</button>`;
   return;
  }
- const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),a.source==="live"?globalUi.copy("reportNotice"):legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p>${a.report?.dream_type?`<p>${esc(a.report.dream_type)}</p>`:""}<div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+(a.report?.scenario_interpretations.length?panel(globalUi.copy("scenarios"),details(a.report.scenario_interpretations.map(item=>[item.scenario,item.interpretation]))):"")+(r.areas.length?panel(legacy("text41"),details(r.areas)):"")+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+(a.report?.disclaimer?`<p>${esc(a.report.disclaimer)}</p>`:"")+(a.report?.notice?`<p>${esc(a.report.notice)}</p>`:"")+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),a.source==="live"?globalUi.livePrivacy():globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>${shareControls(language,{result:true})}${globalUi.ads("result")}`; }
+ const r=a.result;
+ const live=a.source==="live";
+ const scenarios=a.report?.scenario_interpretations;
+ const advice=t("몽몽술사의 오늘의 조언","Today’s advice from Mongmong");
+ root.innerHTML=`
+  <button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>
+  ${intro(esc(globalUi.title(a)),live?"":legacy("text34"))}
+  <div class="result-grid">
+   ${panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p>
+    ${a.report?.dream_type?`<p>${esc(a.report.dream_type)}</p>`:""}
+    <div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)}
+   ${panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)}
+   ${panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))}
+   <div class="split">
+    ${panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)}
+    ${panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)}
+   </div>
+   ${scenarios?.length?panel(globalUi.copy("scenarios"),details(scenarios.map(item=>[item.scenario,item.interpretation]))):""}
+   ${r.areas.length?panel(legacy("text41"),details(r.areas)):""}
+   ${a.report?.notice?`<p>${esc(a.report.notice)}</p>`:""}
+   ${globalUi.lucky(a)}
+   ${globalUi.question(a)}
+  </div>
+  <div class="result-next">
+   ${r.message?panel(advice,`<p class="message">${esc(r.message)}</p>`):""}
+   ${live?`<p class="reading-disclaimer">${esc(globalUi.copy("reportNotice"))}</p>`:""}
+   ${shareControls(language,{result:true})}
+   <div class="result-next-actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>
+  </div>
+  ${globalUi.ads("result")}`;
+  return;
+ }
  if(view==="dictionary") {
   root.innerHTML=intro(legacy("text45"),legacy("text46"))+`
    <label class="search">⌕ <input type="search" id="symbol-search" aria-label="${legacy("text47")}" value="${esc(state.search)}" placeholder="${legacy("text48")}"></label>
@@ -603,7 +643,6 @@ document.addEventListener("click",async event=>{
  if(action==="voice"){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){notice(legacy("text77"));return}modal(legacy("text78"),`<p>${legacy("text79")}</p><div class="actions"><button class="secondary" data-action="close">${legacy("text70")}</button><button class="primary" data-action="voice-start">${legacy("text80")}</button></div>`)}
  if(action==="voice-start"){document.querySelector("#modal").close();try{const r=new (window.SpeechRecognition||window.webkitSpeechRecognition)();r.lang=locale();r.onresult=e=>{state.dream=(state.dream+" "+Array.from(e.results).map(x=>x[0].transcript).join(" ")).trim().slice(0,globalUi.settings.maxInput);const field=document.querySelector("#dream");if(field){field.value=state.dream;document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale())}};r.onerror=e=>{if(e.error!=="aborted")notice(legacy("text81"))};r.onend=()=>{if(state.recognition===r)state.recognition=null};r.start();state.recognition=r}catch{notice(legacy("text82"))}}
 });
-document.querySelector("#menu-toggle").addEventListener("click",event=>{const nav=document.querySelector("#navigation"),expanded=nav.classList.toggle("expanded");event.currentTarget.setAttribute("aria-expanded",expanded);event.currentTarget.textContent=expanded?"✕":"☰";event.currentTarget.setAttribute("aria-label",expanded?legacy("text83"):legacy("text11"))});
 function scrollToInstall(){
  if(location.hash!=="#app-install")return false;
  document.querySelector("#app-install").scrollIntoView?.({block:"start"});
@@ -643,7 +682,7 @@ setupSharing({
   if(!active)return null;
   if(active.source==="live"){
    const {title,dream_type,summary,locale}=active.report;
-   return {report:{title,dream_type,summary,locale},createdAt:active.createdAt};
+   return {report:{title,dream_type,summary,locale},createdAt:active.createdAt,lucky:globalUi.shareLucky(active)};
   }
   const {title,summary}=active.result;
   return {result:{title,summary},createdAt:active.createdAt};
