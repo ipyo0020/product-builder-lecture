@@ -23,9 +23,7 @@ const kakaoKey=process.env.KAKAO_JAVASCRIPT_KEY?.trim();
 const kakaoMeta=kakaoKey?`<meta name="kakao-javascript-key" content="${escape(kakaoKey)}">`:'';
 const officialUrl=path=>new URL(path,origin).href;
 const favicon='<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png">';
-const verification=preview?'':process.env.NAVER_SITE_VERIFICATION?.trim();
-if(verification && !/^[A-Za-z0-9_-]{16,128}$/.test(verification)) throw new Error('Invalid NAVER_SITE_VERIFICATION');
-const naverMeta=verification?`<meta name="naver-site-verification" content="${verification}">`:'';
+const naverMeta=preview?'':'<meta name="naver-site-verification" content="0425330e3c5b379f4ce9b7815bf184bff7c3c645" />';
 const structured=value=>`<script type="application/ld+json">${JSON.stringify(value).replaceAll('<','\\u003c')}</script>`;
 const siteName=structured({
   '@context':'https://schema.org','@type':'WebSite',url:officialUrl('/'),
@@ -102,7 +100,7 @@ for(const [code,locale] of Object.entries(languages)){
   const labels=code==='ko'?legacyKo:legacyEn;
   const t=(korean,english)=>code==='ko'?korean:english;
   const other=code==='ko'?'en':'ko';
-  const landingHead=head(code,'',locale.title,locale.description)+kakaoMeta;
+  const landingHead=head(code,'',locale.title,locale.description)+kakaoMeta+naverMeta;
   const landing=template.replace('<html lang="ko">',`<html lang="${code}"${livePreview ? ' data-live-preview' : preview ? ' data-preview' : ''}>`)
     .replace(/<meta name="description"[^>]*>\s*<title>[^<]*<\/title>/,()=>landingHead)
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)

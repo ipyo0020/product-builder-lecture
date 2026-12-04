@@ -12,9 +12,13 @@ test('generated public pages expose localized metadata, discoverable content and
     'dream-sky.webp','mongmongi-mascot.webp'];
   await Promise.all(sources.map(file=>cp(file,join(cwd,file),{recursive:true})));
   const publicTestKey='0'.repeat(32);
-  const verification='public_test_naver_token';
+  const verification='<meta name="naver-site-verification" content="0425330e3c5b379f4ce9b7815bf184bff7c3c645" />';
+  function verifyNaver(html){
+    assert.ok(html.split('</head>')[0].includes(verification));
+    assert.equal(html.split('name="naver-site-verification"').length,2);
+  }
   execFileSync(process.execPath,['scripts/build.mjs'],{
-    cwd,stdio:'inherit',env:{...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey,NAVER_SITE_VERIFICATION:verification,ADSENSE_PUBLISHER_ID:''}
+    cwd,stdio:'inherit',env:{...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey,ADSENSE_PUBLISHER_ID:''}
   });
   const read=path=>readFile(join(cwd,'dist',path),'utf8');
   const origin='https://mongmongai.com';
@@ -53,7 +57,7 @@ test('generated public pages expose localized metadata, discoverable content and
   const root=pages.get(origin+'/');
   assert.match(root,/<html lang="ko"/);
   assert.doesNotMatch(root,/location\.replace/);
-  assert.ok(root.includes(`name="naver-site-verification" content="${verification}"`));
+  verifyNaver(root);
   assert.match(root,/"@type":"WebSite"/);
   assert.match(await read('404.html'),/name="robots" content="noindex"/);
   assert.match(await read('ko/contact/index.html'),/name="robots" content="noindex"/);
@@ -82,7 +86,8 @@ test('generated public pages expose localized metadata, discoverable content and
       assert.ok(page.includes('name="kakao-javascript-key" content="'+publicTestKey+'"'));
     }
     assert.ok(home.includes(`id="footer-service">${heading}</h2>`));
-    assert.doesNotMatch(home,/naver-site-verification/);
+    verifyNaver(home);
+    assert.doesNotMatch(article,/naver-site-verification/);
     assert.match(home,/data-share-block="home"/);
     assert.match(article,/data-share-block="dictionary"/);
     assert.ok(article.includes('rel="canonical" href="https://mongmongai.com/'+language+'/dictionary/dog/"'));

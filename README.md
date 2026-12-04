@@ -58,7 +58,7 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
 홈페이지와 한국어·영어 꿈 사전은 JavaScript 실행 전의 HTML에서 제목, 설명, 카테고리와 개별 문서 링크를 제공합니다. 공식 주소는 `https://mongmongai.com`입니다. `/ko/dictionary/`와 `/en/dictionary/`는 주제별 목차이고, 기존 홈페이지의 검색창에서도 상징을 찾아볼 수 있습니다.
 
 1. **Google Search Console** — 기존 도메인 속성에서 `https://mongmongai.com/sitemap.xml`을 제출합니다. URL 검사로 루트, 한·영 사전 목차, 대표 항목의 접속과 Google이 선택한 canonical을 확인합니다. [Google SEO 기본 가이드](https://developers.google.com/search/docs/fundamentals/seo-starter-guide?hl=ko)
-2. **네이버 서치어드바이저** — `https://mongmongai.com`을 사이트로 등록합니다. HTML 태그 확인 방식을 선택했다면 네이버가 제공한 `naver-site-verification` 태그의 `content` 값만 Cloudflare Pages의 Production 빌드 변수 `NAVER_SITE_VERIFICATION`에 설정합니다. 배포 후 소유 확인을 완료하고 **요청 → 사이트맵 제출**에 `https://mongmongai.com/sitemap.xml`을 등록합니다. `robots.txt`의 접근 허용과 Yeti 수집 결과도 확인합니다. [네이버 SEO 가이드](https://searchadvisor.naver.com/guide/seo-basic-intro)
+2. **네이버 서치어드바이저** — `https://mongmongai.com`을 사이트로 등록합니다. 운영 빌드에는 네이버에서 발급한 소유 확인 메타태그가 루트와 한국어·영어 홈페이지의 `<head>`에 포함됩니다. 인증값을 갱신할 때는 `scripts/build.mjs`의 `naverMeta`를 수정해 다시 배포합니다. 배포 후 소유 확인을 완료하고 **요청 → 사이트맵 제출**에 `https://mongmongai.com/sitemap.xml`을 등록합니다. `robots.txt`의 접근 허용과 Yeti 수집 결과도 확인합니다. [네이버 SEO 가이드](https://searchadvisor.naver.com/guide/seo-basic-intro)
 3. **배포 후 확인** — 루트와 주요 사전 문서는 HTTPS 200으로, 존재하지 않는 일반 페이지는 404로 응답하는지 확인합니다. Preview는 검색 색인 대상에서 제외합니다. 공식 주소가 공개되면 PageSpeed Insights의 모바일 결과와 Search Console의 실제 사용자 지표를 확인합니다. [Cloudflare Pages 페이지 제공 규칙](https://developers.cloudflare.com/pages/configuration/serving-pages/)
 
 사전은 주제별 참고 콘텐츠입니다. 최신글 발행 날짜가 관리되는 별도 피드를 만들기 전에는 RSS를 제출하지 않습니다. 문의 페이지에는 아직 실제 문의처가 없어 방문 링크를 유지하고 사이트맵과 색인에서는 제외합니다.
