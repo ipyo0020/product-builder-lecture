@@ -123,6 +123,9 @@ textarea::placeholder,input::placeholder{color:#9f98b5}
 .page-intro h1{font-size:clamp(32px,5vw,52px);line-height:1.2;letter-spacing:-.075em;font-weight:780;margin:13px 0 10px}
 .page-intro p,.result-panel p,.muted{color:var(--muted)}
 .back{margin-bottom:16px}
+.scope-notice{display:grid;justify-items:center;gap:16px;padding:24px;text-align:center}
+.scope-notice img{width:clamp(104px,25vw,160px);height:auto}
+.scope-notice p{max-width:36ch}
 .result-grid,.result-panel,.dictionary,.record-list,.split{display:grid;gap:14px}
 .result-panel{padding:22px;align-content:start}
 .result-panel h2{display:flex;gap:8px;align-items:center;font-size:20px;font-weight:750;letter-spacing:-.04em}
@@ -365,6 +368,10 @@ function render(){
   root.querySelector(".popular")?.remove();
  }
  if(view==="result"){const a=globalUi.flags.interpretation?state.active:null;if(!a){root.innerHTML=intro(legacy("text30"),legacy("text31"))+`<button class="primary" data-action="goto" data-view="home">${legacy("text32")}</button>`;return}
+ if(a.source==="live"&&a.report.status==="out_of_scope"){
+  root.innerHTML=`<section class="panel scope-notice" role="status"><img src="/mongmongi-mascot.webp" alt=""><p>${esc(a.report.notice)}</p></section>`;
+  return;
+ }
  if(a.source==="live"&&a.report.status!=="ok"){
   root.innerHTML=intro(globalUi.copy("articleTitle"),"")+panel(globalUi.copy("articleTitle"),
    `<p>${esc(a.report.notice||a.report.summary||a.report.daily_message||globalUi.copy("aiRefused"))}</p>`)+

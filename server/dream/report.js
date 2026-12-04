@@ -53,6 +53,17 @@ function matches(value,schema) {
 
 export const isReport = report => matches(report,reportSchema);
 
+const scopeNotice = {
+  ko:'몽몽이는 꿈 해몽을 도와드려요. 꿈 이야기나 꿈에 나온 상징을 알려주세요.',
+  en:'Mongmong can help interpret your dreams. Tell me a dream or a symbol from it.',
+  ja:'夢の内容や夢に出てきたシンボルを教えてください。',
+  zh:'请告诉我你的梦，或梦中出现的一个象征。',
+  es:'Cuéntame un sueño o un símbolo que haya aparecido en él.',
+  fr:'Racontez-moi un rêve ou un symbole qui y est apparu.',
+  de:'Erzähle mir einen Traum oder nenne ein Symbol daraus.',
+  pt:'Conte-me um sonho ou um símbolo que apareceu nele.'
+};
+
 export function parseReport(response,{type,locale,game,rule}={}) {
   if (!response || typeof response.status!=='string') throw Error('invalid_response_output');
   if (response.status!=='completed') throw Error('incomplete');
@@ -68,6 +79,17 @@ export function parseReport(response,{type,locale,game,rule}={}) {
   if (!isReport(report)) throw Error('invalid_report_shape');
   if (type && report.request_type!==type) throw Error('invalid_request_type');
   if (locale && report.locale!==locale) throw Error('invalid_locale');
+
+  if (report.status==='out_of_scope') {
+    const {status,request_type,locale,notice,lucky_numbers,...details}=report;
+    for (const [key,value] of Object.entries(details)) details[key]=Array.isArray(value) ? [] : '';
+    return {
+      ...details,status,request_type,locale,
+      notice:Object.hasOwn(scopeNotice,locale)?scopeNotice[locale]:scopeNotice.en,
+      lucky_numbers:{status:'disabled',game:'',main_numbers:[],special_numbers:[],
+        generation_summary:'',explanations:[]}
+    };
+  }
 
   const {lucky_numbers:lucky} = report;
   if (report.request_type==='initial' || report.status!=='ok') {

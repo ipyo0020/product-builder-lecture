@@ -117,6 +117,10 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
     assert.equal(input.request_type,'initial');
     if(requests.length===1) await firstResponse.promise;
     if(requests.length===2) return Response.json({error:'timeout'},{status:504});
+    if(requests.length===4) return Response.json({report:{
+      status:'out_of_scope',notice:'꿈 이야기나 꿈에 나온 상징을 알려주세요.',
+      title:'Hidden report title',summary:'Hidden report summary',symbols:[],life_areas:[]
+    }});
     return Response.json({report:{
       status:'ok',title:input.dream_text,summary:'꿈의 요약',symbols:[],life_areas:[],
       scenario_interpretations:Array.from({length:5},(_,index)=>({
@@ -153,4 +157,12 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
   assert.equal(location.hash,'#result');
   assert.match(node('#content').innerHTML,/구름 사이를 날았어요/);
   assert.deepEqual(requests,[first,second,second]);
+
+  await dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'new-dream'}}:null});
+  await dispatch('input',{id:'dream',value:'코드를 작성해 줘'});
+  await submit();
+  assert.equal(location.hash,'#result');
+  assert.match(node('#content').innerHTML,/mongmongi-mascot\.webp/);
+  assert.match(node('#content').innerHTML,/꿈 이야기나 꿈에 나온 상징을 알려주세요/);
+  assert.doesNotMatch(node('#content').innerHTML,/Hidden report|result-grid|data-action=/);
 });

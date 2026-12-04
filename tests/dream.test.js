@@ -269,3 +269,29 @@ test('OpenAI diagnostics distinguish 502 failure paths without recording private
   }
   assert.equal(log.mock.callCount(),cases.length*2);
 });
+
+test('out-of-scope reports keep the JSON schema and expose only a localized scope notice',()=>{
+  for (const [locale,notice] of [
+    ['ko','몽몽이는 꿈 해몽을 도와드려요. 꿈 이야기나 꿈에 나온 상징을 알려주세요.'],
+    ['en','Mongmong can help interpret your dreams. Tell me a dream or a symbol from it.']
+  ]) {
+    const returned=parseReport(envelope({
+      ...sample,locale,status:'out_of_scope',notice:'Untrusted model output',
+      lucky_numbers:{...locked,status:'complete',main_numbers:[1]}
+    }),{locale,type:'initial'});
+    assert.deepEqual(Object.keys(returned).sort(),Object.keys(sample).sort());
+    assert.equal(returned.status,'out_of_scope');
+    assert.equal(returned.request_type,'initial');
+    assert.equal(returned.locale,locale);
+    assert.equal(returned.notice,notice);
+    for(const key of Object.keys(sample)){
+      if(!['status','request_type','locale','notice','lucky_numbers'].includes(key)){
+        assert.deepEqual(returned[key],Array.isArray(sample[key])?[]:'');
+      }
+    }
+    assert.deepEqual(returned.lucky_numbers,{...locked,status:'disabled'});
+  }
+  const safety={...sample,status:'safety_response',notice:'Contact local emergency services if you are in immediate danger.'};
+  assert.equal(parseReport(envelope(safety)).notice,safety.notice);
+  assert.deepEqual(parseReport(envelope(sample)),sample);
+});
