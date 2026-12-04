@@ -1,153 +1,189 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {setTimeout as pause} from 'node:timers/promises';
-
 import {openShareCard} from '../app/share-card.js';
+import {drawCard} from '../app/share-card-art.js';
+import {cardThemes,recommendCardTheme} from '../app/share-card-themes.js';
 
 class Control {
   listeners = new Map();
+  attributes = new Map();
+  dataset = {};
   value = '';
-
-  addEventListener(name, callback) {
-    this.listeners.set(name, callback);
-  }
-
-  async trigger(name) {
-    return this.listeners.get(name)?.();
-  }
+  addEventListener(name,callback){this.listeners.set(name,callback);}
+  setAttribute(name,value){this.attributes.set(name,value);}
+  trigger(name,event){return this.listeners.get(name)?.(event);}
 }
 
-function browserFixture() {
-  const aspect = Object.assign(new Control(), {value:'square'});
-  const save = new Control();
-  const share = new Control();
-  const insert = new Control();
-  const erase = new Control();
-  const inputs = [
-    ['title', 72], ['type', 28], ['summary', 240]
-  ].map(([key,maxLength])=>Object.assign(new Control(), {dataset:{cardField:key},maxLength}));
-  const visibility = ['title','type','summary'].map(key=>Object.assign(new Control(),{
-    dataset:{cardInclude:key},checked:true
-  }));
-  const attributes = new Map();
-  let drawn = [];
-  let draws = [];
-  const gradient = {addColorStop(){}};
-  const context = {
+function mockCanvas(){
+  let text=[];
+  const gradients=[];
+  const gradient={addColorStop(_offset,color){gradients.push(color);}};
+  const context={
     createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,
-    fillRect(){},strokeRect(){},beginPath(){},moveTo(){},quadraticCurveTo(){},fill(){},
-    arc(){},stroke(){},drawImage(){},
-    measureText:value=>({width:value.length*20}),
-    fillText(value,_x,y){drawn.push(value); draws.push({value,y});}
+    fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},
+    fill(){},arc(){},stroke(){},drawImage(){},closePath(){},clip(){},save(){},restore(){},
+    measureText:value=>({width:[...value].length*21}),
+    fillText(value,_x,y){text.push({value,y});}
   };
-  const dimensions = [];
-  const canvas = {
+  const dimensions=[];
+  const canvas={
     getContext:()=>context,
-    toBlob(callback) {
+    toBlob(callback){
       dimensions.push([this.width,this.height]);
-      callback(new Blob(['mock PNG'], {type:'image/png'}));
+      callback(new Blob(['mock PNG'],{type:'image/png'}));
     }
   };
-  const controls = {
-    '[data-card-size]':aspect, '.share-card-save':save, '.share-card-share':share,
-    '[data-card-insert]':insert, '[data-card-erase]':erase, canvas, '.share-card-status':{}
-  };
-  const dialog = Object.assign(new Control(), {
-    setAttribute:(name,value)=>attributes.set(name,value), querySelector:selector=>controls[selector],
-    querySelectorAll:selector=>selector === '[data-card-field]' ? inputs : visibility,
-    showModal(){this.open=true;},
-    remove(){this.open=false;}
+  return {canvas,dimensions,gradients,draws:()=>text,clear(){text=[];}};
+}
+
+function mockStudio(t,{files=true}={}){
+  const art=mockCanvas();
+  const names=['document','navigator','Image'];
+  const previous=Object.fromEntries(names.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  t.after(()=>{
+    for(const name of names){
+      if(previous[name])Object.defineProperty(globalThis,name,previous[name]);
+      else delete globalThis[name];
+    }
   });
-  const downloads = [];
-  const shares = [];
-  return {
-    visibility,attributes,inputs,aspect,save,share,insert,erase,dimensions,downloads,shares,dialog,
-    clearDrawing(){drawn=[]; draws=[];},
-    drawn:()=>drawn,draws:()=>draws,
-    globals:{
-      document:{
-        querySelector:()=>undefined,
-        createElement:tag=>tag==='dialog'?dialog:{click(){downloads.push(this.download);},remove(){}},
-        body:{append(){}}
-      },
-      navigator:{canShare:options=>options.files.length===1,share:async data=>{shares.push(data);}},
-      Image:class {
-        naturalWidth = 720;
-        naturalHeight = 720;
-        set src(_) { queueMicrotask(this.onload); }
-      }
+  const controls=Object.fromEntries(['[data-card-title]','[data-card-summary]','[data-share-status]',
+    '.share-card-save','.share-card-share','[data-card-instagram]','[data-card-summary-toggle]',
+    '[data-share-block]','[data-card-more]','.share-card-more','[data-card-spec]'].map(name=>[name,new Control()]));
+  controls['.share-card-more'].hidden=true;
+  controls.canvas=art.canvas;
+  const groups=Object.fromEntries([
+    ['cardTheme',Object.keys(cardThemes)],['cardRatio',['square','feed','story']],['cardLanguage',['ko','en']]
+  ].map(([key,values])=>[key,Object.fromEntries(values.map(value=>[value,Object.assign(new Control(),{dataset:{[key]:value}})]))]));
+  const dialog=Object.assign(new Control(),{
+    querySelector:selector=>controls[selector],
+    querySelectorAll:selector=>Object.values(groups[{
+      '[data-card-theme]':'cardTheme','[data-card-ratio]':'cardRatio','[data-card-language]':'cardLanguage'
+    }[selector]]),
+    showModal(){this.open=true;},remove(){this.open=false;}
+  });
+  const downloads=[];
+  const shares=[];
+  const globals={
+    document:{
+      querySelector:()=>dialog.open?dialog:null,
+      createElement:tag=>tag==='dialog'?dialog:{click(){downloads.push(this.download);},remove(){}},
+      body:{append(){}}
+    },
+    navigator:{canShare:()=>files,share:async data=>{shares.push(data);}},
+    Image:class{
+      naturalWidth=720;
+      naturalHeight=720;
+      set src(_){queueMicrotask(()=>this.onload());}
     }
+  };
+  for(const name of names)Object.defineProperty(globalThis,name,{value:globals[name],configurable:true});
+  return {
+    ...art,dialog,controls,groups,downloads,shares,
+    click(group,key){dialog.trigger('click',{target:{closest:()=>groups[group][key]}});}
   };
 }
 
-test('share cards preview generic wording by default and export the selected PNG dimensions',async t=>{
-  const ui = browserFixture();
-  for (const [name,value] of Object.entries(ui.globals)) {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis,name);
-    Object.defineProperty(globalThis,name,{value,configurable:true});
-    t.after(()=>{
-      if (descriptor) Object.defineProperty(globalThis,name,descriptor);
-      else delete globalThis[name];
-    });
-  }
-  // Retain the real preview delay and skip the download URL cleanup delay in this fixture.
-  const schedule = globalThis.setTimeout;
-  t.mock.method(globalThis,'setTimeout',(callback,delay)=>schedule(callback,Math.min(delay,70)));
-  const options = {
-    language:'ko',instagram:true,
-    result:{title:'선택한 제목',type:'선택한 유형',summary:'선택한 요약',dream:'꿈 원문'},
-    onSave:aspect=>events.push(['save',aspect]),onShare:aspect=>events.push(['share',aspect])
+test('the card recommends a palette from the actual Korean or English classification',()=>{
+  const examples={
+    wealth:['길몽 · 재물운','A dream of prosperity'],
+    success:['성취운','Achievement'],
+    love:['길몽 · 인연','Relationships'],
+    growth:['변화 · 성장','New beginnings'],
+    calm:['평온','Calm and healing'],
+    caution:['주의 · 재물운','Caution or anxiety']
   };
-  const events = [];
-  openShareCard(options);
-  assert.equal(ui.attributes.get('data-clarity-mask'),'true');
-  await pause(120);
-  assert.ok(ui.drawn().includes('당신의 꿈에는 어떤 이야기가 숨어 있을까요?'));
-  assert.ok(!ui.drawn().includes(options.result.title));
-  assert.deepEqual(ui.dimensions,[[1080,1080]]);
-
-  ui.clearDrawing();
-  await ui.insert.trigger('click');
-  await pause(120);
-  assert.ok(ui.drawn().includes(options.result.title));
-  assert.ok(ui.drawn().includes(options.result.type));
-  assert.ok(ui.drawn().includes(options.result.summary));
-  assert.ok(!ui.drawn().includes(options.result.dream));
-
-  ui.clearDrawing();
-  const beforeChanges = ui.dimensions.length;
-  ui.visibility[2].checked=false;
-  await ui.visibility[2].trigger('change');
-  await ui.visibility[1].trigger('change');
-  await pause(120);
-  assert.ok(!ui.drawn().includes(options.result.summary));
-  assert.ok(ui.drawn().includes(options.result.title));
-  assert.equal(ui.dimensions.length,beforeChanges+1);
-
-  ui.visibility[2].checked=true;
-  ui.clearDrawing();
-  for (const input of ui.inputs) {
-    input.value='꿈'.repeat(input.maxLength);
-    await input.trigger('input');
+  for(const [theme,types] of Object.entries(examples)){
+    for(const type of types)assert.equal(recommendCardTheme(type),theme);
   }
-  await pause(120);
-  const footer=ui.draws().find(entry=>entry.value==='mongmongai.com');
-  assert.ok(ui.draws().filter(entry=>entry.value.includes('꿈')).every(entry=>entry.y<footer.y-40));
+  assert.equal(recommendCardTheme(''), 'success');
+});
 
-  ui.aspect.value='feed';
-  await ui.aspect.trigger('change');
-  await pause(120);
+test('each of the eighteen palette and aspect combinations keeps long reading content inside the card',()=>{
+  const {canvas,draws,clear}=mockCanvas();
+  for(const [id,theme] of Object.entries(cardThemes)){
+    for(const height of [1080,1350,1920]){
+      clear();
+      drawCard(canvas,height,{title:'꿈의 장면 '.repeat(70),type:'길몽 · 재물운',summary:'요약 '.repeat(350),
+        date:'2026. 12. 7.'},{label:'오늘의 꿈 카드',brand:'몽몽이'},
+      {naturalWidth:720,naturalHeight:720},{...theme,id});
+      assert.equal(canvas.width,1080);
+      assert.equal(canvas.height,height);
+      assert.ok(draws().some(entry=>entry.value==='길몽 · 재물운'));
+      assert.ok(draws().some(entry=>entry.value==='mongmongai.com'));
+      const footer=draws().find(entry=>entry.value==='mongmongai.com');
+      assert.ok(draws().filter(entry=>entry.value.includes('요약')).every(entry=>entry.y<footer.y-20));
+      if(height===1920)assert.ok(draws().every(entry=>entry.y>=250&&entry.y<=1600));
+    }
+  }
+});
+
+test('studio previews the actual result immediately and exports only the selected PNG',async t=>{
+  const ui=mockStudio(t);
+  const clock=globalThis.setTimeout;
+  t.mock.method(globalThis,'setTimeout',(callback,delay)=>clock(callback,Math.min(delay,30)));
+  const result={title:'실제 해몽 제목',type:'길몽 · 재물운',summary:'실제 해몽 요약',language:'ko',
+    createdAt:new Date(2026,11,7,12).getTime(),dream:'공유되지 않는 꿈 원문'};
+  const events=[];
+  openShareCard({language:'ko',result,onSave:format=>events.push(['save',format]),
+    onShare:(format,channel)=>events.push(['share',format,channel])});
+  await pause(90);
+  const original=ui.draws().map(entry=>entry.value);
+  assert.ok(original.includes(result.title),JSON.stringify({original,status:ui.controls['[data-share-status]'].textContent}));
+  assert.ok(original.includes(result.type));
+  assert.ok(original.some(value=>value.includes('2026')&&value.includes('7')));
+  assert.ok(!original.includes(result.summary));
+  assert.ok(!original.includes(result.dream));
+  assert.equal(ui.dialog.attributes.get('data-clarity-mask'),'true');
+  assert.equal(ui.groups.cardTheme.wealth.attributes.get('aria-pressed'),'true');
+  for(const platform of ['kakao','threads','facebook','x','copy']){
+    assert.ok(ui.dialog.innerHTML.includes(`data-share-action="${platform}"`));
+  }
   assert.deepEqual(ui.dimensions.at(-1),[1080,1350]);
-  await ui.save.trigger('click');
-  assert.deepEqual(ui.downloads,['mongmong-feed.png']);
 
-  ui.aspect.value='story';
-  await ui.aspect.trigger('change');
-  await pause(120);
+  ui.clear();
+  ui.click('cardTheme','love');
+  assert.equal(ui.groups.cardTheme.love.attributes.get('aria-pressed'),'true');
+  assert.ok(ui.draws().some(entry=>entry.value===result.type));
+  assert.ok(!ui.draws().some(entry=>entry.value==='사랑운'));
+  assert.ok(ui.gradients.includes(cardThemes.love.glow));
+
+  ui.clear();
+  ui.click('cardLanguage','en');
+  assert.ok(ui.draws().some(entry=>entry.value==='TODAY’S DREAM CARD'));
+  assert.ok(ui.draws().some(entry=>entry.value===result.type));
+  assert.ok(ui.draws().some(entry=>entry.value==='Dec 7, 2026'));
+  assert.equal(ui.controls['[data-share-block]'].dataset.shareLanguage,'en');
+  ui.controls['[data-card-summary-toggle]'].trigger('click');
+  assert.ok(ui.draws().some(entry=>entry.value===result.summary));
+
+  ui.click('cardRatio','square');
+  assert.equal(ui.canvas.height,1080);
+  ui.click('cardRatio','story');
+  assert.equal(ui.canvas.height,1920);
+  assert.equal(ui.controls['.share-card-save'].disabled,true);
+  await pause(90);
   assert.deepEqual(ui.dimensions.at(-1),[1080,1920]);
-  await ui.share.trigger('click');
+  await ui.controls['.share-card-save'].trigger('click');
+  assert.deepEqual(ui.downloads,['mongmong-story.png']);
+  await ui.controls['[data-card-instagram]'].trigger('click');
   assert.deepEqual(Object.keys(ui.shares[0]),['files']);
-  assert.equal(ui.shares[0].files[0].name,'mongmong-story.png');
   assert.equal(ui.shares[0].files[0].type,'image/png');
-  assert.deepEqual(events,[['save','feed'],['share','story']]);
+  assert.equal(ui.shares[0].files[0].name,'mongmong-story.png');
+  assert.deepEqual(events,[['save','story'],['share','story','instagram']]);
+  ui.controls['[data-card-more]'].trigger('click');
+  assert.equal(ui.controls['.share-card-more'].hidden,false);
+});
+
+test('without file sharing Instagram gives save instructions and device share falls back to a public link',async t=>{
+  const ui=mockStudio(t,{files:false});
+  const links=[];
+  openShareCard({language:'en',result:{title:'Actual dream',type:'Reflection'},
+    sharePublicLink:(_block,locale)=>links.push(locale)});
+  await pause(125);
+  await ui.controls['[data-card-instagram]'].trigger('click');
+  assert.match(ui.controls['[data-share-status]'].textContent,/Save the image/);
+  await ui.controls['.share-card-share'].trigger('click');
+  assert.deepEqual(links,['en']);
+  assert.deepEqual(ui.shares,[]);
 });

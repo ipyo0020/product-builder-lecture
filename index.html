@@ -516,7 +516,7 @@ document.addEventListener("submit",async event=>{
  try {
   const session=await globalUi.initial(input);
   if(location.hash==="#home"||!location.hash){
-   state.active=session;
+   state.active={...session,createdAt:Date.now()};
    state.answers=[];
    navigate("result");
   }
@@ -632,11 +632,11 @@ setupSharing({
   const active=state.active;
   if(!active)return null;
   if(active.source==="live"){
-   const {title,dream_type,summary}=active.report;
-   return {report:{title,dream_type,summary}};
+   const {title,dream_type,summary,locale}=active.report;
+   return {report:{title,dream_type,summary,locale},createdAt:active.createdAt};
   }
   const {title,summary}=active.result;
-  return {result:{title,summary}};
+  return {result:{title,summary},createdAt:active.createdAt};
  }
 });
 analytics();
