@@ -6,5 +6,7 @@ const curated = {
 
 export function symbolSlug(symbol) {
   const name = symbol.koreanName ?? symbol.name;
+  // Keep the existing eye URL while giving the weather entry its own address.
+  if (name==='눈' && symbol.category==='자연·날씨') return 'snow';
   return curated[name] ?? name.replaceAll(' ', '-');
 }

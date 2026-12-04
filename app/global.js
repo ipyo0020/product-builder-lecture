@@ -1,4 +1,5 @@
-import {siteOrigin} from './site.js';
+import {siteOrigin,socialPreviewAlt} from './site.js';
+import {analytics} from './analytics.js';
 import ko from './locales/ko.js';
 import en from './locales/en.js';
 import {articles} from './locales/symbol-pages.js';
@@ -9,6 +10,8 @@ import {turnstileToken} from './turnstile.js';
 import {securityAdmin,updateSecurityAdmin} from './security-admin.js';
 import {hallView,fullStory} from './hall.js';
 import {mockDream, testAd} from './mock.js';
+
+export {analytics};
 
 const locales = {ko,en};
 const supported = value => Object.hasOwn(locales,value) && settings.enabledLanguages[value];
@@ -57,11 +60,19 @@ export function metadata(language) {
     canonical = Object.assign(document.createElement('link'),{rel:'canonical'});
     document.head.append(canonical);
   }
-  canonical.href = origin+(location.pathname==='/' ? '/' : '/'+language+'/');
+  const root = location.pathname==='/';
+  const locale = locales[language];
+  const title = root ? locale.siteTitle : locale.title;
+  const description = root ? locale.siteDescription : locale.description;
+  canonical.href = origin+(root ? '/' : '/'+language+'/');
+  document.title = title;
+  const descriptionTag = document.querySelector('meta[name="description"]');
+  if (descriptionTag) descriptionTag.content = description;
   const openGraph = {
     'og:url':canonical.href,
-    'og:title':locales[language].title,
-    'og:description':locales[language].description,
+    'og:title':title,
+    'og:description':description,
+    'og:image:alt':socialPreviewAlt[language],
     'og:locale':language==='ko' ? 'ko_KR' : 'en_US',
     'og:locale:alternate':language==='ko' ? 'en_US' : 'ko_KR'
   };
@@ -69,16 +80,14 @@ export function metadata(language) {
     const tag = document.querySelector(`meta[property="${property}"]`);
     if (tag) tag.content = value;
   }
-}
-export function analytics() {
-  const template = document.querySelector('#optional-analytics');
-  if (development || read('analytics') !== 'allow' || !template || template.dataset.started) return;
-  template.dataset.started = 'true';
-  for (const original of template.content.querySelectorAll('script')) {
-    const script = document.createElement('script');
-    for (const {name,value} of original.attributes) script.setAttribute(name,value);
-    script.textContent = original.textContent;
-    document.head.append(script);
+  const xCard = {
+    'twitter:title':title,
+    'twitter:description':description,
+    'twitter:image:alt':socialPreviewAlt[language]
+  };
+  for (const [name,value] of Object.entries(xCard)) {
+    const tag = document.querySelector(`meta[name="${name}"]`);
+    if (tag) tag.content = value;
   }
 }
 
@@ -343,7 +352,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const code = getLanguage();
     return panel(copy(home?'dictionary':'articleTitle'),
       `<div class="chips">${Object.entries(articles).map(([slug,variants])=>`<a class="chip" href="/${code}/dictionary/${slug}/">${esc(variants[code==='ko'?0:1][0])}</a>`).join('')}</div>
-       ${home?`<div class="actions"><a class="primary" href="#dictionary">${copy('searchDictionary')}</a></div>`:''}`);
+       <div class="actions">
+        ${home?`<a class="primary" href="#dictionary">${copy('searchDictionary')}</a>`:''}
+        <a class="secondary" href="/${code}/dictionary/">${copy('browseDictionary')}</a>
+       </div>`);
   }
   function navigation() {
     const links = [['home','homeMenu'],['dictionary','dictionary'],['hall','hall'],['info','menuMore']];
@@ -367,10 +379,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       ${demoGame?`<section class="global-example"><h3>${copy('hallExample')}</h3>
         <p>${copy('hallFictionNote')}</p><label>${copy('game')} <select id="demo-game">${options(demoGame)}</select></label>
         ${demoBody(demoGame)}</section>`:''}`);
-  }
-  function legal() {
-    return `<div class="global-links">${['about','contact','terms','privacy','ads','cookies'].map(key=>`<button type="button" class="text-button" data-global="legal" data-key="${key}">${copy(key)}</button>`).join(' ')}
-    ${development?`<a href="#admin">${copy('admin')}</a>${flags.hall?' <a href="#hall">'+copy('hall')+'</a>':''}`:''}</div>`;
   }
   function ads(placement) {
     if (!development || !settings.adPages.split(',').map(value=>value.trim()).includes(placement)) return '';
@@ -665,7 +673,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {dreamError,previousLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, legal, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
+  return {dreamError,previousLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
     initial: async input=>{
       const preference=read('lottery');
       const game=flags.lucky&&enabled(preference)?preference:flags.lucky&&enabled(lotteryId)?lotteryId:null;

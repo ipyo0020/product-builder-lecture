@@ -1,0 +1,179 @@
+.share-card-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  color-scheme: dark;
+  width: min(57rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: min(54rem, calc(100dvh - 1.5rem));
+  padding: clamp(1rem, 4vw, 1.9rem);
+  overflow: auto;
+  border: 1px solid #b8976a80;
+  border-radius: 1.45rem;
+  background: linear-gradient(155deg, #211b3b, #111329 70%);
+  color: #f8f1ff;
+  box-shadow: 0 18px 72px #010314b0;
+}
+.share-card-dialog::backdrop {
+  background: #08091bc9;
+  backdrop-filter: blur(4px);
+}
+.share-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.share-card-header h2 {
+  margin: 0;
+  color: #fff0d2;
+  font-size: clamp(1.3rem, 5vw, 1.8rem);
+  line-height: 1.25;
+}
+.share-card-close {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #63557d;
+  border-radius: 50%;
+  background: #2b2446;
+  color: #f9eeff;
+  font-size: x-large;
+  cursor: pointer;
+}
+.share-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, .95fr);
+  align-items: start;
+  gap: clamp(.75rem, 4vw, 1.75rem);
+}
+.share-card-preview {
+  display: grid;
+  min-height: 10rem;
+  padding: .8rem;
+  background: #0c1024;
+  border: 1px solid #3e355c;
+  border-radius: .85rem;
+}
+.share-card-preview canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(55vh, 37rem);
+  margin: auto;
+  border-radius: .15rem;
+}
+.share-card-options,
+.share-card-fields {
+  display: grid;
+  gap: .65rem;
+}
+.share-card-options p {
+  margin: 0;
+  color: #dfd1ef;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+.share-card-options label {
+  display: grid;
+  gap: .25rem;
+  color: #f9eacb;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.share-card-field {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.share-card-field legend {
+  padding: 0;
+  color: #f9eacb;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.share-card-visibility {
+  margin-top: .25rem;
+}
+.share-card-options .share-card-visibility {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  width: fit-content;
+  color: #ddd2ee;
+  font-size: .8rem;
+}
+.share-card-visibility input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: #c6a9fb;
+}
+.share-card-options :is(textarea, input[type="text"], select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .65rem .7rem;
+  border: 1px solid #6e608a;
+  border-radius: .5rem;
+  background: #11132b;
+  color: #f7efff;
+  font-family: inherit;
+  font-size: 1rem;
+}
+.share-card-options textarea {
+  resize: vertical;
+}
+.share-card-edits,
+.share-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.share-card-edits button,
+.share-card-actions button {
+  min-height: 2.75rem;
+  padding: .55rem .8rem;
+  border: 1px solid #6e608a;
+  border-radius: .65rem;
+  background: #2c2546;
+  color: #f2e6fe;
+  font: inherit;
+  font-size: .86rem;
+  cursor: pointer;
+}
+.share-card-actions .share-card-save {
+  border-color: #e1be87;
+  background: #e6c991;
+  color: #211326;
+  font-weight: 750;
+}
+.share-card-dialog button:hover:not(:disabled) {
+  box-shadow: 0 0 16px #ad87ee63;
+}
+.share-card-dialog :is(button, select, input, textarea):focus-visible {
+  outline: 2px solid #d9b9ff;
+  outline-offset: 2px;
+}
+.share-card-dialog button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+.share-card-status:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  .share-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .share-card-preview canvas {
+    max-height: min(45vh, 27rem);
+  }
+}

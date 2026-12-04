@@ -9,5 +9,6 @@
 !/app/*.js
 !/app/*.css
 !/app/mongmong-sleeping.png
+!/app/mongmong-sleeping.webp
 !/app/locales/
 !/app/locales/*.js

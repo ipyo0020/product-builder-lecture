@@ -1,0 +1,268 @@
+import {siteOrigin} from './site.js';
+import {shareIcon} from './share-icons.js';
+
+const platforms = ['kakao','instagram','threads','facebook','x'];
+const shareSources = new Set([...platforms,'copy','native']);
+const campaign = 'mongmong_share';
+const imageFormats = new Set(['square','feed','story']);
+const previewImage = siteOrigin + '/pwa/social-preview.png';
+const copy = {
+  ko: {
+    actions:{kakao:'카카오톡',instagram:'인스타그램',threads:'Threads',facebook:'페이스북',
+      x:'X',image:'이미지 저장',copy:'링크 복사',native:'기타 앱으로 공유'},
+    dreamHeading:'나의 꿈 이야기 공유하기',
+    dreamDescription:'지난밤의 신비로운 이야기를 소중한 사람과 나눠보세요.',
+    serviceHeading:'몽몽이 공유하기',
+    articleHeading:'이 해몽 사전 페이지 공유하기',
+    title:'몽몽이 MONGMONG AI',
+    message:'🌙 당신의 꿈에는 어떤 이야기가 숨어 있을까요?\n\n몽몽이에서 무료 AI 꿈 해몽을 받아보세요.',
+    copied:'공유 링크를 복사했어요.',
+    manual:'아래 링크를 선택해 복사해 주세요.',
+    error:'공유를 준비하지 못했어요. 링크 복사를 이용해 주세요.',
+    kakaoReady:'카카오톡 공유를 준비했어요. 버튼을 한 번 더 눌러주세요.',
+    openSite:'홈페이지 열기'
+  },
+  en: {
+    actions:{kakao:'KakaoTalk',instagram:'Instagram',threads:'Threads',facebook:'Facebook',
+      x:'X',image:'Save image',copy:'Copy link',native:'Share to other apps'},
+    dreamHeading:'Share your dream story',
+    dreamDescription:'Share the mysteries of last night with someone special.',
+    serviceHeading:'Share MONGMONG AI',
+    articleHeading:'Share this dream dictionary page',
+    title:'MONGMONG AI',
+    message:'🌙 What stories are hidden in your dreams?\n\nDiscover their meaning with a free AI dream reading from MONGMONG AI.',
+    copied:'Share link copied.',
+    manual:'Select and copy the link below.',
+    error:'Could not prepare sharing. Try copying the link.',
+    kakaoReady:'KakaoTalk sharing is ready. Tap the button again.',
+    openSite:'Open website'
+  }
+};
+
+export function shareControls(locale,{result=false,compact=false,article=false}={}) {
+  const text=copy[locale]??copy.en;
+  const surface=result?'result':article?'dictionary':'home';
+  const heading=result?text.dreamHeading:article?text.articleHeading:text.serviceHeading;
+  const actions=[...platforms,...(result?['image']:[]),'copy','native'];
+  return `<section class="share-block${compact?' share-block-compact':''}${result?' share-block-result':''}" data-share-block="${surface}" aria-label="${heading}">
+    ${compact?'':`<h2>${heading}</h2>`}
+    ${result?`<p class="share-description">${text.dreamDescription}</p>`:''}
+    <div class="share-buttons">
+      ${actions.map(action=>`<button type="button" class="share-action share-action-${action}" data-share-action="${action}" title="${text.actions[action]}">
+        <span class="share-circle">${shareIcon(action)}</span>
+        <span class="share-label">${text.actions[action]}</span>
+      </button>`).join('')}
+    </div>
+    <p class="share-status" data-share-status role="status" hidden></p>
+    <input class="share-manual" data-share-manual aria-label="${text.actions.copy}" readonly hidden>
+  </section>`;
+}
+
+export function makeShareUrl(locale,platform,articlePath='') {
+  const canonical=new URL(siteOrigin);
+  canonical.pathname=/^\/(?:ko|en)\/dictionary\/[^/?#\\]+\/$/.test(articlePath)
+    ? articlePath : locale==='ko'?'/ko/':'/en/';
+  canonical.search=new URLSearchParams({
+    utm_source:shareSources.has(platform)?platform:'native',
+    utm_medium:'social',
+    utm_campaign:campaign
+  });
+  return canonical.href;
+}
+
+export function makeShareIntent(platform,{message,url}) {
+  const endpoints={
+    threads:['https://www.threads.com/intent/post',{text:message,url}],
+    facebook:['https://www.facebook.com/sharer/sharer.php',{u:url}],
+    x:['https://x.com/intent/tweet',{text:message,url}]
+  };
+  if (!Object.hasOwn(endpoints,platform)) return null;
+  const [endpoint,params]=endpoints[platform];
+  const intent=new URL(endpoint);
+  intent.search=new URLSearchParams(params);
+  return intent.href;
+}
+
+function track(event,fields) {
+  if (location.origin!==siteOrigin) return false;
+  try {
+    if (localStorage.getItem('mongmongi.analytics')!=='allow') return false;
+  } catch { return false; }
+  (window.dataLayer ||= []).push({event,...fields});
+  return true;
+}
+
+function trackReferral() {
+  const params=new URLSearchParams(location.search);
+  const source=params.get('utm_source');
+  if (params.get('utm_campaign')!==campaign || params.get('utm_medium')!=='social' ||
+      !shareSources.has(source)) return;
+  const marker='mongmongi.share-referral';
+  try {
+    if (sessionStorage.getItem(marker)) return;
+    if (track('mongmong_share_referral',{share_platform:source})) sessionStorage.setItem(marker,source);
+  } catch {
+    // Sharing still works when storage is unavailable.
+  }
+}
+
+function showStatus(block,message,link='') {
+  const status=block.querySelector('[data-share-status]');
+  status.textContent=message;
+  status.hidden=!message;
+  const manual=block.querySelector('[data-share-manual]');
+  manual.hidden=!link;
+  if (link) {
+    manual.value=link;
+    manual.focus();
+    manual.select();
+  }
+}
+
+async function copyLink(block,url,text,surface,platform) {
+  try {
+    await navigator.clipboard.writeText(url);
+    track('mongmong_share',{share_action:'link_copy',share_platform:platform,share_surface:surface});
+    showStatus(block,text.copied);
+  } catch {
+    showStatus(block,text.manual,url);
+  }
+}
+
+async function nativeShare(block,data,text,surface,platform) {
+  if (typeof navigator.share==='function') {
+    try {
+      await navigator.share({title:data.title,text:data.message,url:data.url});
+      return;
+    } catch (error) {
+      if (error.name==='AbortError') return;
+    }
+  }
+  await copyLink(block,data.url,text,surface,platform);
+}
+
+let sdkRequest;
+function loadKakao(key) {
+  if (window.Kakao?.isInitialized?.()) return Promise.resolve(window.Kakao);
+  if (!sdkRequest) {
+    sdkRequest=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      const timeout=setTimeout(()=>fail(),8000);
+      function fail() {
+        clearTimeout(timeout);
+        script.remove();
+        reject(new Error('Kakao SDK unavailable'));
+      }
+      script.src='https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
+      script.integrity='sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj';
+      script.crossOrigin='anonymous';
+      script.onload=()=>{
+        clearTimeout(timeout);
+        try {
+          if (!window.Kakao.isInitialized()) window.Kakao.init(key);
+          resolve(window.Kakao);
+        } catch { fail(); }
+      };
+      script.onerror=fail;
+      document.head.append(script);
+    }).catch(error=>{sdkRequest=undefined;throw error;});
+  }
+  return sdkRequest;
+}
+
+async function shareKakao(block,data,text,surface) {
+  const key=document.querySelector('meta[name="kakao-javascript-key"]')?.content;
+  if (!key) {
+    await nativeShare(block,data,text,surface,'kakao');
+    return;
+  }
+  try {
+    const kakao=await loadKakao(key);
+    if (navigator.userActivation && !navigator.userActivation.isActive) {
+      showStatus(block,text.kakaoReady);
+      return;
+    }
+    const link={mobileWebUrl:data.url,webUrl:data.url};
+    await kakao.Share.sendDefault({
+      objectType:'feed',
+      content:{title:data.title,description:data.message,imageUrl:previewImage,imageWidth:1200,imageHeight:630,link},
+      buttons:[{title:text.openSite,link}]
+    });
+  } catch {
+    if (navigator.userActivation && !navigator.userActivation.isActive) {
+      await copyLink(block,data.url,text,surface,'kakao');
+    } else {
+      await nativeShare(block,data,text,surface,'kakao');
+    }
+  }
+}
+
+function getArticleDetails() {
+  try {
+    const link=document.querySelector('link[rel="canonical"]');
+    const url=new URL(link.href);
+    if (url.origin===siteOrigin) return {
+      path:url.pathname,
+      title:document.querySelector('meta[property="og:title"]')?.content
+    };
+  } catch {}
+  return {};
+}
+
+export function setupSharing({getLanguage=()=>document.documentElement.lang,getResult=()=>null}={}) {
+  trackReferral();
+  document.addEventListener('mongmong:analytics-ready',trackReferral);
+
+  document.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-share-action]');
+    if (!button || button.disabled) return;
+    const block=button.closest('[data-share-block]');
+    if (!block) return;
+    const platform=button.dataset.shareAction;
+    if (!shareSources.has(platform) && platform!=='image') return;
+    const surface=block.dataset.shareBlock;
+    if (!['home','result','dictionary'].includes(surface)) return;
+    const language=getLanguage();
+    const text=copy[language]??copy.en;
+    const article=surface==='dictionary'?getArticleDetails():{};
+    const data={
+      title:article.title||text.title,
+      message:article.title?`🌙 ${article.title}`:text.message,
+      url:makeShareUrl(language,platform,article.path)
+    };
+    track('mongmong_share',{share_action:'click',share_platform:platform,share_surface:surface});
+    showStatus(block,'');
+    button.disabled=true;
+    try {
+      const intent=makeShareIntent(platform,data);
+      if (intent) {
+        window.open(intent,'_blank','noopener,noreferrer');
+      } else if (platform==='kakao') {
+        await shareKakao(block,data,text,surface);
+      } else if (surface==='result' && ['instagram','image'].includes(platform)) {
+        const session=getResult();
+        const {openShareCard}=await import('./share-card.js');
+        openShareCard({
+          language,instagram:platform==='instagram',
+          result:{
+            title:session?.report?.title ?? session?.result?.title,
+            type:session?.report?.dream_type,
+            summary:session?.report?.summary ?? session?.result?.summary
+          },
+          onSave:format=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_save',share_platform:platform,
+            share_surface:surface,share_format:format}),
+          onShare:format=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_share',share_platform:platform,
+            share_surface:surface,share_format:format})
+        });
+      } else if (platform==='copy') {
+        await copyLink(block,data.url,text,surface,platform);
+      } else {
+        await nativeShare(block,data,text,surface,platform);
+      }
+    } catch {
+      showStatus(block,text.error);
+    } finally {
+      button.disabled=false;
+    }
+  });
+}

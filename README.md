@@ -53,6 +53,44 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
 
 배포 후 Android Chrome과 iPhone Safari에서 설치 메뉴, 홈 화면 아이콘, 단독 실행, 언어 전환을 확인합니다. 브라우저에서 `/api/context`가 현재 호스트로 요청되는지와 새 `__Host-mongmong` 쿠키가 발급되는지 확인합니다. 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이며 접속 호스트에만 적용되므로 공식 도메인에서 새 세션이 발급됩니다. 이전 호스트에서 설치한 홈 화면 앱의 주소는 공식 도메인에서 다시 설치하면 갱신할 수 있습니다.
 
+## Google·네이버 검색 등록
+
+홈페이지와 한국어·영어 꿈 사전은 JavaScript 실행 전의 HTML에서 제목, 설명, 카테고리와 개별 문서 링크를 제공합니다. 공식 주소는 `https://mongmongai.com`입니다. `/ko/dictionary/`와 `/en/dictionary/`는 주제별 목차이고, 기존 홈페이지의 검색창에서도 상징을 찾아볼 수 있습니다.
+
+1. **Google Search Console** — 기존 도메인 속성에서 `https://mongmongai.com/sitemap.xml`을 제출합니다. URL 검사로 루트, 한·영 사전 목차, 대표 항목의 접속과 Google이 선택한 canonical을 확인합니다. [Google SEO 기본 가이드](https://developers.google.com/search/docs/fundamentals/seo-starter-guide?hl=ko)
+2. **네이버 서치어드바이저** — `https://mongmongai.com`을 사이트로 등록합니다. HTML 태그 확인 방식을 선택했다면 네이버가 제공한 `naver-site-verification` 태그의 `content` 값만 Cloudflare Pages의 Production 빌드 변수 `NAVER_SITE_VERIFICATION`에 설정합니다. 배포 후 소유 확인을 완료하고 **요청 → 사이트맵 제출**에 `https://mongmongai.com/sitemap.xml`을 등록합니다. `robots.txt`의 접근 허용과 Yeti 수집 결과도 확인합니다. [네이버 SEO 가이드](https://searchadvisor.naver.com/guide/seo-basic-intro)
+3. **배포 후 확인** — 루트와 주요 사전 문서는 HTTPS 200으로, 존재하지 않는 일반 페이지는 404로 응답하는지 확인합니다. Preview는 검색 색인 대상에서 제외합니다. 공식 주소가 공개되면 PageSpeed Insights의 모바일 결과와 Search Console의 실제 사용자 지표를 확인합니다. [Cloudflare Pages 페이지 제공 규칙](https://developers.cloudflare.com/pages/configuration/serving-pages/)
+
+사전은 주제별 참고 콘텐츠입니다. 최신글 발행 날짜가 관리되는 별도 피드를 만들기 전에는 RSS를 제출하지 않습니다. 문의 페이지에는 아직 실제 문의처가 없어 방문 링크를 유지하고 사이트맵과 색인에서는 제외합니다.
+
+## SNS 공유 설정 및 검증
+
+이 작업의 운영 기준은 Git 커밋 `fea8ad97249292d005dc1a545a172f23e52e693a`입니다. 해몽 카드는 브라우저에서 PNG로 만들며 기본 카드에는 공용 문구만 들어갑니다. 결과 제목·유형·요약은 사용자가 불러오기를 선택한 뒤 개별 수정·삭제할 수 있습니다. 결과 화면의 SNS 링크는 개인 결과가 담기지 않은 언어별 공식 서비스 URL을 공유합니다. 사전 상세에서는 해당 공개 문서 URL을 공유합니다.
+
+### 카카오톡
+
+1. Kakao Developers에서 운영 앱을 준비하고 **앱 → 플랫폼 키 → JavaScript 키 → JavaScript SDK 도메인**에 `https://mongmongai.com`을 등록합니다. **앱 → 제품 링크 → 웹 도메인**에도 공식 도메인을 등록합니다.
+2. Cloudflare Pages의 Production **빌드 환경 변수**에 공개 클라이언트용 JavaScript 키를 `KAKAO_JAVASCRIPT_KEY`로 설정합니다. 이 키는 빌드된 HTML에 포함됩니다. REST API 키, 관리자 키, 클라이언트 Secret은 사용하지 않습니다.
+3. 키를 제공하지 않으면 카카오톡 버튼은 시스템 공유 메뉴 또는 링크 복사로 동작합니다. 키를 설정하면 공식 SDK는 카카오톡 버튼을 처음 누를 때 로드됩니다. [Kakao JavaScript SDK 설정](https://developers.kakao.com/docs/en/app-setting/app) · [KakaoTalk Sharing](https://developers.kakao.com/docs/en/kakaotalk-share/js-link)
+
+### 기존 분석 도구
+
+분석에 동의한 공식 사이트 방문자에 한해 기존 GTM의 `dataLayer`로 이벤트를 전달합니다. GTM에서 실제 집계를 활성화하려면 아래 두 이름에 Custom Event 트리거를 만들고 기존 분석 태그와 연결합니다.
+
+| 이벤트 | 전달 필드 |
+| --- | --- |
+| `mongmong_share` | `share_action`(클릭, 이미지 저장·공유, 링크 복사), `share_platform`, `share_surface`, 이미지 작업일 때 `share_format` |
+| `mongmong_share_referral` | `share_platform`. 몽몽이 공유 캠페인 링크를 통한 세션 유입이며 세션당 첫 공유 유입을 한 번 기록합니다. |
+
+공유 이벤트에 원문, 해몽, 쿠키나 개인정보를 전달하지 않습니다. 기존 Clarity가 개인 화면의 텍스트를 기록하지 않도록 꿈 입력·결과·카드 편집 화면에 마스킹을 적용합니다. 공유 클릭은 실제 게시 완료를 의미하지 않습니다.
+
+### 운영 배포 전 브라우저 확인
+
+- PC Chrome에서 한·영 푸터 레이아웃, 공유 링크 복사, Threads·Facebook·X 작성 화면, 세 규격의 PNG 저장을 확인합니다.
+- Android Chrome과 iPhone Safari에서 Instagram 버튼으로 카드 편집기를 열고, 이미지 공유 버튼이 표시되는 환경에서는 파일이 공유 메뉴에 전달되는지 확인합니다. 파일 공유가 없는 환경에서는 PNG 저장 경로를 확인합니다.
+- 홈 화면에 설치한 PWA에서도 공유 메뉴와 이미지 저장을 확인합니다. 홈페이지 공유 URL과 꿈 해몽 사전 상세 URL이 서로 올바르게 연결되는지 확인합니다.
+- 개인 정보가 없는 예시 꿈으로 실제 AI 해몽을 확인하고 카드에 원문이 자동으로 채워지지 않는지 확인합니다. 검증에는 운영과 분리된 환경을 사용합니다.
+
 ## Codespaces 프리뷰
 
 Node.js와 Python 3가 설치된 터미널에서 `npm run preview`를 실행하세요. Codespaces의 **포트** 탭에서 **3000**을 브라우저로 열면 한국어(`/ko/`)와 영어(`/en/`) 화면을 테스트할 수 있습니다. 같은 컴퓨터에서 접속할 때는 `http://localhost:3000`을 사용하세요.

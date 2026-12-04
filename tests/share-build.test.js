@@ -1,0 +1,90 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cp,mkdtemp,readFile,rm,stat} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+
+test('generated public pages expose localized metadata, discoverable content and share controls', async t=>{
+  const cwd=await mkdtemp(join(tmpdir(),'mongmong-social-build-'));
+  t.after(()=>rm(cwd,{recursive:true,force:true}));
+  const sources=['app','pwa','scripts','words','word-index.js','index.html','package.json',
+    'dream-sky.webp','mongmongi-mascot.webp'];
+  await Promise.all(sources.map(file=>cp(file,join(cwd,file),{recursive:true})));
+  const publicTestKey='0'.repeat(32);
+  const verification='public_test_naver_token';
+  execFileSync(process.execPath,['scripts/build.mjs'],{
+    cwd,stdio:'inherit',env:{...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey,NAVER_SITE_VERIFICATION:verification,ADSENSE_PUBLISHER_ID:''}
+  });
+  const read=path=>readFile(join(cwd,'dist',path),'utf8');
+  const origin='https://mongmongai.com';
+  const sitemap=await read('sitemap.xml');
+  const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
+  assert.ok(urls.length>300);
+  assert.equal(new Set(urls).size,urls.length);
+  assert.ok(urls.includes(origin+'/'));
+  assert.ok(!urls.some(url=>/\/(?:contact|api)\//.test(url)));
+  const pages=new Map(await Promise.all(urls.map(async url=>{
+    const parsed=new URL(url);
+    assert.equal(parsed.origin,origin);
+    assert.equal(parsed.search+parsed.hash,'');
+    return [url,await read(decodeURIComponent(parsed.pathname).slice(1)+'index.html')];
+  })));
+  const titles=new Set();
+  for(const [url,html] of pages){
+    assert.ok(html.includes(`rel="canonical" href="${url}"`));
+    assert.match(html,/<meta name="description" content="[^"]+"/);
+    assert.doesNotMatch(html,/<meta name="robots" content="noindex"/);
+    const visible=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
+    assert.equal([...visible.matchAll(/<h1\b/g)].length,1,url);
+    const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
+    assert.ok(title);
+    assert.ok(!titles.has(title),'Duplicate page title: '+title);
+    titles.add(title);
+    for(const match of html.matchAll(/<link rel="alternate" hreflang="(ko|en|x-default)" href="([^"]+)"/g)){
+      const alternate=pages.get(match[2]);
+      assert.ok(alternate,'Missing alternate: '+match[2]);
+      if(match[1]!=='x-default'){
+        assert.ok(alternate.includes(`<link rel="alternate" hreflang="${url.includes('/en/')?'en':'ko'}" href="${url==='https://mongmongai.com/'?origin+'/ko/':url}"`),
+          'Missing reciprocal alternate for '+url);
+      }
+    }
+  }
+  const root=pages.get(origin+'/');
+  assert.match(root,/<html lang="ko"/);
+  assert.doesNotMatch(root,/location\.replace/);
+  assert.ok(root.includes(`name="naver-site-verification" content="${verification}"`));
+  assert.match(root,/"@type":"WebSite"/);
+  assert.match(await read('404.html'),/name="robots" content="noindex"/);
+  assert.match(await read('ko/contact/index.html'),/name="robots" content="noindex"/);
+  assert.ok((await read('robots.txt')).includes('Sitemap: '+origin+'/sitemap.xml'));
+  const art=await stat(join(cwd,'dist/app/mongmong-sleeping.webp'));
+  assert.ok(art.size<200000);
+  const png=await readFile(join(cwd,'dist/pwa/social-preview.png'));
+  assert.equal(png.readUInt32BE(16),1200);
+  assert.equal(png.readUInt32BE(20),630);
+  for(const [language,heading] of [['ko','서비스'],['en','Service']]){
+    const home=await read(language+'/index.html');
+    const hub=pages.get(origin+'/'+language+'/dictionary/');
+    assert.ok(home.includes(`href="/${language}/dictionary/"`));
+    assert.match(hub,/<nav class="page-breadcrumbs"/);
+    const prefix=origin+'/'+language+'/dictionary/';
+    for(const url of urls.filter(url=>url.startsWith(prefix)&&url!==prefix)){
+      assert.ok(hub.includes(`href="${new URL(url).pathname}"`),'Unlinked article: '+url);
+    }
+    const article=await read(language+'/dictionary/dog/index.html');
+    assert.match(article,/"@type":"BreadcrumbList"/);
+    assert.match(article,/class="related-dreams"/);
+    assert.match(await read(language+'/dictionary/snake/index.html'),/class="dream-scenarios"/);
+    for(const page of [home,article]){
+      assert.match(page,/name="twitter:card" content="summary_large_image"/);
+      assert.match(page,/property="og:image" content="https:\/\/mongmongai\.com\/pwa\/social-preview\.png"/);
+      assert.ok(page.includes('name="kakao-javascript-key" content="'+publicTestKey+'"'));
+    }
+    assert.ok(home.includes(`id="footer-service">${heading}</h2>`));
+    assert.doesNotMatch(home,/naver-site-verification/);
+    assert.match(home,/data-share-block="home"/);
+    assert.match(article,/data-share-block="dictionary"/);
+    assert.ok(article.includes('rel="canonical" href="https://mongmongai.com/'+language+'/dictionary/dog/"'));
+  }
+});

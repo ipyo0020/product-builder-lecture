@@ -1,5 +1,10 @@
 export function homeHero(t,labels){
- return `<div class="hero-art"></div><section class="hero site-width"><img class="hero-mascot" src="/mongmongi-mascot.webp" alt="${labels.text12}"><h1>${t("당신의 꿈에는 어떤 이야기가","What story is hidden")}<br><em>${t("숨어 있을까요?","in your dream?")}</em></h1><p>${labels.text16}<br>${labels.text17}</p></section>`;
+ return `<div class="hero-art"></div>
+ <section class="hero site-width">
+  <img class="hero-mascot" src="/mongmongi-mascot.webp" width="1170" height="1344" alt="${labels.text12}">
+  <h1>${t("몽몽이와 함께하는","Free AI dream")}<br><em>${t("무료 AI 꿈 해몽","interpretation")}</em></h1>
+  <p>${t("당신의 꿈에는 어떤 이야기가 숨어 있을까요?","What story is hidden in your dream?")}<br>${labels.text17}</p>
+ </section>`;
 }
 
 export function serviceIntroduction(t){
@@ -25,10 +30,11 @@ export function serviceIntroduction(t){
    <div class="service-cards">${cards.map(([icon,title,description])=>`<article class="panel service-card">
     <span aria-hidden="true">${icon}</span><h3>${title}</h3><p>${description}</p>
    </article>`).join("")}</div>
+   <p><a class="text-button" href="/${t("ko","en")}/dictionary/">${t("꿈 해몽 사전 둘러보기","Browse the dream dictionary")}</a></p>
   </div>
   <div class="panel service-mascot">
    <div class="service-mascot-art">
-    <img src="/app/mongmong-sleeping.png" width="1254" height="1254" loading="lazy" decoding="async"
+    <img src="/app/mongmong-sleeping.webp" width="1254" height="1254" loading="lazy" decoding="async"
          alt="${t("초승달 위에서 잠든 몽몽술사","Mongmong asleep on a crescent moon")}">
     <span aria-hidden="true">✦</span><span aria-hidden="true">✧</span><span aria-hidden="true">✦</span>
    </div>

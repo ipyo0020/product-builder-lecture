@@ -1,0 +1,55 @@
+import ko from './locales/ko.js';
+import en from './locales/en.js';
+import {shareControls} from './share.js';
+
+export function siteFooter(language, {interactive=false, languages=true, development=false}={}) {
+  const korean=language==='ko';
+  const locale=korean?ko:en;
+  const code=korean?'ko':'en';
+  const t=(koText,enText)=>korean?koText:enText;
+  const page=(key,label=locale[key])=>`<li><a href="/${code}/${key}/">${label}</a></li>`;
+  const languageLink=(target,label)=>`<a href="/${target}/" lang="${target}" hreflang="${target}" data-footer-language="${target}"${language===target?' aria-current="page"':''}>${label}</a>`;
+  return `<div class="site-width">
+    <div class="site-footer-grid">
+      <section class="site-footer-brand" aria-label="${t('몽몽이 서비스','Mongmong AI')}">
+        <a class="site-footer-logo" href="/${code}/">
+          <img src="/mongmongi-mascot.webp" alt="" width="48" height="48" loading="lazy">
+          <span>${t('몽몽이','Mongmong')} <strong>MONGMONG AI</strong></span>
+        </a>
+        <p>${t('꿈과 현실이 만나는 순간','Where dreams meet reality')}</p>
+        ${shareControls(code,{compact:true})}
+      </section>
+      <nav aria-labelledby="footer-service">
+        <h2 id="footer-service">${t('서비스','Service')}</h2>
+        <ul>
+          <li><a href="#home">${t('AI 꿈 해몽','AI dream interpretation')}</a></li>
+          <li><a href="/${code}/dictionary/">${locale.dictionary}</a></li>
+          <li data-footer-install><a href="#app-install">${t('홈 화면에 설치','Install on your home screen')}</a></li>
+          ${development?'<li><a href="#admin">'+locale.admin+'</a></li>':''}
+        </ul>
+      </nav>
+      <nav aria-labelledby="footer-support">
+        <h2 id="footer-support">${t('고객지원','Support')}</h2>
+        <ul>
+          ${page('about',t('서비스 소개','About Mongmong'))}
+          ${page('contact')}
+          ${page('ads')}
+        </ul>
+      </nav>
+      <nav aria-labelledby="footer-policy">
+        <h2 id="footer-policy">${t('정책','Policies')}</h2>
+        <ul>
+          ${page('terms')}
+          ${page('privacy')}
+          <li>${interactive?`<button type="button" data-global="legal" data-key="cookies">${locale.cookies}</button>`:
+            `<a href="/${code}/#privacy-choices">${locale.cookies}</a>`}</li>
+          ${interactive?`<li><button type="button" data-action="clear-legacy">${t('이전 저장 기록 삭제','Clear previously saved records')}</button></li>`:''}
+        </ul>
+      </nav>
+    </div>
+    <div class="site-footer-bottom">
+      <small>© 2026 MONGMONG AI. All rights reserved.</small>
+      ${languages?`<nav aria-label="${t('언어 선택','Language')}">${languageLink('ko','한국어')}${languageLink('en','English')}</nav>`:''}
+    </div>
+  </div>`;
+}

@@ -236,7 +236,6 @@ body { background: var(--bg); color: var(--ink); }
   pointer-events: auto;
   transition-delay: 0s;
 }
-[data-startup="redirect"] .shell { visibility: hidden; }
 .startup-art { position: relative; width: clamp(7.5rem,28vw,12rem); }
 .startup-art img { display: block; width: 100%; height: auto; filter: drop-shadow(0 0 20px #b595ed80); }
 .startup-art span { position: absolute; color: var(--gold); animation: starlight 2.4s ease-in-out infinite alternate; }

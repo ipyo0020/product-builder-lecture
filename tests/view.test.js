@@ -15,7 +15,7 @@ async function setupView(fetcher,language='en'){
     });
     return nodes.get(selector);
   };
-  globalThis.location={hostname:'localhost',pathname:'/'+language+'/',hash:'#home'};
+  globalThis.location={hostname:'localhost',href:'http://localhost/'+language+'/#home',pathname:'/'+language+'/',search:'',hash:'#home'};
   globalThis.window={scrollTo(){},matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener:(event,fn)=>handlers.set("window:"+event,[...(handlers.get("window:"+event)??[]),fn])};
   globalThis.history={pushState:(_a,_b,hash)=>{location.hash=hash;}};
   globalThis.document={querySelector:node,querySelectorAll:()=>[],documentElement:{},head:{append(){}},createElement:()=>({}),
@@ -34,6 +34,13 @@ test('browser entry module renders development home, creates a result, and keeps
   const {node,dispatch}=await setupView(async()=>Response.json({country:'US',liveLottery:false}));
   assert.match(node('#content').innerHTML,/What did you dream about/);
   assert.match(node('#app-install').innerHTML,/Install Android shortcut/);
+  const footer=node('#site-footer').innerHTML;
+  assert.match(footer,/id="footer-service"/);
+  assert.match(footer,/id="footer-support"/);
+  assert.match(footer,/id="footer-policy"/);
+  assert.match(footer,/data-key="cookies"/);
+  assert.match(footer,/data-action="clear-legacy"/);
+  assert.match(footer,/hreflang="ko"/);
   assert.match(node('#app-install').innerHTML,/Install iPhone shortcut/);
   await dispatch('window:appinstalled');
   assert.equal(node('#app-install').hidden,true);
@@ -143,6 +150,8 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
   }
   assert.equal(node('#dream-ritual').hidden,true);
   assert.equal(location.hash,'#result');
+  assert.match(node('#content').innerHTML,/나의 꿈 이야기 공유하기/);
+  assert.doesNotMatch(node('#content').innerHTML,/data-action="share"/);
   for (let index=1;index<=5;index++) {
     assert.match(node('#content').innerHTML,new RegExp(`세부 해몽 ${index}`));
   }

@@ -1,31 +1,68 @@
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
-import {siteOrigin as origin} from '../app/site.js';
+import {siteOrigin as origin,socialPreviewAlt} from '../app/site.js';
 import ko from '../app/locales/ko.js';
 import en from '../app/locales/en.js';
 import {articles} from '../app/locales/symbol-pages.js';
+import {symbolGuides} from '../app/locales/symbol-guides.js';
 import {symbols,englishSymbols,categoryNames} from '../app/locales/symbol-data.js';
 import legacyKo from '../app/locales/legacy-ko.js';
 import legacyEn from '../app/locales/legacy-en.js';
 import {homeHero,serviceIntroduction} from '../app/home.js';
 import {symbolSlug} from '../app/dictionary-links.js';
+import {siteFooter} from '../app/footer.js';
+import {shareControls} from '../app/share.js';
 const languages={ko,en};
 const dictionaries={ko:symbols,en:englishSymbols};
 const livePreview=process.argv.includes('--live-preview');
 const preview=livePreview || process.argv.includes('--preview');
 const output=preview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
+const optionalAnalytics=preview?'':template.match(/<template id="optional-analytics">[\s\S]*?<\/template>/)?.[0]??'';
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const kakaoKey=process.env.KAKAO_JAVASCRIPT_KEY?.trim();
+const kakaoMeta=kakaoKey?`<meta name="kakao-javascript-key" content="${escape(kakaoKey)}">`:'';
 const officialUrl=path=>new URL(path,origin).href;
+const favicon='<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png">';
+const verification=preview?'':process.env.NAVER_SITE_VERIFICATION?.trim();
+if(verification && !/^[A-Za-z0-9_-]{16,128}$/.test(verification)) throw new Error('Invalid NAVER_SITE_VERIFICATION');
+const naverMeta=verification?`<meta name="naver-site-verification" content="${verification}">`:'';
+const structured=value=>`<script type="application/ld+json">${JSON.stringify(value).replaceAll('<','\\u003c')}</script>`;
+const siteName=structured({
+  '@context':'https://schema.org','@type':'WebSite',url:officialUrl('/'),
+  name:'몽몽이 MONGMONG AI',alternateName:['몽몽이','MONGMONG AI'],inLanguage:['ko','en']
+});
+const breadcrumbData=items=>structured({
+  '@context':'https://schema.org','@type':'BreadcrumbList',
+  itemListElement:items.map(([name,path],index)=>({
+    '@type':'ListItem',position:index+1,name,item:officialUrl(path)
+  }))
+});
+const breadcrumbs=(items,label)=>`<nav class="page-breadcrumbs" aria-label="${escape(label)}"><ol>${
+  items.map(([name,path],index)=>index===items.length-1?
+    `<li aria-current="page">${escape(name)}</li>`:`<li><a href="${escape(path)}">${escape(name)}</a></li>`).join('')
+}</ol></nav>`;
+const entryMaps=Object.fromEntries(Object.entries(dictionaries).map(([code,items])=>
+  [code,new Map(items.map(item=>[symbolSlug(item),item]))]));
+const articleSlugs=Object.fromEntries(Object.entries(entryMaps).map(([code,entries])=>
+  [code,new Set([...Object.keys(articles),...entries.keys()])]));
+function articleName(slug,code){
+  if(code==='ko' && slug==='snow') return '눈(눈송이)';
+  if(code==='ko' && slug==='눈') return '눈(시야)';
+  return articles[slug]?.[code==='ko'?0:1][0]??entryMaps[code].get(slug).name;
+}
 const alternate=path=>Object.keys(languages).map(code=>
   `<link rel="alternate" hreflang="${code}" href="${officialUrl('/'+code+'/'+path)}">`).join('\n');
-const head=(code,path,title,description,{translated=true,root=false}={})=>{
+const head=(code,path,title,description,{translated=true,root=false,indexable=true}={})=>{
   const url=officialUrl(root?'/':`/${code}/${path}`);
   const locale=code==='ko'?'ko_KR':'en_US';
   const otherLocale=code==='ko'?'en_US':'ko_KR';
+  const imageAlt=socialPreviewAlt[code];
+  const previewImage=officialUrl('/pwa/social-preview.png');
   return `<title>${escape(title)}</title>
 <meta name="description" content="${escape(description)}">
-${preview?'<meta name="robots" content="noindex">':''}
+${preview||!indexable?'<meta name="robots" content="noindex">':''}
 <link rel="canonical" href="${url}">
+${favicon}
 ${translated?`${alternate(path)}
 <link rel="alternate" hreflang="x-default" href="${officialUrl(path?'/en/'+path:'/')}">`:''}
 <meta property="og:type" content="website">
@@ -33,9 +70,18 @@ ${translated?`${alternate(path)}
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
-<meta property="og:image" content="${origin}/pwa/icon-512.png">
+<meta property="og:image" content="${previewImage}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${escape(imageAlt)}">
 <meta property="og:locale" content="${locale}">
-${translated?`<meta property="og:locale:alternate" content="${otherLocale}">`:''}`;
+${translated?`<meta property="og:locale:alternate" content="${otherLocale}">`:''}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${escape(title)}">
+<meta name="twitter:description" content="${escape(description)}">
+<meta name="twitter:image" content="${previewImage}">
+<meta name="twitter:image:alt" content="${escape(imageAlt)}">`;
 };
 const urls=['/'];
 const publisher=preview ? '' : process.env.ADSENSE_PUBLISHER_ID;
@@ -44,17 +90,19 @@ await rm(output,{force:true,recursive:true});
 await mkdir(output);
 for(const relative of ['dream-sky.webp','mongmongi-mascot.webp','app','words','word-index.js']) await cp(relative,output+'/'+relative,{recursive:true});
 await mkdir(output+'/pwa');
-for(const icon of ['icon-192','icon-512','maskable-512','apple-touch-icon']){
-  await cp(`pwa/${icon}.png`,`${output}/pwa/${icon}.png`);
+for(const asset of ['icon-192','icon-512','maskable-512','apple-touch-icon','social-preview']){
+  await cp(`pwa/${asset}.png`,`${output}/pwa/${asset}.png`);
 }
 await cp('pwa/sw.js',output+'/sw.js');
 for(const [code,locale] of Object.entries(languages)){
   await mkdir(`${output}/${code}/dictionary`,{recursive:true});
-  const links=Object.entries(articles).map(([slug,variants])=>`<li><a href="/${code}/dictionary/${slug}/">${escape(variants[code==='ko'?0:1][0])}</a></li>`).join('');
+  const hubPath=`/${code}/dictionary/`;
+  const articleLink=slug=>`<li><a href="${hubPath}${encodeURIComponent(slug)}/">${escape(articleName(slug,code))}</a></li>`;
+  const links=Object.keys(articles).map(articleLink).join('');
   const labels=code==='ko'?legacyKo:legacyEn;
   const t=(korean,english)=>code==='ko'?korean:english;
   const other=code==='ko'?'en':'ko';
-  const landingHead=head(code,'',locale.title,locale.description);
+  const landingHead=head(code,'',locale.title,locale.description)+kakaoMeta;
   const landing=template.replace('<html lang="ko">',`<html lang="${code}"${livePreview ? ' data-live-preview' : preview ? ' data-preview' : ''}>`)
     .replace(/<meta name="description"[^>]*>\s*<title>[^<]*<\/title>/,()=>landingHead)
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)
@@ -64,7 +112,7 @@ for(const [code,locale] of Object.entries(languages)){
     .replaceAll('<span data-brand-name>몽몽이</span>',`<span data-brand-name>${escape(labels.text2)}</span>`)
     .replace('href="/en/" lang="en">English</a>',`href="/${other}/" lang="${other}">${escape(labels.text10)}</a>`)
     .replace('<!-- static-navigation --><a href="#home">꿈 해몽</a><a href="#dictionary">꿈 사전</a>',
-      `<a href="#home">${locale.homeMenu}</a><a href="#dictionary">${locale.dictionary}</a>`)
+      `<a href="#home">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a>`)
     .replace('<!-- startup-title -->꿈과 현실이 만나는 순간',t('꿈과 현실이 만나는 순간','Where dreams meet reality'))
     .replace('<!-- startup-status -->꿈의 세계를 준비하고 있어요…',t('꿈의 세계를 준비하고 있어요…','Getting your dream space ready…'))
     .replace(/<!-- static-home -->[\s\S]*?<!-- \/static-home -->/,
@@ -75,16 +123,15 @@ for(const [code,locale] of Object.entries(languages)){
           <p>${t('꿈 해몽에는 JavaScript가 필요해요. 아래에서 꿈 해몽 사전을 둘러볼 수 있어요.','Dream readings require JavaScript. You can still explore the dream dictionary below.')}</p>
         </section>
         <section class="popular" id="dictionary">
-          <details><summary>${escape(locale.dictionary)}</summary><ul>${links}</ul></details>
+          <details><summary>${escape(locale.dictionary)}</summary><p><a href="${hubPath}">${t('꿈 해몽 사전 전체 보기','Browse the dream dictionary')}</a></p><ul>${links}</ul></details>
           <details><summary>${escape(locale.lottery)}</summary><p>${escape(locale.unavailable)}</p></details>
         </section>
       </div>
       ${serviceIntroduction(t)}`)
-    .replace('<!-- footer-description -->회원가입 없이 이용하는 꿈 해몽',escape(locale.aboutBody))
-    .replace('<!-- static-legal -->',`<div class="global-links">${['about','contact','terms','privacy','ads'].map(key=>`<a class="text-button" href="/${code}/${key}/">${escape(locale[key])}</a>`).join('')}</div>`);
+    .replace('<!-- site-footer -->',()=>siteFooter(code));
   await writeFile(`${output}/${code}/index.html`,landing);
-  if(code==='en') await writeFile(`${output}/index.html`,
-    landing.replace(landingHead,()=>head(code,'',locale.title,locale.description,{root:true})));
+  if(code==='ko') await writeFile(`${output}/index.html`,
+    landing.replace(landingHead,()=>head(code,'',locale.siteTitle,locale.siteDescription,{root:true})+kakaoMeta+naverMeta+siteName));
   const manifest={
     id:'/', name:'몽몽이 MONGMONG AI', short_name:'몽몽이', lang:code,
     description:locale.description, start_url:`/${code}/`, scope:'/', display:'standalone',
@@ -101,27 +148,81 @@ for(const [code,locale] of Object.entries(languages)){
     const path=key+'/';
     const title=locale[key];
     const description=locale[key+'Body'];
+    // Contact currently contains a launch placeholder rather than contact information.
+    const indexable=key!=='contact';
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,
-      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1><p>${escape(locale.legalDraft)}</p><p>${escape(description)}</p>${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}</article></main></body></html>`);
-    urls.push(`/${code}/${path}`);
+      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description,{indexable})}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1><p>${escape(locale.legalDraft)}</p><p>${escape(description)}</p>${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}</article></main></body></html>`);
+    if(indexable) urls.push(`/${code}/${path}`);
   }
-  const entries=new Map(dictionaries[code].map(item=>[symbolSlug(item),item]));
-  for(const slug of new Set([...Object.keys(articles),...entries.keys()])){
+  const entries=entryMaps[code];
+  const categories=new Map();
+  const hubTitle=t('꿈 해몽 사전 · 몽몽이','Dream Dictionary · MONGMONG AI');
+  const hubDescription=t(
+    '동물, 자연, 사람, 장소 등 꿈에 나온 상징을 주제별로 찾아보고, 꿈에서 느낀 감정과 상황을 돌아보세요.',
+    'Explore dream symbols by topic, including animals, nature, people and places, and reflect on the feelings and situations in your dream.'
+  );
+  const hubTrail=[['MONGMONG AI',`/${code}/`],[locale.dictionary,hubPath]];
+  const navLabel=t('현재 위치','Breadcrumb');
+  const searchLink=t('단어로 꿈 해몽 사전 검색하기','Search the dream dictionary by word');
+  for(const slug of articleSlugs[code]){
+    const category=entries.get(slug)?.category??'';
+    if(!categories.has(category)) categories.set(category,[]);
+    categories.get(category).push(slug);
+  }
+  const categoryLabel=category=>category?(code==='ko'?category:categoryNames[category]??category):t('기타 상징','Other symbols');
+  const groupedLinks=[...categories].map(([category,slugs])=>`<section class="dictionary-category"><h2>${escape(categoryLabel(category))}</h2><ul class="dictionary-links">${slugs.map(articleLink).join('')}</ul></section>`).join('\n');
+  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p>${groupedLinks}</main></body></html>`);
+  urls.push(hubPath);
+
+  for(const slug of articleSlugs[code]){
     const path=`dictionary/${slug}/`;
     const item=entries.get(slug);
-    const [name,description]=articles[slug]?.[code==='ko'?0:1] ?? [item.name,item.description];
-    const title=`${name} · ${locale.articleTitle}`;
-    const category=item ? (code==='ko'?item.category:categoryNames[item.category]) : '';
-    const other=code==='ko'?'en':'ko';
-    const translated=Object.hasOwn(articles,slug) || dictionaries[other].some(symbol=>symbolSlug(symbol)===slug);
+    const name=articleName(slug,code);
+    const description=articles[slug]?.[code==='ko'?0:1][1]??item.description;
+    const title=code==='ko'?`${name}${name.endsWith('꿈')?' 해몽':' 꿈 해몽'} | 몽몽이`:`${name} Dream Meaning | MONGMONG AI`;
+    const category=item ? categoryLabel(item.category) : '';
+    const translated=articleSlugs[other].has(slug);
+    const trail=[...hubTrail,[name,`/${code}/${path}`]];
+    const localGuides=symbolGuides[slug]?.[code];
+    const guide=localGuides?.length ? `<section class="dream-scenarios"><h2>${t('상황에 따라 살펴보기','Consider what happened in the dream')}</h2>${
+      localGuides.map(([heading,paragraph])=>`<h3>${escape(heading)}</h3><p>${escape(paragraph)}</p>`).join('')
+    }</section>` : '';
+    const categoryEntries=categories.get(item?.category??'')??[];
+    const index=categoryEntries.indexOf(slug);
+    const related=categoryEntries.slice(index+1).concat(categoryEntries.slice(0,index)).slice(0,4);
+    const relatedLinks=related.length?`<section class="related-dreams"><h2>${t('함께 보는 꿈 상징','Related dream symbols')}</h2><ul>${related.map(articleLink).join('')}</ul></section>`:'';
     const reading=code==='ko'?'무료 AI 맞춤 해몽':'Free personalized dream reading';
     const detailHead=head(code,path,title,description,{translated});
-    const page=`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${detailHead}<link rel="stylesheet" href="/app/article.css"></head><body><main><nav aria-label="${escape(locale.dictionary)}"><a href="/${code}/">MONGMONG AI</a> · <a href="/${code}/#dictionary">${escape(locale.dictionary)}</a></nav><article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header><p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}<a class="article-cta" href="/${code}/#home">${reading}</a></article>${translated?`<a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a>`:''}</main></body></html>`;
+    const page=`<!doctype html><html lang="${code}"${preview?' data-preview':''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${detailHead}${breadcrumbData(trail)}${kakaoMeta}
+<link rel="stylesheet" href="/app/article.css">
+<link rel="stylesheet" href="/app/share.css">
+${optionalAnalytics}</head>
+<body><main>${breadcrumbs(trail,navLabel)}
+<article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header>
+<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${guide}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
+${relatedLinks}
+${shareControls(code,{article:true})}
+${translated?`<a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a>`:''}
+</main>
+<script type="module">
+import {analytics} from '/app/analytics.js';
+import {setupSharing} from '/app/share.js';
+setupSharing();
+analytics();
+</script></body></html>`;
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,page);
     urls.push(`/${code}/${path}`);
   }
+}
+for(const code of Object.keys(languages)){
+  const ko=code==='ko';
+  const title=ko?'페이지를 찾을 수 없어요':'This page could not be found';
+  const text=ko?'주소를 확인하거나 몽몽이 홈과 꿈 해몽 사전으로 이동해 주세요.':'Check the address or return to the Mongmong homepage or dream dictionary.';
+  const page=`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} · MONGMONG AI</title>${favicon}<link rel="stylesheet" href="/app/article.css"></head><body><main class="status-page"><article><h1>${title}</h1><p>${text}</p><ul><li><a href="/${code}/">MONGMONG AI</a></li><li><a href="/${code}/dictionary/">${escape(languages[code].dictionary)}</a></li></ul></article><p><a href="/ko/" lang="ko">한국어</a> · <a href="/en/" lang="en">English</a></p></main></body></html>`;
+  await writeFile(`${output}/${code}/404.html`,page);
+  if(ko) await writeFile(`${output}/404.html`,page);
 }
 await writeFile(`${output}/sitemap.xml`,`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url=>`<url><loc>${officialUrl(url)}</loc></url>`).join('')}</urlset>`);
 await writeFile(`${output}/robots.txt`,preview?'User-agent: *\nDisallow: /\n':`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);

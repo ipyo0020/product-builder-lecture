@@ -9,3 +9,45 @@ h1 { font: 700 clamp(1.75rem,5vw,3rem)/1.25 "Noto Serif KR","Batang","AppleMyung
 .symbol-article header span { display: inline-block; color: #e5c478; font-size: 2.5rem; }
 .symbol-article header p { margin: 0 0 .5rem; color: #c8b6ff; }
 .article-cta { display: inline-block; margin-top: 1rem; padding: .65rem 1rem; border-radius: .65rem; background: #c8b6ff; color: #170c32; font-weight: 700; text-decoration: none; }
+main > .share-block {
+  margin: 1rem 0;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid #d9af6c48;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at top right, #47345c90, transparent 70%), #161427;
+}
+
+.page-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .55rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+.page-breadcrumbs li + li::before {
+  content: '›';
+  margin-inline-end: .55rem;
+  color: #b9aed0;
+}
+.dictionary-hub h1 { margin-bottom: .5rem; }
+.dictionary-hub section,
+.related-dreams {
+  margin-block: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #373151;
+  border-radius: 1rem;
+  background: #17162b;
+}
+.dictionary-hub h2,
+.related-dreams h2 { margin-block: 0 .65rem; color: #e5c478; font-size: 1.15rem; }
+.dictionary-links,
+.related-dreams ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .45rem .85rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.dictionary-links a, .related-dreams a { overflow-wrap: anywhere; }
+.status-page a { display: inline-block; padding: .35rem 0; }

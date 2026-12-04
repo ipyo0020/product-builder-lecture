@@ -7,17 +7,13 @@
   <link rel="manifest" href="/manifest-ko.webmanifest">
   <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="description" content="몽몽이에서 회원가입 없이 꿈을 입력하고 예시 해몽을 확인해 보세요.">
-  <title>몽몽이 | 당신의 밤이 남긴 이야기</title>
+  <meta name="description" content="꿈의 장면과 감정을 알려주면 몽몽이가 꿈의 의미를 풀어드려요. 한국어와 영어로 꿈 사전을 이용할 수 있어요.">
+  <title>무료 AI 꿈 해몽과 꿈 해몽 사전 | 몽몽이</title>
   <script>
   (() => {
     const html = document.documentElement;
     const home = !location.hash || location.hash === "#home";
-    let preferred;
-    try { preferred = localStorage.getItem("mongmongi.language"); } catch {}
-    const browser = navigator.language?.toLowerCase().split("-")[0];
-    const language = ["ko", "en"].includes(preferred) ? preferred : browser;
-    if (!home && !(location.pathname === "/" && language === "ko")) return;
+    if (!home) return;
 
     const finish = () => {
       clearTimeout(deadline);
@@ -28,11 +24,6 @@
     const deadline = setTimeout(finish, 5000);
     window.mongmongStartupDone = finish;
     window.addEventListener("error", finish);
-    if (location.pathname === "/" && language === "ko") {
-      html.setAttribute("data-startup", "redirect");
-      location.replace("/ko/" + location.search + location.hash);
-      return;
-    }
     html.setAttribute("data-startup", "loading");
     document.addEventListener("DOMContentLoaded", finish, {once:true});
   })();
@@ -62,7 +53,7 @@ h1,h2,p,dl,dd,ul{margin:0}
 .brand-icon{color:#e4caff;background:linear-gradient(145deg,#533f78,#2b2545);border-color:#8c73b268}
 .brand-icon img{width:40px;height:40px;object-fit:cover;object-position:center 25%;border-radius:12px}
 .brand-word{font-size:22px;font-weight:800;letter-spacing:-.075em}
-.brand-word small,.footer b{color:#b6a1d6;font-size:10px;letter-spacing:.17em;font-weight:750;margin-left:4px}
+.brand-word small{color:#b6a1d6;font-size:10px;letter-spacing:.17em;font-weight:750;margin-left:4px}
 .navigation{display:flex;align-items:center;gap:5px}
 .navigation a{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;padding:8px 11px;font-size:14px;color:#bcb5cf;white-space:nowrap}
 .navigation a:hover,.navigation a[aria-current=page]{color:#edddff;background:#b99be921}
@@ -116,8 +107,6 @@ textarea::placeholder,input::placeholder{color:#9f98b5}
 .popular .chip:hover{background:#3c2e57}
 .text-button{display:inline-flex;align-items:center;gap:4px;color:#d6b8f7;font-size:14px;font-weight:650;text-align:left}
 .text-button:hover{color:#fff}
-.footer{border-top:1px solid #ffffff14;color:#b5adc9;padding:22px 0;font-size:13px}
-.footer span{font-weight:700;color:#e8dcfa}
 .inner{width:min(100% - 40px,900px);margin:0 auto;padding:46px 0 64px}
 .page-intro{margin-bottom:22px}
 .page-intro h1{font-size:clamp(32px,5vw,52px);line-height:1.2;letter-spacing:-.075em;font-weight:780;margin:13px 0 10px}
@@ -197,7 +186,7 @@ dialog .actions{justify-content:flex-end}
 
 
 .w-full{width:100%}.ad-slot{min-height:104px;margin:30px auto 0;display:grid;place-items:center;border-top:1px solid #ffffff12;color:#897f9f}.ad-slot span{font-size:11px;letter-spacing:.18em}.toast[hidden]{display:none}[hidden]{display:none!important}.brand-icon img{max-width:100%}.hero-mascot{pointer-events:none}
-.quick-tools{display:flex;gap:5px}.legacy-delete{font-size:12px;opacity:.7}.footer-right{display:grid;justify-items:end;gap:3px}@media(max-width:580px){.footer .spread{align-items:flex-start}.footer-right{text-align:right}.textarea-tools{gap:5px}}
+.quick-tools{display:flex;gap:5px}@media(max-width:580px){.textarea-tools{gap:5px}}
 .word-scope{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 16px}
 .word-section{margin-top:24px}
 .word-section h2{font-size:20px;color:var(--ink)}
@@ -229,6 +218,9 @@ dialog .actions{justify-content:flex-end}
 </template>
 <link rel="stylesheet" href="/app/global.css">
 <link rel="stylesheet" href="/app/stitch.css">
+<link rel="stylesheet" href="/app/footer.css">
+<link rel="stylesheet" href="/app/share.css">
+<link rel="stylesheet" href="/app/share-card.css">
 </head>
 <body>
   <div class="startup-splash" aria-hidden="true">
@@ -249,17 +241,17 @@ dialog .actions{justify-content:flex-end}
         <button class="icon-button menu-toggle" id="menu-toggle" aria-label="<!-- menu-label -->메뉴 열기" aria-expanded="false" hidden>☰</button>
       </div>
     </div></header>
-    <main id="content" class="home" tabindex="-1">
+    <main id="content" class="home" tabindex="-1" data-clarity-mask="true">
       <!-- static-home -->
       <div class="hero-art"></div>
       <section class="hero site-width">
         <img class="hero-mascot" src="/mongmongi-mascot.webp" alt="">
-        <h1>당신의 꿈에는 어떤 이야기가<br><em>숨어 있을까요?</em></h1>
+        <h1>몽몽이와 함께하는<br><em>무료 AI 꿈 해몽</em></h1>
       </section>
       <!-- /static-home -->
     </main>
     <section class="site-width panel app-install" id="app-install" aria-labelledby="app-install-title" hidden></section>
-    <footer class="footer"><div class="site-width spread"><span><span data-brand-name>몽몽이</span> <b>MONGMONG AI</b></span><div class="footer-right"><p><!-- footer-description -->회원가입 없이 이용하는 꿈 해몽</p><button class="text-button legacy-delete" data-action="clear-legacy" hidden>이전 저장 기록 삭제</button><!-- static-legal --></div></div></footer>
+    <footer class="site-footer" id="site-footer"><!-- site-footer --></footer>
   </div>
   <div class="ritual" id="dream-ritual" role="status" hidden>
     <div class="ritual-stage" aria-hidden="true"><img src="/mongmongi-mascot.webp" alt=""><span>✦</span><span>☾</span><span>✧</span></div>
@@ -267,14 +259,15 @@ dialog .actions{justify-content:flex-end}
     <p id="ritual-message"></p>
   </div>
   <dialog id="app-install-guide" aria-labelledby="app-install-guide-title"></dialog>
-  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <dialog id="modal" aria-labelledby="modal-title" data-clarity-mask="true"></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
   <div id="turnstile-host" hidden></div>
   <script src="/words/index.js" defer></script>
   <script src="/word-index.js" defer></script>
   <script type="module">
 import {initialLanguage, metadata, analytics, installGlobal} from '/app/global.js';
-import {siteOrigin} from '/app/site.js';
+import {siteFooter} from '/app/footer.js';
+import {shareControls,setupSharing} from '/app/share.js';
 import {setupInstall} from '/app/install.js';
 import {symbolSlug} from '/app/dictionary-links.js';
 import {homeHero,serviceIntroduction} from '/app/home.js';
@@ -316,18 +309,14 @@ function renderChrome(){
  document.documentElement.lang=language;
  metadata(language);
  updateInstall(language);
- document.querySelector('.footer-right .global-links')?.remove();
- document.querySelector('.footer-right').insertAdjacentHTML('beforeend',globalUi.legal());
- document.title=globalUi.copy('title');
- document.querySelector('meta[name="description"]').content=globalUi.copy('description');
+ document.querySelector('#site-footer').innerHTML=siteFooter(language,{
+  interactive:true,languages:globalUi.flags.languages,development:globalUi.development
+ });
  for(const name of document.querySelectorAll("[data-brand-name]"))name.textContent=legacy("text2");
  document.querySelector(".brand").setAttribute("aria-label",legacy("text3"));
  const nav=document.querySelector("#navigation");
  nav.setAttribute("aria-label",legacy("text4"));
  nav.innerHTML=globalUi.navigation();
- document.querySelector(".footer-right p").textContent=globalUi.development&&globalUi.flags.interpretation?legacy("text7"):globalUi.copy("aboutBody");
- document.querySelector(".legacy-delete").textContent=legacy("text8");
- document.querySelector(".legacy-delete").hidden=false;
  const toggle=document.querySelector('[data-action="language"]');
  toggle.hidden=!globalUi.flags.languages || !globalUi.otherLanguage();
  toggle.lang=legacy("text9");
@@ -378,7 +367,7 @@ function render(){
    `<button class="secondary" data-action="edit">${legacy("text33")}</button>`;
   return;
  }
- const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),a.source==="live"?globalUi.copy("reportNotice"):legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p>${a.report?.dream_type?`<p>${esc(a.report.dream_type)}</p>`:""}<div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+(a.report?.scenario_interpretations.length?panel(globalUi.copy("scenarios"),details(a.report.scenario_interpretations.map(item=>[item.scenario,item.interpretation]))):"")+(r.areas.length?panel(legacy("text41"),details(r.areas)):"")+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+(a.report?.disclaimer?`<p>${esc(a.report.disclaimer)}</p>`:"")+(a.report?.notice?`<p>${esc(a.report.notice)}</p>`:"")+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),a.source==="live"?globalUi.livePrivacy():globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button><button class="secondary" data-action="share">${legacy("text44")}</button></div>${globalUi.ads("result")}`; }
+ const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),a.source==="live"?globalUi.copy("reportNotice"):legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p>${a.report?.dream_type?`<p>${esc(a.report.dream_type)}</p>`:""}<div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+(a.report?.scenario_interpretations.length?panel(globalUi.copy("scenarios"),details(a.report.scenario_interpretations.map(item=>[item.scenario,item.interpretation]))):"")+(r.areas.length?panel(legacy("text41"),details(r.areas)):"")+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+(a.report?.disclaimer?`<p>${esc(a.report.disclaimer)}</p>`:"")+(a.report?.notice?`<p>${esc(a.report.notice)}</p>`:"")+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),a.source==="live"?globalUi.livePrivacy():globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>${shareControls(language,{result:true})}${globalUi.ads("result")}`; }
  if(view==="dictionary") {
   root.innerHTML=intro(legacy("text45"),legacy("text46"))+`
    <label class="search">⌕ <input type="search" id="symbol-search" aria-label="${legacy("text47")}" value="${esc(state.search)}" placeholder="${legacy("text48")}"></label>
@@ -541,6 +530,13 @@ document.addEventListener("submit",async event=>{
  }
 });
 document.addEventListener("click",async event=>{
+ const footerLanguage=event.target.closest("[data-footer-language]");
+ if(footerLanguage && globalUi.flags.languages && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
+  event.preventDefault();
+  const target=footerLanguage.dataset.footerLanguage;
+  if(target!==language)changeLanguage(target,true);
+  return;
+ }
  const button=event.target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action;
  if(action==="language"){event.preventDefault();const other=globalUi.otherLanguage();if(other)changeLanguage(other,true)}
@@ -598,20 +594,19 @@ document.addEventListener("click",async event=>{
  }
  if(action==="edit"){state.dream=state.active.input.text;state.selectedWord=state.active.input.word;state.moods=[...state.active.input.moods];navigate("home")}
  if(action==="close")document.querySelector("#modal").close();
- if(action==="share"&&state.active){
-  const {result,source}=state.active;
-  const title=source==="live"?result.title:legacy("text74");
-  const sections=[[legacy("text36"),result.overview],[legacy("text39"),result.traditional],[legacy("text40"),result.psychological],[legacy("text42"),result.message]];
-  const text=[title,...sections.map(([heading,body])=>heading+"\n"+body)].join("\n\n");
-  const url=siteOrigin+"/"+language+"/";
-  try {if(navigator.share)await navigator.share({title,text,url});else{await navigator.clipboard.writeText(text+"\n\n"+url);notice(globalUi.copy("reportCopied"))}}
-  catch(error){if(error.name!=="AbortError")notice(legacy("text76"))}
- }
  if(action==="voice"){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){notice(legacy("text77"));return}modal(legacy("text78"),`<p>${legacy("text79")}</p><div class="actions"><button class="secondary" data-action="close">${legacy("text70")}</button><button class="primary" data-action="voice-start">${legacy("text80")}</button></div>`)}
  if(action==="voice-start"){document.querySelector("#modal").close();try{const r=new (window.SpeechRecognition||window.webkitSpeechRecognition)();r.lang=locale();r.onresult=e=>{state.dream=(state.dream+" "+Array.from(e.results).map(x=>x[0].transcript).join(" ")).trim().slice(0,globalUi.settings.maxInput);const field=document.querySelector("#dream");if(field){field.value=state.dream;document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale())}};r.onerror=e=>{if(e.error!=="aborted")notice(legacy("text81"))};r.onend=()=>{if(state.recognition===r)state.recognition=null};r.start();state.recognition=r}catch{notice(legacy("text82"))}}
 });
 document.querySelector("#menu-toggle").addEventListener("click",event=>{const nav=document.querySelector("#navigation"),expanded=nav.classList.toggle("expanded");event.currentTarget.setAttribute("aria-expanded",expanded);event.currentTarget.textContent=expanded?"✕":"☰";event.currentTarget.setAttribute("aria-label",expanded?legacy("text83"):legacy("text11"))});
-window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0)});
+function scrollToInstall(){
+ if(location.hash!=="#app-install")return false;
+ document.querySelector("#app-install").scrollIntoView?.({block:"start"});
+ return true;
+}
+window.addEventListener("hashchange",()=>{
+ render();
+ if(!scrollToInstall())window.scrollTo(0,0);
+});
 function changeLanguage(code, manual) {
  if(state.recognition){state.recognition.abort();state.recognition=null}
  language=code;
@@ -629,7 +624,21 @@ function changeLanguage(code, manual) {
 const globalUi=installGlobal({getLanguage:()=>language,changeLanguage,root,renderChrome,render,state,esc,panel,modal,notice,navigate,interpret,followup});
 renderChrome();
 render();
+scrollToInstall();
 window.mongmongStartupDone?.();
+setupSharing({
+ getLanguage:()=>language,
+ getResult:()=>{
+  const active=state.active;
+  if(!active)return null;
+  if(active.source==="live"){
+   const {title,dream_type,summary}=active.report;
+   return {report:{title,dream_type,summary}};
+  }
+  const {title,summary}=active.result;
+  return {result:{title,summary}};
+ }
+});
 analytics();
 
   </script>
