@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {dreamResponse as securedDreamResponse} from '../functions/api/dream.js';
+import {onRequestGet as readContext} from '../functions/api/context.js';
 import {onRequestPost as priorNumbers} from '../functions/api/hall/numbers.js';
 import {browser,hallEnvironment,rewardDream} from './hall-fixture.js';
 import {instructions,parseReport} from '../server/dream/report.js';
@@ -139,4 +140,26 @@ test('lucky numbers use a separate authorized request and validate each number g
   assert.equal((await recover(other.cookie)).status,404);
   assert.equal((await dreamResponse(context(luckyInput,host,env,other.cookie),never)).status,403);
   sqlite.close();
+});
+
+test('production context reports readiness failures with boolean fields only',async t=>{
+  const log=t.mock.method(console,'warn',()=>{});
+  const configured={...env,DREAM_LUCKY_ENABLED:'false'};
+  const client=environment=>readContext({
+    env:environment,request:new Request('https://mongmongai.com/api/context')
+  });
+  const healthy=await (await client(configured)).json();
+  assert.equal(healthy.dreamReports,true);
+  assert.equal(healthy.dreamLucky,false);
+  assert.equal(healthy.liveLottery,false);
+  assert.equal(log.mock.callCount(),0);
+  const withoutKey={...configured,OPENAI_API_KEY:''};
+  const response=await client(withoutKey);
+  assert.equal((await response.json()).dreamReports,false);
+  await client(withoutKey);
+  assert.equal(log.mock.callCount(),1);
+  assert.deepEqual(log.mock.calls[0].arguments,['Mongmong dream readiness',{
+    dreamEnabled:false,dreamAiFlag:true,openAiKeyPresent:false,hallDbPresent:true,
+    sessionSecretPresent:true,turnstileSiteKeyPresent:true,turnstileSecretKeyPresent:true
+  }]);
 });

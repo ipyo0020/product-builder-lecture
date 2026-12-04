@@ -1,5 +1,5 @@
 {
-  "name": "product-builder-lecture-5sa",
+  "name": "product-builder-lecture",
   "compatibility_date": "2026-11-29",
   "pages_build_output_dir": "./dist",
   "env": {
@@ -11,7 +11,10 @@
           "database_id": "055ed94c-4c2e-4529-9014-00145aa02b9a",
           "migrations_dir": "migrations"
         }
-      ]
+      ],
+      "vars": {
+        "DREAM_AI_ENABLED": "true"
+      }
     }
   }
 }

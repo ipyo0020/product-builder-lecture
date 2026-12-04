@@ -4,7 +4,7 @@
 
 1. Pages Production은 루트 `wrangler.jsonc`의 `env.production.d1_databases`로 `mongmong-production`을 `HALL_DB`에 연결한다. Live Preview는 `config/live-preview/wrangler.jsonc`의 별도 로컬 DB와 별도 Secret을 사용한다. 운영 바인딩을 배포하기 전에 아래 명령으로 운영 D1에 `0001`부터 `0003`까지 적용한다.
 2. 운영 Turnstile 위젯에 `mongmongai.com`을 허용하고 Pages Production에 `TURNSTILE_SITE_KEY`와 `TURNSTILE_SECRET_KEY`를 설정한다. Siteverify는 요청 호스트명과 작업 종류를 검사한다. 기존 `TURNSTILE_HOSTNAME`이 설정돼 있다면 운영 주소와 일치하는지 확인한다.
-3. Pages Production에 `DREAM_AI_ENABLED=true`를 설정한다. `OPENAI_API_KEY`와 `MONGMONG_SESSION_SECRET`은 Pages Secret으로 관리한다. `SECURITY_ADMIN_SECRET`은 관리자 화면을 사용할 때만 필요하다. 환경별 Secret은 서버 로그, 브라우저 저장소, Git에 기록하지 않는다.
+3. Pages 프로젝트 이름은 `product-builder-lecture`이며, 운영 해몽 플래그는 루트 `wrangler.jsonc`의 `env.production.vars.DREAM_AI_ENABLED`에서 관리한다. 이전에 같은 이름을 Pages Secret으로 등록했다면 일반 변수와 중복 등록하지 않도록 해당 플래그의 Secret 항목만 제거한 뒤 배포한다. `OPENAI_API_KEY`와 `MONGMONG_SESSION_SECRET`은 Pages Secret으로 관리한다. `SECURITY_ADMIN_SECRET`은 관리자 화면을 사용할 때만 필요하다. 환경별 Secret은 서버 로그, 브라우저 저장소, Git에 기록하지 않는다.
 4. 운영에서 `LOTTERY_LIVE`, `LOTTERY_KR_LIVE`, `DREAM_LUCKY_ENABLED`는 미설정 또는 `false`로 유지하고, 보상 콜백을 활성화하는 `HALL_REWARD_SECRET`은 설정하지 않는다. 별도 [명예의 전당 Worker](hall-of-fame.md)를 보안 정리용으로 운영할 경우 동일한 운영 D1에 연결하고 `HALL_SYNC_ENABLED=false`를 사용한다.
 
 ```sh
@@ -12,7 +12,7 @@ npx wrangler d1 migrations apply mongmong-production --env production --remote
 npx wrangler d1 migrations list mongmong-production --env production --remote
 ```
 
-운영 배포 후 `https://mongmongai.com/api/context`에서 `dreamReports: true`, `liveLottery: false`, `dreamLucky: false`를 확인한다. 이 응답은 구성 유무만 알려준다. 실제 검증을 위해 공식 홈페이지에서 개인정보가 없는 짧은 예시 꿈을 브라우저로 한 번 제출해 Turnstile과 OpenAI 응답까지 확인한다.
+운영 배포 후 `https://mongmongai.com/api/context`에서 `dreamReports: true`, `liveLottery: false`, `dreamLucky: false`를 확인한다. 이 응답은 구성 유무만 알려준다. `dreamReports: false`이면 운영 Functions 로그의 `Mongmong dream readiness` 항목에서 플래그, OpenAI 키, D1, 세션 Secret과 Turnstile 키의 존재 여부를 불리언으로 확인할 수 있다. 실제 검증을 위해 공식 홈페이지에서 개인정보가 없는 짧은 예시 꿈을 브라우저로 한 번 제출해 Turnstile과 OpenAI 응답까지 확인한다.
 
 세션 쿠키는 최초 앱 접속 시 `/api/context`에서 발급되며 `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` 속성과 24시간 만료를 사용한다. 실제 보안 흐름은 HTTPS Pages 또는 HTTPS 개발 주소에서 검증한다. `npm run preview`는 정적 화면과 예시 데이터용이다.
 

@@ -33,7 +33,7 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
 
 운영 주소는 **https://mongmongai.com**입니다. 루트는 언어 기본 진입점이고, 한국어와 영어 주소는 각각 `/ko/`와 `/en/`입니다. Cloudflare Pages에서 빌드 명령을 `npm run build`, 출력 디렉터리를 `dist`로 설정합니다.
 
-1. **Pages와 DNS** — Workers & Pages → `product-builder-lecture-5sa` → Custom domains → Set up a custom domain에서 `mongmongai.com`을 추가합니다. 루트 도메인의 DNS 존이 같은 Cloudflare 계정에 있어야 합니다. 외부 등록기관을 이용했다면 Cloudflare가 할당한 네임서버를 등록기관에 설정합니다. Custom domains에서 Active 상태와 HTTPS 응답을 확인합니다. [Cloudflare Pages 도메인 설정](https://developers.cloudflare.com/pages/configuration/custom-domains/)
+1. **Pages와 DNS** — Workers & Pages → `product-builder-lecture` → Custom domains → Set up a custom domain에서 `mongmongai.com`을 추가합니다. 루트 도메인의 DNS 존이 같은 Cloudflare 계정에 있어야 합니다. 외부 등록기관을 이용했다면 Cloudflare가 할당한 네임서버를 등록기관에 설정합니다. Custom domains에서 Active 상태와 HTTPS 응답을 확인합니다. [Cloudflare Pages 도메인 설정](https://developers.cloudflare.com/pages/configuration/custom-domains/)
 2. **Turnstile** — 운영 위젯의 Hostname Management에 `mongmongai.com`을 추가하고 Pages Production의 기존 `TURNSTILE_SITE_KEY`와 `TURNSTILE_SECRET_KEY`가 해당 위젯의 한 쌍인지 확인합니다. 기존 `TURNSTILE_HOSTNAME` 변수가 이전 도메인으로 설정되어 있다면 제거해 요청 호스트를 검증하게 하거나, 운영에서만 `mongmongai.com`으로 갱신합니다. Preview에서 실제 API를 쓰는 경우에는 Preview 위젯에 사용 중인 호스트를 허용하고 Preview 환경 변수와 바인딩을 확인합니다. 기존 서버는 Siteverify의 성공 여부, 작업 종류, 호스트명을 모두 검사합니다. [Turnstile 호스트 설정](https://developers.cloudflare.com/turnstile/additional-configuration/hostname-management/)
 3. **301 리디렉션** — 공식 HTTPS에서 페이지와 API를 먼저 확인합니다. 그다음 계정의 Bulk Redirects에서 아래 항목을 리스트에 추가하고, 이 리스트를 사용하는 Bulk Redirect Rule을 활성화합니다. [Cloudflare Pages 리디렉션 설정](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)
    

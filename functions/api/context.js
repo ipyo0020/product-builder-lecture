@@ -1,14 +1,32 @@
+import {siteOrigin} from '../../app/site.js';
 import {dreamEnabled} from './dream.js';
 import {getSession,securityConfigured,sessionCookie} from '../../server/security.js';
 
+let readinessLogged = false;
+
 export async function onRequestGet({request,env}) {
   const country=request.cf?.country;
+  const enabled=dreamEnabled(env);
+  const secured=securityConfigured(env);
+  const dreamReports=enabled && secured;
+  if (!dreamReports && !readinessLogged && request.url?.startsWith(siteOrigin+'/')) {
+    readinessLogged=true;
+    console.warn('Mongmong dream readiness',{
+      dreamEnabled:enabled,
+      dreamAiFlag:env.DREAM_AI_ENABLED==='true',
+      openAiKeyPresent:Boolean(env.OPENAI_API_KEY?.trim()),
+      hallDbPresent:Boolean(env.HALL_DB),
+      sessionSecretPresent:Boolean(env.MONGMONG_SESSION_SECRET),
+      turnstileSiteKeyPresent:Boolean(env.TURNSTILE_SITE_KEY),
+      turnstileSecretKeyPresent:Boolean(env.TURNSTILE_SECRET_KEY)
+    });
+  }
   const headers=new Headers({'Cache-Control':'no-store'});
   if (env.MONGMONG_SESSION_SECRET && !await getSession(request,env)) {
     headers.append('Set-Cookie',await sessionCookie(env));
   }
   return Response.json({country:/^[A-Z]{2}$/.test(country ?? '') ? country : null,
-    liveLottery:env.LOTTERY_LIVE==='true',dreamReports:dreamEnabled(env) && securityConfigured(env),
-    dreamLucky:env.DREAM_LUCKY_ENABLED==='true',turnstileSiteKey:securityConfigured(env)?env.TURNSTILE_SITE_KEY:null},
+    liveLottery:env.LOTTERY_LIVE==='true',dreamReports,
+    dreamLucky:env.DREAM_LUCKY_ENABLED==='true',turnstileSiteKey:secured?env.TURNSTILE_SITE_KEY:null},
     {headers});
 }
