@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {dreamResponse as securedDreamResponse} from '../functions/api/dream.js';
+import {dreamResponse as securedDreamResponse,onRequestPost} from '../functions/api/dream.js';
 import {onRequestGet as readContext} from '../functions/api/context.js';
 import {onRequestPost as priorNumbers} from '../functions/api/hall/numbers.js';
 import {browser,hallEnvironment,rewardDream} from './hall-fixture.js';
@@ -49,7 +49,9 @@ function context(body=input,origin=host,environment=env,sessionCookie=cookie){
     body:JSON.stringify({...body,turnstile_token:token})})};
 }
 
-test('the dream route calls OpenAI on the server and returns a validated private report',async()=>{
+test('the dream route calls OpenAI on the server and returns a validated private report',async t=>{
+  const logs=t.mock.method(console,'log',()=>{});
+  let traceId;
   const response=await dreamResponse(context(),async(url,options)=>{
     assert.equal(url,'https://api.openai.com/v1/responses');
     const body=JSON.parse(options.body);
@@ -63,6 +65,17 @@ test('the dream route calls OpenAI on the server and returns a validated private
     assert.equal(JSON.parse(body.input).locale,'en');
     assert.equal(JSON.parse(body.input).request_type,'initial');
     assert.equal(options.headers.Authorization,'Bearer test-only-secret');
+    traceId=options.headers['X-Client-Request-Id'];
+    assert.match(traceId,/^[a-f0-9-]{36}$/);
+    function checkSchema(schema){
+      if(schema.type==='object'){
+        assert.equal(schema.additionalProperties,false);
+        assert.deepEqual(schema.required,Object.keys(schema.properties));
+        Object.values(schema.properties).forEach(checkSchema);
+      }
+      if(schema.type==='array') checkSchema(schema.items);
+    }
+    checkSchema(body.text.format.schema);
     return Response.json(envelope(sample));
   });
   assert.equal(response.status,200);
@@ -71,9 +84,19 @@ test('the dream route calls OpenAI on the server and returns a validated private
   assert.deepEqual(data.report,sample);
   assert.deepEqual(data.report.lucky_numbers.main_numbers,[]);
   assert.ok(!JSON.stringify(data).includes(env.OPENAI_API_KEY));
+  const [started,finished]=logs.mock.calls.map(call=>JSON.parse(call.arguments[0]));
+  assert.equal(started.event,'started');
+  assert.equal(finished.event,'completed');
+  assert.equal(started.traceId,traceId);
+  assert.equal(finished.traceId,traceId);
+  assert.equal(finished.modelAccess,'accepted');
+  assert.equal(finished.reason,'report_validated');
 });
 
 test('the dream route rejects missing configuration, wrong origin, and invalid input without an upstream call',async()=>{
+  const disabled=await onRequestPost(context(input,host,{}));
+  assert.equal(disabled.status,503);
+  assert.match(disabled.headers.get('X-Mongmong-Dream-Trace'),/^[a-f0-9-]{36}$/);
   const never=()=>assert.fail('unexpected upstream call');
   assert.equal((await dreamResponse(context(input,host,{}),never)).status,503);
   assert.equal((await dreamResponse(context(input,'https://example.invalid'),never)).status,403);
@@ -165,7 +188,7 @@ test('production context reports readiness failures with boolean fields only',as
 });
 
 test('OpenAI diagnostics distinguish 502 failure paths without recording private inputs or upstream text',async t=>{
-  const log=t.mock.method(console,'warn',()=>{});
+  const log=t.mock.method(console,'log',()=>{});
   const privateContent='fixture-private-response-and-auth-data';
   const validId='req_1234567890abcdef1234567890abcdef';
   const headers={'x-request-id':validId,'authorization':privateContent};
@@ -177,7 +200,7 @@ test('OpenAI diagnostics distinguish 502 failure paths without recording private
       fetcher:async()=>Response.json({error:{
         code:'model_not_found',type:'invalid_request_error',param:'model',message:privateContent
       }},{status:404,headers}),
-      metadata:{upstreamCode:'model_not_found',upstreamType:'invalid_request_error',upstreamParam:'model'}
+      metadata:{upstreamCode:'model_not_found',upstreamType:'invalid_request_error',upstreamParam:'model',modelAccess:'model_unavailable'}
     },
     {
       stage:'upstream_http',reason:'http_error',status:502,upstreamStatus:401,openAiRequestId:null,
@@ -194,7 +217,7 @@ test('OpenAI diagnostics distinguish 502 failure paths without recording private
       stage:'report_validation',reason:'incomplete_report',status:502,upstreamStatus:200,
       openAiRequestId:validId,fetcher:async()=>response({status:'incomplete',
         incomplete_details:{reason:'max_output_tokens'},output:[privateContent]}),
-      metadata:{responseStatus:'incomplete',incompleteReason:'max_output_tokens'}
+      metadata:{responseStatus:'incomplete',incompleteReason:'max_output_tokens',reportFailure:'incomplete'}
     },
     {
       stage:'report_validation',reason:'invalid_report_json',status:502,upstreamStatus:200,
@@ -203,7 +226,8 @@ test('OpenAI diagnostics distinguish 502 failure paths without recording private
     },
     {
       stage:'report_validation',reason:'invalid_report',status:502,upstreamStatus:200,
-      openAiRequestId:validId,fetcher:async()=>response(envelope({...sample,summary:privateContent,locale:'ko'}))
+      openAiRequestId:validId,fetcher:async()=>response(envelope({...sample,summary:privateContent,locale:'ko'})),
+      metadata:{reportFailure:'invalid_locale'}
     },
     {
       stage:'fetch',reason:'network_error',status:502,upstreamStatus:null,
@@ -224,8 +248,15 @@ test('OpenAI diagnostics distinguish 502 failure paths without recording private
     assert.equal(result.status,item.status);
     assert.equal(result.headers.get('Cache-Control'),'no-store');
     assert.deepEqual(await result.json(),{error:item.status===504?'timeout':'upstream'});
-    const [label,logged]=log.mock.calls[index].arguments;
-    assert.equal(label,'Mongmong OpenAI request failed');
+    const [begin]=log.mock.calls[index*2].arguments;
+    const [message]=log.mock.calls[index*2+1].arguments;
+    const start=JSON.parse(begin);
+    assert.equal(start.event,'started');
+    const logged=JSON.parse(message);
+    assert.equal(logged.component,'mongmong_openai');
+    assert.equal(logged.event,'completed');
+    assert.match(logged.traceId,/^[a-f0-9-]{36}$/);
+    assert.equal(logged.traceId,start.traceId);
     assert.equal(logged.model,'gpt-6-luna');
     for(const field of ['stage','reason','status','upstreamStatus','openAiRequestId']){
       assert.equal(logged[field],item[field],field);
@@ -236,5 +267,5 @@ test('OpenAI diagnostics distinguish 502 failure paths without recording private
     const recorded=JSON.stringify(logged);
     for(const excluded of [privateContent,dream,env.OPENAI_API_KEY,cookie]) assert.ok(!recorded.includes(excluded));
   }
-  assert.equal(log.mock.callCount(),cases.length);
+  assert.equal(log.mock.callCount(),cases.length*2);
 });

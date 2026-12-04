@@ -16,24 +16,32 @@ const errorTypes = ['invalid_request_error','authentication_error','permission_e
   'rate_limit_error','insufficient_quota','server_error','api_error'];
 const errorParams = ['model','reasoning','reasoning.effort','max_output_tokens','text',
   'text.verbosity','text.format','text.format.schema','input','instructions','store'];
+const responseStatuses = ['completed','incomplete','failed','cancelled','in_progress','queued'];
+const reportFailures = ['incomplete','refused','invalid_response_output','invalid_missing_output_text',
+  'invalid_report_shape','invalid_request_type','invalid_locale','invalid_locked_numbers',
+  'invalid_initial_report_limits','invalid_lucky_number_rules','invalid_number_explanations'];
 const known = (values,value) => values.includes(value) ? value : null;
 
-function logDreamFailure({status,stage,reason,startedAt,startedMs,response,upstream}) {
+function logOpenAiResult({traceId,status,stage,reason,reportFailure,startedAt,startedMs,response,upstream}) {
   const id=response?.headers.get('x-request-id');
-  console.warn('Mongmong OpenAI request failed',{
-    model,stage,reason,status,startedAt,
+  const code=known(errorCodes,upstream?.error?.code);
+  console.log(JSON.stringify({
+    component:'mongmong_openai',event:'completed',traceId,model,stage,reason,status,startedAt,
     durationMs:Math.round(performance.now()-startedMs),
     upstreamStatus:response?.status??null,
     openAiRequestId:id && /^req_[a-f0-9]{16,64}$/i.test(id) ? id : null,
-    upstreamCode:known(errorCodes,upstream?.error?.code),
+    modelAccess:response?.ok ? 'accepted' :
+      ['model_not_found','unsupported_model'].includes(code) ? 'model_unavailable' : 'unconfirmed',
+    upstreamCode:code,
     upstreamType:known(errorTypes,upstream?.error?.type),
     upstreamParam:known(errorParams,upstream?.error?.param),
-    responseStatus:known(['completed','incomplete','failed','cancelled','in_progress','queued'],upstream?.status),
-    incompleteReason:known(['max_output_tokens','content_filter'],upstream?.incomplete_details?.reason)
-  });
+    responseStatus:known(responseStatuses,upstream?.status),
+    incompleteReason:known(['max_output_tokens','content_filter'],upstream?.incomplete_details?.reason),
+    reportFailure:reportFailure??null
+  }));
 }
 
-export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher=fetch) {
+export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher=fetch,traceId=crypto.randomUUID()) {
   if (!dreamEnabled(env) || !securityConfigured(env)) return json({error:'disabled'},503);
   if (request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??'')) return json({error:'invalid'},415);
@@ -112,14 +120,18 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     let upstream;
     let stage='fetch';
     const timing={startedAt:new Date().toISOString(),startedMs:performance.now()};
-    const fail=(status,reason,error)=>{
-      logDreamFailure({...timing,status,stage,reason,response,upstream});
+    console.log(JSON.stringify({
+      component:'mongmong_openai',event:'started',traceId,model,startedAt:timing.startedAt
+    }));
+    const fail=(status,reason,error,reportFailure)=>{
+      logOpenAiResult({...timing,traceId,status,stage,reason,response,upstream,reportFailure});
       return json({error},status);
     };
     try {
       response=await fetcher('https://api.openai.com/v1/responses',{
         method:'POST',
-        headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
+        headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json',
+          'X-Client-Request-Id':traceId},
         signal:AbortSignal.timeout(55000),
         body
       });
@@ -136,14 +148,17 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       stage='report_validation';
       report=parseReport(upstream,{type,locale,game:requestedGame,rule});
     } catch (error) {
-      if (stage==='report_validation' && error?.message==='refused') return fail(422,'refused','refused');
+      const reportFailure=stage==='report_validation' ?
+        known(reportFailures,error?.message) ?? (error instanceof SyntaxError ? 'invalid_report_json' : null) : null;
+      if (reportFailure==='refused') return fail(422,'refused','refused',reportFailure);
       if (['TimeoutError','AbortError'].includes(error?.name)) return fail(504,'timeout','timeout');
       const reason=stage==='fetch' ? 'network_error' :
         stage==='response_json' ? 'invalid_response_json' :
-        error?.message==='incomplete' ? 'incomplete_report' :
-        error instanceof SyntaxError ? 'invalid_report_json' : 'invalid_report';
-      return fail(502,reason,'upstream');
+        reportFailure==='incomplete' ? 'incomplete_report' :
+        reportFailure==='invalid_report_json' ? 'invalid_report_json' : 'invalid_report';
+      return fail(502,reason,'upstream',reportFailure);
     }
+    logOpenAiResult({...timing,traceId,status:200,stage,reason:'report_validated',response,upstream});
 
     if (report.status!=='ok') {
       completed=type==='initial';
@@ -169,4 +184,9 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   }
 }
 
-export const onRequestPost=context=>dreamResponse(context);
+export async function onRequestPost(context) {
+  const traceId=crypto.randomUUID();
+  const response=await dreamResponse(context,fetch,fetch,traceId);
+  response.headers.set('X-Mongmong-Dream-Trace',traceId);
+  return response;
+}

@@ -54,21 +54,29 @@ function matches(value,schema) {
 export const isReport = report => matches(report,reportSchema);
 
 export function parseReport(response,{type,locale,game,rule}={}) {
-  if (response.status!=='completed' || !Array.isArray(response.output)) throw Error('incomplete');
-  const content = response.output.filter(item=>item.type==='message').flatMap(item=>item.content);
-  if (content.some(item=>item.type==='refusal')) throw Error('refused');
-  const report = JSON.parse(content.filter(item=>item.type==='output_text').map(item=>item.text).join(''));
-  if (!isReport(report) || (type && report.request_type!==type) ||
-      (locale && report.locale!==locale)) throw Error('invalid');
+  if (!response || typeof response.status!=='string') throw Error('invalid_response_output');
+  if (response.status!=='completed') throw Error('incomplete');
+  if (!Array.isArray(response.output)) throw Error('invalid_response_output');
+  const messages=response.output.filter(item=>item?.type==='message');
+  if (messages.some(item=>!Array.isArray(item.content))) throw Error('invalid_response_output');
+  const content=messages.flatMap(item=>item.content);
+  if (content.some(item=>item?.type==='refusal')) throw Error('refused');
+  const text=content.filter(item=>item?.type==='output_text' && typeof item.text==='string')
+    .map(item=>item.text).join('');
+  if (!text.trim()) throw Error('invalid_missing_output_text');
+  const report=JSON.parse(text);
+  if (!isReport(report)) throw Error('invalid_report_shape');
+  if (type && report.request_type!==type) throw Error('invalid_request_type');
+  if (locale && report.locale!==locale) throw Error('invalid_locale');
 
   const {lucky_numbers:lucky} = report;
   if (report.request_type==='initial' || report.status!=='ok') {
     if (lucky.main_numbers.length || lucky.special_numbers.length || lucky.explanations.length ||
-        lucky.status==='complete') throw Error('invalid');
+        lucky.status==='complete') throw Error('invalid_locked_numbers');
     if (report.request_type==='initial' && report.status==='ok' &&
         (lucky.status!=='locked' || report.scenario_interpretations.length<3 ||
          report.scenario_interpretations.length>5 || report.symbols.length>5 ||
-         report.life_areas.length>3)) throw Error('invalid');
+         report.life_areas.length>3)) throw Error('invalid_initial_report_limits');
     return report;
   }
 
@@ -76,17 +84,17 @@ export function parseReport(response,{type,locale,game,rule}={}) {
   const specialCount = rule?.special==='ball' ? 1 : 0;
   if (!rule || lucky.status!=='complete' || report.scenario_interpretations.length ||
       !validNumbers(main,rule.count,rule.max) || !validNumbers(special,specialCount,rule.specialMax) ||
-      explanations.length!==main.length+special.length) throw Error('invalid');
+      explanations.length!==main.length+special.length) throw Error('invalid_lucky_number_rules');
 
   for (const [group,numbers] of [['main',main],['special',special]]) {
     for (const number of numbers) {
       const reasons = explanations.filter(item=>item.group===group && item.number===number);
-      if (reasons.length!==1) throw Error('invalid');
+      if (reasons.length!==1) throw Error('invalid_number_explanations');
       const reason = reasons[0];
       if (!['symbolic','derived'].includes(reason.method) ||
           reason.source_id!==`mongmong_${reason.method}_v4` ||
           reason.source_title!=='' || reason.original_number!==null ||
-          !reason.symbol.trim() || !reason.reason.trim()) throw Error('invalid');
+          !reason.symbol.trim() || !reason.reason.trim()) throw Error('invalid_number_explanations');
     }
   }
 
