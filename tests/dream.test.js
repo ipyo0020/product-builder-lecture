@@ -163,3 +163,78 @@ test('production context reports readiness failures with boolean fields only',as
     sessionSecretPresent:true,turnstileSiteKeyPresent:true,turnstileSecretKeyPresent:true
   }]);
 });
+
+test('OpenAI diagnostics distinguish 502 failure paths without recording private inputs or upstream text',async t=>{
+  const log=t.mock.method(console,'warn',()=>{});
+  const privateContent='fixture-private-response-and-auth-data';
+  const validId='req_1234567890abcdef1234567890abcdef';
+  const headers={'x-request-id':validId,'authorization':privateContent};
+  const response=body=>Response.json(body,{headers});
+  const cases=[
+    {
+      stage:'upstream_http',reason:'http_error',status:502,upstreamStatus:404,
+      openAiRequestId:validId,
+      fetcher:async()=>Response.json({error:{
+        code:'model_not_found',type:'invalid_request_error',param:'model',message:privateContent
+      }},{status:404,headers}),
+      metadata:{upstreamCode:'model_not_found',upstreamType:'invalid_request_error',upstreamParam:'model'}
+    },
+    {
+      stage:'upstream_http',reason:'http_error',status:502,upstreamStatus:401,openAiRequestId:null,
+      fetcher:async()=>Response.json({error:{
+        code:'invalid_api_key',type:privateContent,param:privateContent,message:privateContent
+      }},{status:401,headers:{'x-request-id':privateContent}}),
+      metadata:{upstreamCode:'invalid_api_key',upstreamType:null,upstreamParam:null}
+    },
+    {
+      stage:'response_json',reason:'invalid_response_json',status:502,upstreamStatus:200,
+      openAiRequestId:validId,fetcher:async()=>new Response(privateContent,{headers})
+    },
+    {
+      stage:'report_validation',reason:'incomplete_report',status:502,upstreamStatus:200,
+      openAiRequestId:validId,fetcher:async()=>response({status:'incomplete',
+        incomplete_details:{reason:'max_output_tokens'},output:[privateContent]}),
+      metadata:{responseStatus:'incomplete',incompleteReason:'max_output_tokens'}
+    },
+    {
+      stage:'report_validation',reason:'invalid_report_json',status:502,upstreamStatus:200,
+      openAiRequestId:validId,fetcher:async()=>response({status:'completed',
+        output:[{type:'message',content:[{type:'output_text',text:privateContent}]}]})
+    },
+    {
+      stage:'report_validation',reason:'invalid_report',status:502,upstreamStatus:200,
+      openAiRequestId:validId,fetcher:async()=>response(envelope({...sample,summary:privateContent,locale:'ko'}))
+    },
+    {
+      stage:'fetch',reason:'network_error',status:502,upstreamStatus:null,
+      openAiRequestId:null,fetcher:async()=>{throw new Error(privateContent);}
+    },
+    {
+      stage:'fetch',reason:'timeout',status:504,upstreamStatus:null,
+      openAiRequestId:null,fetcher:async()=>{throw new DOMException(privateContent,'TimeoutError');}
+    }
+  ];
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  sqlite.exec('UPDATE security_settings SET dream_session_minute=30');
+  const {cookie}=await browser(env);
+  for(const [index,item] of cases.entries()){
+    const dream='A distinct sample for error diagnostics '+index;
+    const result=await dreamResponse(context({...input,dream},host,env,cookie),item.fetcher);
+    assert.equal(result.status,item.status);
+    assert.equal(result.headers.get('Cache-Control'),'no-store');
+    assert.deepEqual(await result.json(),{error:item.status===504?'timeout':'upstream'});
+    const [label,logged]=log.mock.calls[index].arguments;
+    assert.equal(label,'Mongmong OpenAI request failed');
+    assert.equal(logged.model,'gpt-6-luna');
+    for(const field of ['stage','reason','status','upstreamStatus','openAiRequestId']){
+      assert.equal(logged[field],item[field],field);
+    }
+    for(const [field,value] of Object.entries(item.metadata??{})) assert.equal(logged[field],value,field);
+    assert.ok(Number.isFinite(Date.parse(logged.startedAt)));
+    assert.ok(logged.durationMs>=0);
+    const recorded=JSON.stringify(logged);
+    for(const excluded of [privateContent,dream,env.OPENAI_API_KEY,cookie]) assert.ok(!recorded.includes(excluded));
+  }
+  assert.equal(log.mock.callCount(),cases.length);
+});

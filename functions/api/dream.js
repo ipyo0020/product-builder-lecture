@@ -7,6 +7,32 @@ export function dreamEnabled(env) {
   return env.DREAM_AI_ENABLED==='true' && Boolean(env.OPENAI_API_KEY?.trim());
 }
 const json = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+const model = 'gpt-6-luna';
+const errorCodes = ['invalid_api_key','model_not_found','unsupported_model','permission_denied',
+  'invalid_parameter','unsupported_parameter','missing_required_parameter','invalid_json_schema',
+  'invalid_value','context_length_exceeded','rate_limit_exceeded','insufficient_quota',
+  'billing_hard_limit_reached','server_error','internal_server_error','content_filter'];
+const errorTypes = ['invalid_request_error','authentication_error','permission_error',
+  'rate_limit_error','insufficient_quota','server_error','api_error'];
+const errorParams = ['model','reasoning','reasoning.effort','max_output_tokens','text',
+  'text.verbosity','text.format','text.format.schema','input','instructions','store'];
+const known = (values,value) => values.includes(value) ? value : null;
+
+function logDreamFailure({status,stage,reason,startedAt,startedMs,response,upstream}) {
+  const id=response?.headers.get('x-request-id');
+  console.warn('Mongmong OpenAI request failed',{
+    model,stage,reason,status,startedAt,
+    durationMs:Math.round(performance.now()-startedMs),
+    upstreamStatus:response?.status??null,
+    openAiRequestId:id && /^req_[a-f0-9]{16,64}$/i.test(id) ? id : null,
+    upstreamCode:known(errorCodes,upstream?.error?.code),
+    upstreamType:known(errorTypes,upstream?.error?.type),
+    upstreamParam:known(errorParams,upstream?.error?.param),
+    responseStatus:known(['completed','incomplete','failed','cancelled','in_progress','queued'],upstream?.status),
+    incompleteReason:known(['max_output_tokens','content_filter'],upstream?.incomplete_details?.reason)
+  });
+}
+
 export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher=fetch) {
   if (!dreamEnabled(env) || !securityConfigured(env)) return json({error:'disabled'},503);
   if (request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
@@ -68,7 +94,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     }
 
     const body=JSON.stringify({
-      model:'gpt-6-luna',
+      model,
       reasoning:{effort:'medium'},
       store:false,
       max_output_tokens:maxOutputTokens,
@@ -82,22 +108,41 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     if (!reservation) return json({error:'daily_limit'},429);
 
     let report;
+    let response;
+    let upstream;
+    let stage='fetch';
+    const timing={startedAt:new Date().toISOString(),startedMs:performance.now()};
+    const fail=(status,reason,error)=>{
+      logDreamFailure({...timing,status,stage,reason,response,upstream});
+      return json({error},status);
+    };
     try {
-      const response=await fetcher('https://api.openai.com/v1/responses',{
+      response=await fetcher('https://api.openai.com/v1/responses',{
         method:'POST',
         headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
         signal:AbortSignal.timeout(55000),
         body
       });
-      if (response.status===429) return json({error:'busy'},429);
-      if (!response.ok) return json({error:'upstream'},502);
-      const upstream=await response.json();
-      await settleBudget(db,reservation,upstream.usage).catch(()=>{});
+      if (!response.ok) {
+        stage='upstream_http';
+        // Error bodies can echo submitted content. Only log allowlisted metadata.
+        upstream=await response.json().catch(()=>null);
+        if (response.status===429) return fail(429,'rate_limited','busy');
+        return fail(502,'http_error','upstream');
+      }
+      stage='response_json';
+      upstream=await response.json();
+      await settleBudget(db,reservation,upstream?.usage).catch(()=>{});
+      stage='report_validation';
       report=parseReport(upstream,{type,locale,game:requestedGame,rule});
     } catch (error) {
-      if (error.message==='refused') return json({error:'refused'},422);
-      if (['TimeoutError','AbortError'].includes(error.name)) return json({error:'timeout'},504);
-      return json({error:'upstream'},502);
+      if (stage==='report_validation' && error?.message==='refused') return fail(422,'refused','refused');
+      if (['TimeoutError','AbortError'].includes(error?.name)) return fail(504,'timeout','timeout');
+      const reason=stage==='fetch' ? 'network_error' :
+        stage==='response_json' ? 'invalid_response_json' :
+        error?.message==='incomplete' ? 'incomplete_report' :
+        error instanceof SyntaxError ? 'invalid_report_json' : 'invalid_report';
+      return fail(502,reason,'upstream');
     }
 
     if (report.status!=='ok') {
