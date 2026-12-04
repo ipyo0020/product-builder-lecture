@@ -11,6 +11,7 @@ import {homeHero,serviceIntroduction} from '../app/home.js';
 import {symbolSlug} from '../app/dictionary-links.js';
 import {siteFooter} from '../app/footer.js';
 import {shareControls} from '../app/share.js';
+import {homeStats} from '../app/service-stats.js';
 const languages={ko,en};
 const dictionaries={ko:symbols,en:englishSymbols};
 const localLivePreview=process.argv.includes('--live-preview');
@@ -126,6 +127,7 @@ for(const [code,locale] of Object.entries(languages)){
           <div class="composer-heading"><span class="section-icon" aria-hidden="true">✎</span><div><h2 id="static-dream-title">${escape(labels.text18)}</h2><p>${escape(labels.text19)}</p></div></div>
           <p>${t('꿈 해몽에는 JavaScript가 필요해요. 아래에서 꿈 해몽 사전을 둘러볼 수 있어요.','Dream readings require JavaScript. You can still explore the dream dictionary below.')}</p>
         </section>
+        ${homeStats(code)}
         <section class="popular" id="dictionary">
           <details><summary>${escape(locale.dictionary)}</summary><p><a href="${hubPath}">${t('꿈 해몽 사전 전체 보기','Browse the dream dictionary')}</a></p><ul>${links}</ul></details>
           <details><summary>${escape(locale.lottery)}</summary><p>${escape(locale.unavailable)}</p></details>
@@ -176,7 +178,7 @@ for(const [code,locale] of Object.entries(languages)){
   }
   const categoryLabel=category=>category?(code==='ko'?category:categoryNames[category]??category):t('기타 상징','Other symbols');
   const groupedLinks=[...categories].map(([category,slugs])=>`<section class="dictionary-category"><h2>${escape(categoryLabel(category))}</h2><ul class="dictionary-links">${slugs.map(articleLink).join('')}</ul></section>`).join('\n');
-  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p>${groupedLinks}</main></body></html>`);
+  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p>${groupedLinks}</main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
   urls.push(hubPath);
 
   for(const slug of articleSlugs[code]){

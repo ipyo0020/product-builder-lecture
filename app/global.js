@@ -9,6 +9,8 @@ import {compare, games, ruleFor, scheduledDraw, validNumbers} from './lottery.js
 import {turnstileToken} from './turnstile.js';
 import {securityAdmin,updateSecurityAdmin} from './security-admin.js';
 import {hallView,fullStory} from './hall.js';
+import {hallStats} from './service-stats.js';
+import {clearStatsVisitor} from './stats-visitor.js';
 import {mockDream, testAd} from './mock.js';
 
 export {analytics};
@@ -229,7 +231,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     lotteryId=filters.game;
     if (!hallCache.has(key)) queueMicrotask(loadHall);
     return hallView({copy,esc,panel,balls,games,game:filters.game,filters,
-      data:hallCache.get(key),button,hideExamples:!development||hiddenExamples.has(filters.game),number:value=>value.toLocaleString(getLanguage())+(getLanguage()==='ko'?'건':''),official:lottery()});
+      data:hallCache.get(key),button,hideExamples:!development||hiddenExamples.has(filters.game),statistics:hallStats(getLanguage()),official:lottery()});
   }
 
   async function requestDream(input) {
@@ -487,7 +489,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if (action==='allow'||action==='decline') {
       write('analytics',action);
       if (action==='allow') analytics();
-      if (action==='decline' && document.querySelector('#optional-analytics').dataset.started) location.reload();
+      if (action==='decline') {
+        await clearStatsVisitor();
+        if (document.querySelector('#optional-analytics')?.dataset.started) location.reload();
+      }
       dialog.close();
     }
     if (action==='hall-game' && enabled(target.dataset.game)) {

@@ -85,9 +85,27 @@ export async function claimJob(env,session,input,now=time()) {
   return result.meta.changes===1 ? id : null;
 }
 
-export async function finishJob(db,id,success) {
-  if (success) await db.prepare('UPDATE security_jobs SET finished=1 WHERE id=?').bind(id).run();
-  else await db.prepare('DELETE FROM security_jobs WHERE id=?').bind(id).run();
+export async function finishJob(db,id,success,countReading=false) {
+  if (!success) {
+    await db.prepare('DELETE FROM security_jobs WHERE id=?').bind(id).run();
+    return;
+  }
+  const finish=db.prepare('UPDATE security_jobs SET finished=1 WHERE id=?').bind(id);
+  if (countReading) {
+    try {
+      // The existing pending job makes this transaction safe to retry without double counting.
+      await db.batch([
+        db.prepare(`UPDATE service_reading_totals SET completed=completed+1
+          WHERE id=1 AND EXISTS (SELECT 1 FROM security_jobs WHERE id=? AND finished=0)`).bind(id),
+        finish
+      ]);
+      return;
+    } catch {
+      // Keep successful readings and the existing replay protection available before migration.
+      console.warn('Service reading count update skipped');
+    }
+  }
+  await finish.run();
 }
 
 export async function verifyTurnstile(request,env,token,action,fetcher=fetch,now=time()) {

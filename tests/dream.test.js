@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {finishJob} from '../server/security.js';
 import {dreamResponse as securedDreamResponse,onRequestPost} from '../functions/api/dream.js';
 import {onRequestGet as readContext} from '../functions/api/context.js';
 import {onRequestPost as priorNumbers} from '../functions/api/hall/numbers.js';
@@ -294,4 +296,92 @@ test('out-of-scope reports keep the JSON schema and expose only a localized scop
   const safety={...sample,status:'safety_response',notice:'Contact local emergency services if you are in immediate danger.'};
   assert.equal(parseReport(envelope(safety)).notice,safety.notice);
   assert.deepEqual(parseReport(envelope(sample)),sample);
+});
+
+test('the service total counts a completed live initial reading once',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  t.mock.method(console,'log',()=>{});
+  sqlite.exec(readFileSync(new URL('../migrations/0005_service_readings.sql',import.meta.url),'utf8'));
+  sqlite.exec('UPDATE security_settings SET dream_session_minute=30');
+  const {cookie}=await browser(env);
+  const official='https://mongmongai.com';
+  const request=(origin,dream,request_type='initial')=>({
+    env,
+    request:new Request(origin+'/api/dream',{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},
+      body:JSON.stringify({dream,request_type,locale:'en',turnstile_token:crypto.randomUUID()})
+    })
+  });
+  const turnstile=hostname=>async()=>Response.json({success:true,action:'initial',hostname});
+  const read=()=>sqlite.prepare('SELECT completed FROM service_reading_totals').get().completed;
+  let openAiCalls=0;
+  const successful=async()=>{
+    openAiCalls++;
+    return Response.json(envelope(sample));
+  };
+  const live=()=>request(official,'A walk beside the sea');
+  const first=securedDreamResponse(live(),successful,turnstile('mongmongai.com'));
+  const second=securedDreamResponse(live(),successful,turnstile('mongmongai.com'));
+  const statuses=(await Promise.all([first,second])).map(response=>response.status).sort();
+  assert.deepEqual(statuses,[200,409]);
+  assert.equal(openAiCalls,1);
+  assert.equal(read(),1);
+  const job=sqlite.prepare('SELECT id FROM security_jobs WHERE finished=1').get();
+  await finishJob(env.HALL_DB,job.id,true,true);
+  assert.equal(read(),1);
+
+  for (const status of ['out_of_scope','safety_response','needs_clarification','error']){
+    const response=await securedDreamResponse(request(official,status),
+      async()=>Response.json(envelope({...sample,status})),turnstile('mongmongai.com'));
+    assert.equal(response.status,200);
+  }
+  const failed=await securedDreamResponse(request(official,'A failed reading'),
+    async()=>new Response(null,{status:503}),turnstile('mongmongai.com'));
+  assert.equal(failed.status,502);
+
+  const preview=await securedDreamResponse(request(host,'A preview reading'),successful,turnstile('example.test'));
+  assert.equal(preview.status,200);
+  assert.equal(read(),1);
+});
+
+test('successful lucky-number requests do not increment the reading total',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  t.mock.method(console,'log',()=>{});
+  sqlite.exec(readFileSync(new URL('../migrations/0005_service_readings.sql',import.meta.url),'utf8'));
+  const {receipt,cookie,response:reward}=await rewardDream(env,input.dream,sample,'service-reading-fixture');
+  assert.equal(reward.status,200);
+  const origin='https://mongmongai.com';
+  const response=await securedDreamResponse({
+    env,
+    request:new Request(origin+'/api/dream',{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},
+      body:JSON.stringify({...input,request_type:'lucky_numbers',receipt,turnstile_token:crypto.randomUUID()})
+    })
+  },async()=>Response.json(envelope(luckySample)),
+  async()=>Response.json({success:true,action:'lucky_numbers',hostname:'mongmongai.com'}));
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).report.lucky_numbers.status,'complete');
+  assert.equal(sqlite.prepare('SELECT completed FROM service_reading_totals').get().completed,0);
+});
+
+test('unavailable reading totals do not affect results or the duplicate guard',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  t.mock.method(console,'log',()=>{});
+  const warning=t.mock.method(console,'warn',()=>{});
+  const {cookie}=await browser(env);
+  const origin='https://mongmongai.com';
+  const request=()=>({env,request:new Request(origin+'/api/dream',{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},
+    body:JSON.stringify({...input,turnstile_token:crypto.randomUUID()})
+  })});
+  const turnstile=async()=>Response.json({success:true,action:'initial',hostname:'mongmongai.com'});
+  const success=await securedDreamResponse(request(),async()=>Response.json(envelope(sample)),turnstile);
+  assert.equal(success.status,200);
+  assert.deepEqual((await success.json()).report,sample);
+  assert.equal(warning.mock.callCount(),1);
+  const duplicate=await securedDreamResponse(request(),async()=>assert.fail('Duplicate request reached OpenAI'),turnstile);
+  assert.equal(duplicate.status,409);
 });

@@ -1,3 +1,4 @@
+import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
 import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal} from '../../server/hall.js';
 import {allowRate,claimJob,finishJob,getSession,maxOutputTokens,readJson,reserveBudget,securityConfigured,settleBudget,verifyTurnstile} from '../../server/security.js';
@@ -93,6 +94,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   const db=env.HALL_DB;
   let job;
   let completed=false;
+  let countReading=false;
   try {
     const fingerprint=type==='initial' ? [type,locale,dream,[...new Set(moods)].sort()] : [type,receipt.id];
     job=await claimJob(env,session,fingerprint);
@@ -166,8 +168,10 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     }
     if (type==='initial') {
       const hall=lotteryEnabled ? await dreamReceipt(env,dream,report,new Date(),session).catch(()=>null) : null;
+      const result=json({report,hall});
       completed=true;
-      return json({report,hall});
+      countReading=new URL(request.url).origin===siteOrigin;
+      return result;
     }
     if (!target) {
       completed=await recordOtherGame(env,receipt,requestedGame,report.lucky_numbers);
@@ -180,7 +184,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   } catch {
     return json({error:'unavailable'},503);
   } finally {
-    if (job) await finishJob(db,job,completed).catch(()=>{});
+    if (job) await finishJob(db,job,completed,countReading).catch(()=>{});
   }
 }
 

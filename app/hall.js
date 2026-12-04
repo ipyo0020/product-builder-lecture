@@ -1,4 +1,4 @@
-export function hallView({copy,esc,panel,balls,games,game,filters,data,button,number,official,hideExamples}) {
+export function hallView({copy,esc,panel,balls,games,game,filters,data,button,official,hideExamples,statistics}) {
   const stats = data?.stats ?? {};
   const records = data?.records ?? [];
   const tierText = tier => copy('hallTier').replace('{tier}',tier);
@@ -8,11 +8,6 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,nu
     `<option value="${tier}" ${String(tier)===filters.tier?'selected':''}>${tier?tierText(tier):copy('all')}</option>`).join('');
   const sorts = ['latest','tier','round'].map(sort=>
     `<option value="${sort}" ${sort===filters.sort?'selected':''}>${copy('hallSort_'+sort)}</option>`).join('');
-  const counts = [['hallGenerated','generated'],['hallUnique','unique'],['hallMatches','matches']]
-    .map(([label,key])=>[copy(label),stats[key]??0]);
-  for (let tier=1;tier<=5;tier++) counts.push([tierText(tier),stats['t'+tier]??0]);
-  const totals = `<dl class="hall-stats">${counts.map(([label,value])=>
-    `<div><dt>${label}</dt><dd>${number(value)}</dd></div>`).join('')}</dl>`;
   const secondary = (label,text)=>`<p><strong>${label}</strong> ${esc(text)}</p>`;
   const numbers = (item,fiction=false)=>`<p>${copy('hallProvided')}</p>${balls({numbers:item.numbers},
     item.bonus_matched?[...item.matched,item.bonus]:item.matched,false,games[game])}
@@ -41,8 +36,9 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,nu
   const noRows = (stats.matches??0)>0 ? `<p>${copy('noMatch')}</p>` :
     `<p>${copy('hallEmpty')}</p><p>${copy('hallEmptyDetail')}</p>${examples?`<div class="hall-cards hall-fixtures">${examples}</div>`: ''}`;
   return `<header class="page-intro"><h1>${copy('hallTitle')}</h1><p>${copy('hallLead')}</p><p>${copy('hallIntro')}</p></header>
+    ${statistics}
     ${panel(copy('hall'),`<nav class="chips" aria-label="${copy('game')}">${gameTabs}</nav>
-    ${official}${totals}
+    ${official}
     <div class="global-controls hall-filters">
       <label>${copy('tier')} <select id="hall-tier">${tiers}</select></label>
       <label>${copy('hallSort')} <select id="hall-sort">${sorts}</select></label>

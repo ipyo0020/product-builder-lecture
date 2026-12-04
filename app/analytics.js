@@ -1,8 +1,11 @@
 import {development,read} from './config.js';
+import {recordStatsVisit} from './stats-visitor.js';
 
 export function analytics() {
+  if (development || read('analytics') !== 'allow') return;
+  void recordStatsVisit();
   const template = document.querySelector('#optional-analytics');
-  if (development || read('analytics') !== 'allow' || !template || template.dataset.started) return;
+  if (!template || template.dataset.started) return;
   template.dataset.started = 'true';
   for (const original of template.content.querySelectorAll('script')) {
     const script = document.createElement('script');

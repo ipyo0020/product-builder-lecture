@@ -1,5 +1,6 @@
 import {games,scheduledDraw,compare} from '../app/lottery.js';
 import {lotto645} from './providers/lotto645.js';
+import {usHallTarget} from './stats-hall.js';
 
 const encoder = new TextEncoder();
 const week = 7 * 86400000;
@@ -88,14 +89,31 @@ export async function savedReveal(env,receipt,now) {
   };
 }
 
-export async function recordOtherGame(env,receipt,game,lucky) {
+export async function recordOtherGame(env,receipt,game,lucky,now=new Date()) {
   const db=env.HALL_DB;
   const claim=db.prepare(`INSERT OR IGNORE INTO hall_reveals SELECT session_id,?,?,?,?
     FROM hall_rewards WHERE session_id=? AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)`)
     .bind(game,JSON.stringify(lucky.main_numbers),lucky.special_numbers[0]??null,receipt.expires,receipt.id,receipt.id);
   const spend=db.prepare(`INSERT OR IGNORE INTO hall_consumed SELECT session_id FROM hall_reveals WHERE session_id=?`).bind(receipt.id);
-  const [result]=await db.batch([claim,spend]);
-  return result.meta.changes===1;
+  const target=usHallTarget(game,now);
+  if (!target) {
+    const [result]=await db.batch([claim,spend]);
+    return result.meta.changes===1;
+  }
+  const audit=db.prepare(`INSERT INTO service_hall_us_issuances (id,game,round,cutoff,numbers,special,revealed_at)
+    SELECT ?,r.game,?,?,r.numbers,r.special,? FROM hall_reveals r
+    WHERE r.session_id=? AND r.game=? AND ? > strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)`)
+    .bind(crypto.randomUUID(),target.round,target.cutoff,iso(now),receipt.id,game,target.cutoff,receipt.id);
+  try {
+    const [result]=await db.batch([claim,audit,spend]);
+    return result.meta.changes===1;
+  } catch (error) {
+    // Older environments can continue serving reveals until the additive migration arrives.
+    if (!String(error).includes('no such table: service_hall_us_issuances')) throw error;
+    const [result]=await db.batch([claim,spend]);
+    return result.meta.changes===1;
+  }
 }
 
 export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now}) {

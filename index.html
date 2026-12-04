@@ -221,6 +221,7 @@ dialog .actions{justify-content:flex-end}
 <link rel="stylesheet" href="/app/footer.css">
 <link rel="stylesheet" href="/app/share.css">
 <link rel="stylesheet" href="/app/share-card.css">
+<link rel="stylesheet" href="/app/service-stats.css">
 </head>
 <body>
   <div class="startup-splash" aria-hidden="true">
@@ -268,6 +269,7 @@ dialog .actions{justify-content:flex-end}
 import {initialLanguage, metadata, analytics, installGlobal} from '/app/global.js';
 import {siteFooter} from '/app/footer.js';
 import {shareControls,setupSharing} from '/app/share.js';
+import {homeStats,createStatsDisplay} from '/app/service-stats.js';
 import {setupInstall} from '/app/install.js';
 import {symbolSlug} from '/app/dictionary-links.js';
 import {homeHero,serviceIntroduction} from '/app/home.js';
@@ -279,6 +281,7 @@ import {interpretKorean, interpretEnglish, followupKorean, followupEnglish} from
 const languageKey="mongmongi.language";
 let language=initialLanguage();
 const updateInstall=setupInstall();
+const statsDisplay=createStatsDisplay();
 const t=(ko,en)=>language==="en"?en:ko;
 const legacy=key=>t(legacyKo,legacyEn)[key];
 const currentSymbols=()=>t(symbols,englishSymbols);
@@ -326,6 +329,7 @@ function renderChrome(){
 }
 function render(){
  const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"home";
+ if(view!=="home" && view!=="hall")statsDisplay.mount(null);
  document.querySelector("#navigation").classList.remove("expanded");
  const menu=document.querySelector("#menu-toggle");
  menu.setAttribute("aria-expanded","false");
@@ -335,6 +339,7 @@ function render(){
  root.className=view==="home"?"home":"inner view-"+view;
  if(view==="lottery" || view==="hall" || view==="info"){
   root.innerHTML=view==="info"?globalUi.info():globalUi.hall();
+  if(view==="hall")statsDisplay.mount(root.querySelector("[data-service-stats]"));
   return;
  }
  if(view==="demo"){
@@ -347,7 +352,8 @@ function render(){
   root.innerHTML=globalUi.admin();
   return;
  }
- if(view==="home")root.innerHTML=`${homeHero(t,t(legacyKo,legacyEn))}<div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button><p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form><section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>${serviceIntroduction(t)}`;
+ if(view==="home")root.innerHTML=`${homeHero(t,t(legacyKo,legacyEn))}<div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button><p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form>${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>${serviceIntroduction(t)}`;
+ if(view==="home")statsDisplay.mount(root.querySelector("[data-service-stats]"));
  if(view==="home"&&!globalUi.flags.interpretation){
   const form=root.querySelector("#dream-form");
   const submit=form.querySelector('button[type="submit"]');
@@ -622,6 +628,10 @@ function changeLanguage(code, manual) {
  render();
 }
 const globalUi=installGlobal({getLanguage:()=>language,changeLanguage,root,renderChrome,render,state,esc,panel,modal,notice,navigate,interpret,followup});
+document.addEventListener("visibilitychange",()=>{
+ statsDisplay.onVisibility();
+ if(document.visibilityState==="visible")analytics();
+});
 renderChrome();
 render();
 scrollToInstall();
