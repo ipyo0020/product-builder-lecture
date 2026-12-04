@@ -9,7 +9,7 @@ const previewImage = siteOrigin + '/pwa/social-preview.png';
 const copy = {
   ko: {
     actions:{kakao:'카카오톡',instagram:'인스타그램',threads:'Threads',facebook:'페이스북',
-      x:'X',image:'이미지 저장',copy:'링크 복사',native:'기타 앱으로 공유'},
+      x:'X',image:'공유 카드 만들기',copy:'링크 복사',native:'기타 앱으로 공유'},
     dreamHeading:'나의 꿈 이야기 공유하기',
     dreamDescription:'지난밤의 신비로운 이야기를 소중한 사람과 나눠보세요.',
     serviceHeading:'몽몽이 공유하기',
@@ -24,7 +24,7 @@ const copy = {
   },
   en: {
     actions:{kakao:'KakaoTalk',instagram:'Instagram',threads:'Threads',facebook:'Facebook',
-      x:'X',image:'Save image',copy:'Copy link',native:'Share to other apps'},
+      x:'X',image:'Create a share card',copy:'Copy link',native:'Share to other apps'},
     dreamHeading:'Share your dream story',
     dreamDescription:'Share the mysteries of last night with someone special.',
     serviceHeading:'Share MONGMONG AI',
@@ -222,7 +222,8 @@ export function setupSharing({getLanguage=()=>document.documentElement.lang,getR
     if (!shareSources.has(platform) && platform!=='image') return;
     const surface=block.dataset.shareBlock;
     if (!['home','result','dictionary'].includes(surface)) return;
-    const language=getLanguage();
+    const cardLanguage=block.dataset.shareLanguage;
+    const language=cardLanguage==='ko'||cardLanguage==='en'?cardLanguage:getLanguage();
     const text=copy[language]??copy.en;
     const article=surface==='dictionary'?getArticleDetails():{};
     const data={
@@ -241,17 +242,26 @@ export function setupSharing({getLanguage=()=>document.documentElement.lang,getR
         await shareKakao(block,data,text,surface);
       } else if (surface==='result' && ['instagram','image'].includes(platform)) {
         const session=getResult();
+        if (!session) return;
         const {openShareCard}=await import('./share-card.js');
         openShareCard({
           language,instagram:platform==='instagram',
           result:{
             title:session?.report?.title ?? session?.result?.title,
-            type:session?.report?.dream_type,
-            summary:session?.report?.summary ?? session?.result?.summary
+            type:session.report?.dream_type,
+            summary:session.report?.summary ?? session.result?.summary,
+            language:session.report?.locale ?? language,
+            createdAt:session.createdAt
+          },
+          sharePublicLink:(target,locale)=>{
+            const fallback=copy[locale];
+            const url=makeShareUrl(locale,'native');
+            track('mongmong_share',{share_action:'click',share_platform:'native',share_surface:surface});
+            return nativeShare(target,{title:fallback.title,message:fallback.message,url},fallback,surface,'native');
           },
           onSave:format=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_save',share_platform:platform,
             share_surface:surface,share_format:format}),
-          onShare:format=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_share',share_platform:platform,
+          onShare:(format,channel)=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_share',share_platform:channel==='instagram'?'instagram':'native',
             share_surface:surface,share_format:format})
         });
       } else if (platform==='copy') {

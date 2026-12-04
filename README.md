@@ -97,6 +97,14 @@ Node.js와 Python 3가 설치된 터미널에서 `npm run preview`를 실행하�
 
 프리뷰에서는 꿈 해석과 후속 질문, 복권 화면에 예시 데이터를 사용합니다. 소스를 수정한 뒤에는 서버를 재시작하면 빌드가 갱신됩니다.
 
+### 공유 카드 Cloudflare Preview
+
+`preview-share-card` 브랜치에는 별도의 Pages Preview 배포를 사용합니다. Deployments에서 이 브랜치의 Preview 주소를 열고 PC와 휴대폰에서 같은 HTTPS 주소에 접속합니다. 이 브랜치의 빌드는 `dist`에 Preview 페이지를 생성하고 검색 색인, 운영 소유 확인 파일과 광고 판매자 파일을 제외합니다.
+
+실제 해몽 테스트에는 Preview 전용 `HALL_DB`와 적용된 마이그레이션, `DREAM_AI_ENABLED=true`, `OPENAI_API_KEY`, 별도 `MONGMONG_SESSION_SECRET`, Preview용 `TURNSTILE_SITE_KEY` 및 `TURNSTILE_SECRET_KEY`가 필요합니다. 위젯에서 실제 Preview 호스트를 허용하고, `TURNSTILE_HOSTNAME`을 따로 지정했다면 Preview 호스트와 일치하는지 확인합니다. `/api/context`의 `dreamReports: true`를 확인한 뒤 예시 꿈을 제출해 결과 하단의 **공유 카드 만들기**를 선택합니다. PC와 휴대폰에서 테마 6종, 이미지 비율 3종, PNG 저장과 공유 메뉴를 확인합니다.
+
+카카오톡 공유를 확인하려면 Pages의 **Preview 빌드 변수**에 공개 `KAKAO_JAVASCRIPT_KEY`를 설정하고, Kakao Developers의 JavaScript SDK 도메인에 실제 Preview HTTPS 주소를 등록한 뒤 Preview를 다시 빌드합니다. 카드의 SNS 링크 대상은 공식 주소이므로 제품 링크에는 `https://mongmongai.com`이 필요합니다.
+
 ### 실제 해몽 API Preview
 
 Wrangler가 설치된 환경에서는 `npm run preview:live`로 새 디자인과 Pages Functions를 함께 실행할 수 있습니다. 이 명령은 Preview 전용 프로젝트에서 표준 `wrangler.jsonc`를 사용하고, 기존 로컬 D1에 필요한 마이그레이션만 적용한 뒤 `https://localhost:3001/ko/`를 제공합니다. 운영용 루트 `wrangler.jsonc`와 Preview용 [설정](config/live-preview/wrangler.jsonc)은 별도로 관리합니다.
