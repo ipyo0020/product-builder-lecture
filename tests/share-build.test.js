@@ -80,7 +80,10 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.match(article,/"@type":"BreadcrumbList"/);
     assert.match(article,/class="related-dreams"/);
     assert.match(await read(language+'/dictionary/snake/index.html'),/class="dream-scenarios"/);
+    const headline=language==='ko'?'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?':'What lottery numbers might be hidden in your dream?';
     for(const page of [home,article]){
+      assert.ok(page.includes('property="og:description" content="'+headline));
+      assert.ok(page.includes('name="twitter:description" content="'+headline));
       assert.match(page,/name="twitter:card" content="summary_large_image"/);
       assert.match(page,/property="og:image" content="https:\/\/mongmongai\.com\/pwa\/social-preview\.png"/);
       assert.ok(page.includes('name="kakao-javascript-key" content="'+testKey+'"'));

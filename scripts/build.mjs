@@ -1,5 +1,5 @@
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
-import {siteOrigin as origin,socialPreviewAlt} from '../app/site.js';
+import {siteOrigin as origin,socialCaption,socialPreviewAlt} from '../app/site.js';
 import ko from '../app/locales/ko.js';
 import en from '../app/locales/en.js';
 import {articles} from '../app/locales/symbol-pages.js';
@@ -63,6 +63,7 @@ const head=(code,path,title,description,{translated=true,root=false,indexable=tr
   const locale=code==='ko'?'ko_KR':'en_US';
   const otherLocale=code==='ko'?'en_US':'ko_KR';
   const imageAlt=socialPreviewAlt[code];
+  const shareDescription=!path||path.startsWith('dictionary/')?socialCaption(code,' '):description;
   const previewImage=officialUrl('/pwa/social-preview.png');
   return `<title>${escape(title)}</title>
 <meta name="description" content="${escape(description)}">
@@ -75,7 +76,7 @@ ${translated?`${alternate(path)}
 <meta property="og:site_name" content="몽몽이 MONGMONG AI">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${escape(title)}">
-<meta property="og:description" content="${escape(description)}">
+<meta property="og:description" content="${escape(shareDescription)}">
 <meta property="og:image" content="${previewImage}">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -85,7 +86,7 @@ ${translated?`${alternate(path)}
 ${translated?`<meta property="og:locale:alternate" content="${otherLocale}">`:''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escape(title)}">
-<meta name="twitter:description" content="${escape(description)}">
+<meta name="twitter:description" content="${escape(shareDescription)}">
 <meta name="twitter:image" content="${previewImage}">
 <meta name="twitter:image:alt" content="${escape(imageAlt)}">`;
 };

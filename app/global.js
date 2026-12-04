@@ -1,4 +1,4 @@
-import {siteOrigin,socialPreviewAlt} from './site.js';
+import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
 import {analytics} from './analytics.js';
 import ko from './locales/ko.js';
 import en from './locales/en.js';
@@ -71,7 +71,7 @@ export function metadata(language) {
   const openGraph = {
     'og:url':canonical.href,
     'og:title':title,
-    'og:description':description,
+    'og:description':socialCaption(language,' '),
     'og:image:alt':socialPreviewAlt[language],
     'og:locale':language==='ko' ? 'ko_KR' : 'en_US',
     'og:locale:alternate':language==='ko' ? 'en_US' : 'ko_KR'
@@ -82,7 +82,7 @@ export function metadata(language) {
   }
   const xCard = {
     'twitter:title':title,
-    'twitter:description':description,
+    'twitter:description':socialCaption(language,' '),
     'twitter:image:alt':socialPreviewAlt[language]
   };
   for (const [name,value] of Object.entries(xCard)) {

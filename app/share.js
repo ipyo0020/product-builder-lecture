@@ -1,4 +1,4 @@
-import {siteOrigin} from './site.js';
+import {siteOrigin,socialCaption} from './site.js';
 import {shareIcon} from './share-icons.js';
 
 const platforms = ['kakao','instagram','threads','facebook','x'];
@@ -15,7 +15,7 @@ const copy = {
     serviceHeading:'몽몽이 공유하기',
     articleHeading:'이 해몽 사전 페이지 공유하기',
     title:'몽몽이 MONGMONG AI',
-    message:'🌙 당신의 꿈에는 어떤 이야기가 숨어 있을까요?\n\n몽몽이에서 무료 AI 꿈 해몽을 받아보세요.',
+    message:'🌙 '+socialCaption('ko'),
     copied:'공유 링크를 복사했어요.',
     manual:'아래 링크를 선택해 복사해 주세요.',
     error:'공유를 준비하지 못했어요. 링크 복사를 이용해 주세요.',
@@ -30,7 +30,7 @@ const copy = {
     serviceHeading:'Share MONGMONG AI',
     articleHeading:'Share this dream dictionary page',
     title:'MONGMONG AI',
-    message:'🌙 What stories are hidden in your dreams?\n\nDiscover their meaning with a free AI dream reading from MONGMONG AI.',
+    message:'🌙 '+socialCaption('en'),
     copied:'Share link copied.',
     manual:'Select and copy the link below.',
     error:'Could not prepare sharing. Try copying the link.',
@@ -188,7 +188,7 @@ async function shareKakao(block,data,text,surface) {
       objectType:'feed',
       content:{
         title:dictionary?data.title:'몽몽이 무료 AI 꿈 해몽',
-        description:dictionary?data.message:'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?',
+        description:dictionary?data.message:socialCaption('ko',' '),
         imageUrl:previewImage,imageWidth:1200,imageHeight:630,link
       },
       buttons:[{title:dictionary?text.openSite:'무료 꿈 해몽 받기',link}]
@@ -229,7 +229,7 @@ export function setupSharing({getLanguage=()=>document.documentElement.lang,getR
     const article=surface==='dictionary'?getArticleDetails():{};
     const data={
       title:article.title||text.title,
-      message:article.title?`🌙 ${article.title}`:text.message,
+      message:article.title?`${text.message}\n\n${article.title}`:text.message,
       url:makeShareUrl(language,platform,article.path)
     };
     track('mongmong_share',{share_action:'click',share_platform:platform,share_surface:surface});

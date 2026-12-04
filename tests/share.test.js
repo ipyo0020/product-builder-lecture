@@ -128,6 +128,8 @@ test('referral is recorded once after consent using only an allowlisted source',
   assert.equal(browser.opened.length,1);
   const target=new URL(browser.opened[0][0]);
   assert.equal(target.searchParams.get('url'),'https://mongmongai.com/en/dictionary/snake/?utm_source=x&utm_medium=social&utm_campaign=mongmong_share');
+  assert.match(target.searchParams.get('text'),/What lottery numbers might be hidden in your dream\?/);
+  assert.match(target.searchParams.get('text'),/The dream meaning of a snake/);
   assert.deepEqual(browser.track().at(-1),{
     event:'mongmong_share',share_action:'click',share_platform:'x',share_surface:'dictionary'
   });
@@ -166,7 +168,7 @@ test('the official Kakao SDK receives the branded feed and copies the homepage l
   const link={webUrl:'https://mongmongai.com',mobileWebUrl:'https://mongmongai.com'};
   assert.deepEqual(messages[0],{
     objectType:'feed',
-    content:{title:'몽몽이 무료 AI 꿈 해몽',description:'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?',
+    content:{title:'몽몽이 무료 AI 꿈 해몽',description:'당신의 꿈에는 어떤 로또번호가 숨어 있을까요? 꿈 이야기 · 무료 AI 해몽 · 꿈에서 떠올린 로또번호',
       imageUrl:'https://mongmongai.com/pwa/social-preview.png',imageWidth:1200,imageHeight:630,link},
     buttons:[{title:'무료 꿈 해몽 받기',link}]
   });

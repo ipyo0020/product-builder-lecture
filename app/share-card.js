@@ -1,3 +1,4 @@
+import {socialCaption} from './site.js';
 import {drawCard} from './share-card-art.js';
 import {cardThemes,recommendCardTheme} from './share-card-themes.js';
 import {shareIcon} from './share-icons.js';
@@ -66,9 +67,9 @@ function download(file){
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
-function canShareImage(file){
+function canShareImage(file,text){
   try {
-    return typeof navigator.share==='function' && navigator.canShare?.({files:[file]})===true;
+    return typeof navigator.share==='function' && navigator.canShare?.(text?{files:[file],text}:{files:[file]})===true;
   } catch { return false; }
 }
 
@@ -254,7 +255,9 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
     const current=file;
     if(current && canShareImage(current)){
       try {
-        const pending=navigator.share({files:[current]});
+        const caption='🌙 '+socialCaption(cardLanguage);
+        const pending=navigator.share(canShareImage(current,caption)?
+          {files:[current],text:caption}:{files:[current]});
         if(forInstagram)announce(text.instagramSheet);
         await pending;
         onShare(aspect,forInstagram?'instagram':'native');
