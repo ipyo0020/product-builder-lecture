@@ -120,6 +120,11 @@ textarea::placeholder,input::placeholder{color:#9f98b5}
 .result-panel h2{display:flex;gap:8px;align-items:center;font-size:20px;font-weight:750;letter-spacing:-.04em}
 .result-panel h2 svg,.empty>svg{color:var(--lavender)}
 .result-panel .message{color:#f0d3aa;font-weight:700}
+.result-next{display:grid;gap:14px;margin-top:20px}
+.result-next .share-block-result{margin:0}
+.reading-disclaimer{padding-inline:4px;color:var(--muted);font-size:.875rem}
+.result-next-actions{display:flex;justify-content:center;margin-top:6px}
+@media(max-width:580px){.result-next-actions button{width:100%}}
 .lotto-numbers{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
 .lotto-numbers li{display:grid;place-items:center;width:2.375rem;height:2.375rem;border:1px solid #a88acc;border-radius:50%;background:#37284e;color:#f3e5ff;font-weight:750;font-variant-numeric:tabular-nums}
 .lotto-numbers .lotto-bonus{color:#ffdfa9;border-color:#c69b63;background:#392b27}
@@ -367,7 +372,38 @@ function render(){
    `<button class="secondary" data-action="edit">${legacy("text33")}</button>`;
   return;
  }
- const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),a.source==="live"?globalUi.copy("reportNotice"):legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p>${a.report?.dream_type?`<p>${esc(a.report.dream_type)}</p>`:""}<div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+(a.report?.scenario_interpretations.length?panel(globalUi.copy("scenarios"),details(a.report.scenario_interpretations.map(item=>[item.scenario,item.interpretation]))):"")+(r.areas.length?panel(legacy("text41"),details(r.areas)):"")+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+(a.report?.disclaimer?`<p>${esc(a.report.disclaimer)}</p>`:"")+(a.report?.notice?`<p>${esc(a.report.notice)}</p>`:"")+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),a.source==="live"?globalUi.livePrivacy():globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>${shareControls(language,{result:true})}${globalUi.ads("result")}`; }
+ const r=a.result;
+ const live=a.source==="live";
+ const scenarios=a.report?.scenario_interpretations;
+ const advice=t("몽몽술사의 오늘의 조언","Today’s advice from Mongmong");
+ root.innerHTML=`
+  <button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>
+  ${intro(esc(globalUi.title(a)),live?"":legacy("text34"))}
+  <div class="result-grid">
+   ${panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p>
+    ${a.report?.dream_type?`<p>${esc(a.report.dream_type)}</p>`:""}
+    <div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)}
+   ${panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)}
+   ${panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))}
+   <div class="split">
+    ${panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)}
+    ${panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)}
+   </div>
+   ${scenarios?.length?panel(globalUi.copy("scenarios"),details(scenarios.map(item=>[item.scenario,item.interpretation]))):""}
+   ${r.areas.length?panel(legacy("text41"),details(r.areas)):""}
+   ${a.report?.notice?`<p>${esc(a.report.notice)}</p>`:""}
+   ${globalUi.lucky(a)}
+   ${globalUi.question(a)}
+  </div>
+  <div class="result-next">
+   ${r.message?panel(advice,`<p class="message">${esc(r.message)}</p>`):""}
+   ${live?`<p class="reading-disclaimer">${esc(globalUi.copy("reportNotice"))}</p>`:""}
+   ${shareControls(language,{result:true})}
+   <div class="result-next-actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>
+  </div>
+  ${globalUi.ads("result")}`;
+  return;
+ }
  if(view==="dictionary") {
   root.innerHTML=intro(legacy("text45"),legacy("text46"))+`
    <label class="search">⌕ <input type="search" id="symbol-search" aria-label="${legacy("text47")}" value="${esc(state.search)}" placeholder="${legacy("text48")}"></label>

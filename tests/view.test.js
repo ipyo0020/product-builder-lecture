@@ -222,3 +222,39 @@ test('only the active live result with a completed reveal provides numbers to th
   await submit('A different dream');
   assert.equal(cardResult().lucky,undefined);
 });
+
+for(const [language,advice,disclaimer] of [
+  ['ko','몽몽술사의 오늘의 조언','미래 예측이나 심리 진단을 제공하지 않아요.'],
+  ['en','Today’s advice from Mongmong','It does not predict events or diagnose mental health conditions.']
+]){
+  test(`the ${language} live result keeps advice and sharing, with privacy controls available separately`,async()=>{
+    const {node,dispatch,cardResult}=await setupView(async path=>{
+      if(path==='/api/context')return Response.json({dreamReports:true});
+      assert.equal(path,'/api/dream');
+      return Response.json({report:{
+        status:'ok',title:'Moonlight',locale:language,summary:'Summary',symbols:[],life_areas:[],
+        scenario_interpretations:[],daily_message:'Take a quiet moment.',disclaimer:'An upstream disclaimer'
+      }});
+    },language);
+    await dispatch('input',{id:'dream',value:'A dream under the moon'});
+    await dispatch('submit',{id:'dream-form',querySelector:node});
+    const content=node('#content').innerHTML;
+    const indices=[content.indexOf(advice),content.indexOf('data-share-block="result"'),content.indexOf('data-action="new-dream"')];
+    assert.ok(indices[0]>=0&&indices[0]<indices[1]&&indices[1]<indices[2]);
+    assert.match(content,/Take a quiet moment/);
+    assert.ok(content.includes(disclaimer));
+    assert.doesNotMatch(content,/24시간 유효|anonymous session cookie|An upstream disclaimer/);
+    assert.ok(node('#site-footer').innerHTML.includes(`href="/${language}/privacy/"`));
+    const press=(action,key)=>dispatch('click',{closest:selector=>selector==='[data-global]'?
+      {dataset:{global:action,key}}:null});
+    await press('legal','cookies');
+    const options=node('#modal').innerHTML;
+    for(const action of ['allow','decline','hall-manage','delete']){
+      assert.ok(options.includes(`data-global="${action}"`));
+    }
+    assert.doesNotMatch(options,/24시간 유효|anonymous session cookie/);
+    await press('delete');
+    assert.equal(location.hash,'#home');
+    assert.equal(cardResult(),null);
+  });
+}

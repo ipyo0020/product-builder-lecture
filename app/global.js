@@ -345,11 +345,17 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   dialog.addEventListener('click',event=>{
     if (event.target.closest('[data-action="close"]') && dialog.querySelector('[data-global="cancel"]')) cancel(state.active);
   });
-  function livePrivacy() {
-    return `<p>${copy('livePrivacy')}</p><p>${copy('hallPrivacy')}</p>${button('delete','delete')}`;
-  }
-  function consent(session) {
-    return `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('hallConsent')}</label></p><p>${copy('consentInfo')}</p>${button('delete','delete')}`;
+  function showPrivacyChoices() {
+    const session=state.active;
+    const dreamControls=session ? (session.source==='live' ? '' :
+      `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('hallConsent')}</label></p>
+      <p>${copy('consentInfo')}</p>`) + button('delete','delete') : '';
+    const explanation=getLanguage()==='ko'
+      ? '선택적 분석에 동의하거나 거부할 수 있어요. 공개 동의와 개인정보는 개인정보 관리에서 확인하세요.'
+      : 'Choose whether to allow optional analytics. Manage your publication consent and personal data under Privacy management.';
+    modal(copy('cookies'),`<p>${explanation}</p><div class="actions">
+      ${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}
+      </div>${dreamControls}`);
   }
   function articleLinks(home = false) {
     const code = getLanguage();
@@ -367,7 +373,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
   function info() {
     const code=getLanguage();
-    const pages=['about','contact','terms','privacy','ads'];
+    const pages=['about','contact','terms','ads'];
     return panel(copy('menuMore'),`<div class="chips">${pages.map(key=>`<a class="chip" href="/${code}/${key}/">${copy(key)}</a>`).join('')}${button('cookies','legal','data-key="cookies"')}</div>`)+
       panel(copy('hallPrivacyMenu'),`<p>${copy('hallPolicy')}</p>${button('hallManage','hall-manage')}`);
   }
@@ -483,9 +489,9 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if (action==='reload') return load();
     if (action==='legal') {
       const key=target.dataset.key;
-      if (!['about','contact','terms','privacy','ads','cookies'].includes(key)) return;
-      const body=key==='cookies'?`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}`:`<p>${copy('legalDraft')}</p><p>${copy(key+'Body')}</p>`;
-      modal(copy(key),body);
+      if (!['about','contact','terms','ads','cookies'].includes(key)) return;
+      if (key==='cookies') showPrivacyChoices();
+      else modal(copy(key),`<p>${copy('legalDraft')}</p><p>${copy(key+'Body')}</p>`);
     }
     if (action==='allow'||action==='decline') {
       write('analytics',action);
@@ -634,6 +640,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       catch {notice(copy('copyError'));}
     }
     if (action==='delete') {
+      if (dialog.open) dialog.close();
       recoveredEntry=undefined;
       Object.assign(state,{active:null,answers:[],dream:'',moods:[],selectedWord:''});
       navigate('home');
@@ -672,13 +679,11 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   });
 
   function privacyFromLink() {
-    if (location.hash==='#privacy-choices') {
-      modal(copy('cookies'),`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}`);
-    }
+    if (location.hash==='#privacy-choices') showPrivacyChoices();
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
+  return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, ads, development,
     initial: async input=>{
       const preference=read('lottery');
       const game=flags.lucky&&enabled(preference)?preference:flags.lucky&&enabled(lotteryId)?lotteryId:null;
