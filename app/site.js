@@ -7,11 +7,11 @@ export const socialPreviewAlt = {
 export const socialShareCopy = {
   ko:{
     headline:'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?',
-    tagline:'꿈 이야기 · 무료 AI 해몽 · 꿈에서 떠올린 로또번호'
+    tagline:'꿈 이야기 · 무료 AI 해몽 · 꿈에서 떠올린 로또번호. 회원가입 없이 이용하세요.'
   },
   en:{
     headline:'What lottery numbers might be hidden in your dream?',
-    tagline:'Dream stories · free AI dream readings · dream-inspired lottery numbers'
+    tagline:'Dream stories · free AI dream readings · dream-inspired lottery numbers. No sign-up required.'
   }
 };
 

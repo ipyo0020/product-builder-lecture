@@ -49,7 +49,7 @@ export function shareControls(locale,{result=false,compact=false,article=false}=
     ${result?`<p class="share-description">${text.dreamDescription}</p>`:''}
     <div class="share-buttons">
       ${actions.map(action=>`<button type="button" class="share-action share-action-${action}" data-share-action="${action}" title="${text.actions[action]}">
-        <span class="share-circle">${shareIcon(action)}</span>
+        <span class="share-circle">${shareIcon(action==='image'?'card':action)}</span>
         <span class="share-label">${text.actions[action]}</span>
       </button>`).join('')}
     </div>

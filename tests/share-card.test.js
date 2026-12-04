@@ -177,6 +177,7 @@ test('studio previews the actual result immediately and exports only the selecte
   await ui.controls['[data-card-instagram]'].trigger('click');
   assert.deepEqual(Object.keys(ui.shares[0]),['files','text']);
   assert.match(ui.shares[0].text,/What lottery numbers might be hidden in your dream/);
+  assert.match(ui.shares[0].text,/No sign-up required/);
   assert.ok(!ui.shares[0].text.includes(result.title));
   assert.equal(ui.shares[0].files[0].type,'image/png');
   const png=new DataView(await ui.shares[0].files[0].arrayBuffer());
