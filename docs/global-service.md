@@ -56,7 +56,7 @@ Cloudflare Pages 프로젝트의 **Settings → Variables and Secrets**에서 �
 
 - `OPENAI_API_KEY`는 OpenAI 프로젝트의 API 키를 **Secret**으로 추가한다. 저장소나 브라우저 번들에는 넣지 않는다.
 - `DREAM_AI_ENABLED=true`는 처음 해몽 버튼을 활성화한다.
-- `OPENAI_DREAM_MODEL`은 선택 사항이다. 기본 모델은 구조화 출력을 지원하는 `gpt-4o-mini`다.
-- `DREAM_LUCKY_ENABLED=true`는 선택된 복권에 맞춰 오락용 번호를 서버에서 한 조합 생성한다. 모델은 번호를 생성하지 않는다.
+- 해몽과 행운 번호에 `gpt-6-luna`, 추론 노력 `medium`, 출력 장황함 `high`, `store:false`를 적용한다. 시스템 프롬프트는 서버의 `server/dream/MongMong_System_Prompt_V4.1_FINAL.js`에서 읽는다.
+- `DREAM_LUCKY_ENABLED=true`는 별도의 `lucky_numbers` 요청을 허용한다. 서버가 복권 규칙과 번호별 근거를 검사한다. 검증된 문헌 데이터가 아직 연결되지 않아 자체 상징 및 보완 번호만 허용한다.
 
-운영에 공개하기 전 `/api/dream`에 Cloudflare 요청 제한과 OpenAI 프로젝트 사용량 모니터링을 설정한다. 동일 출처 검사와 요청 크기 제한은 자동화 방어를 대신하지 않는다. 이 단계에서는 실제 추가 답변, 광고 보상 연동, DB 보관이 없으며 추천 질문만 표시한다. 개발용 UI는 기존 로컬 및 전용 demo 호스트에서 시뮬레이션으로 유지한다.
+운영에 공개하기 전 `/api/dream`에 Cloudflare 요청 제한과 OpenAI 프로젝트 사용량 모니터링을 설정한다. 동일 출처 검사와 요청 크기 제한은 자동화 방어를 대신하지 않는다. 실제 응답에는 추가 질문이 없다. 서버에서 AI를 활성화한 환경에서는 보안 설정까지 완료하면 실제 요청을 사용하고, 정적 프리뷰는 시뮬레이션을 제공한다. 행운 번호 공개에는 명예의 전당 보상 검증 연결이 필요하다. [명예의 전당 운영 문서](hall-of-fame.md)를 참고한다.

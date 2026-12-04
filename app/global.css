@@ -9,3 +9,35 @@
 #global-lottery details{border-top:1px solid var(--line);padding:.55rem 0}
 #global-lottery,#follow-question,.global-admin{min-width:0}
 @media(max-width:560px){.global-links{justify-content:flex-start}.global-controls label{width:100%}}
+
+.hall-stats,
+.hall-record-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .75rem;
+  margin-block: 1rem;
+}
+.hall-stats > div,
+.hall-record-meta > div {
+  min-width: 0;
+  padding: .625rem;
+  border: 1px solid currentColor;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.hall-stats dd,
+.hall-record-meta dd { margin: .25rem 0 0; }
+.hall-stats dd { font-weight: 700; }
+.hall-cards { display: grid; gap: .75rem; }
+.hall-card .lotto-numbers { flex-wrap: nowrap; gap: clamp(.2rem, 1vw, .5rem); }
+.hall-card .lotto-numbers li { min-width: 0; flex: 0 1 auto; }
+.hall-filters { margin-block: 1rem; }
+
+#turnstile-host {
+  position: fixed;
+  z-index: 30;
+  inset: auto 0 1rem;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin-inline: auto;
+}

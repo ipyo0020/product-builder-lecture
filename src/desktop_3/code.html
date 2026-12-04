@@ -1,0 +1,340 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>꿈속에 숨겨진 행운의 숫자 — MONGMONG AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'void': '#090B14',
+        'on-void': '#F4F2FA',
+        'surface': '#111424',
+        'on-surface': '#F4F2FA',
+        'surface-elevated': '#181C32',
+        'on-surface-elevated': '#F4F2FA',
+        'on-surface-muted': '#9B97B2',
+        'primary': '#C8B6FF',
+        'on-primary': '#1A1038',
+        'primary-container': '#2A224A',
+        'on-primary-container': '#E8DDFF',
+        'accent': '#E5C478',
+        'on-accent': '#1F1806',
+        'accent-container': '#2E2510',
+        'on-accent-container': '#FFEFD2',
+        'outline': '#2D2A4A',
+        'success': '#6EE7B7',
+        'on-success': '#062E22',
+        'warning': '#FCD34D',
+        'on-warning': '#332500',
+        'error': '#FCA5A5',
+        'on-error': '#450A0A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Serif KR"', 'sans-serif'],
+        'headline': ['"Noto Serif KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['26px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '1.5px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Noto+Serif+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .celestial-aura {
+      background: radial-gradient(ellipse 65% 45% at 50% 0%, rgba(200, 182, 255, 0.16) 0%, rgba(229, 196, 120, 0.08) 45%, rgba(9, 11, 20, 0) 75%);
+    }
+  </style>
+</head>
+<body class="bg-void text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col relative overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-[520px] celestial-aura"></div>
+
+    <!-- Shared Shell Header -->
+    <header class="relative z-20 border-b border-outline bg-void">
+      <div class="max-w-[1200px] mx-auto px-gutter-xl h-20 flex items-center justify-between gap-gutter-lg">
+        <a href="#" class="flex items-center gap-gutter-sm shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDVnCGzqy6pc2UrKTFUe850REYqcfDy9t11flmLiCBwKLTwMaJO408ITFyVdPTCYnsWLk-JdcqvAxCfcATtKO_k-GMbSB2E5IYzQbVL76-hy-fQwAW8aDreE2QZfhNW1Us77LjFHh1a5utuXQBToPRgh3k6dq7bySFowS2KHIc-s_uVUfCQRBLGGYZexs1l9Qz9knXa_IoNKu8UCw78BZeal5xueYs5eMmTVjwZ18Qixyt0wKOcvkK9pFHuTzEL_g" alt="몽몽이 마스코트" class="w-10 h-10 rounded-full object-cover ring-1 ring-accent">
+          <div class="flex flex-col">
+            <span class="font-display text-title-md text-on-surface leading-tight">몽몽이</span>
+            <span class="font-label text-label-sm uppercase text-accent">MONGMONG AI</span>
+          </div>
+        </a>
+
+        <nav aria-label="주요 메뉴" class="flex items-center gap-gutter-xl">
+          <a href="#" class="text-label-lg font-label text-on-surface border-b border-accent pb-1">꿈 해몽</a>
+          <a href="#" class="text-body-md font-body text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">꿈 해몽 사전</a>
+          <a href="#" class="text-body-md font-body text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">명예의 전당</a>
+          <a href="#" class="text-body-md font-body text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">서비스 안내</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-label-md font-label text-on-surface-muted hover:text-on-surface hover:border-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md">language</span>
+            <span>한국어</span>
+            <span class="material-symbols-outlined text-title-md">expand_more</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="relative z-10 flex-1 max-w-[920px] w-full mx-auto px-gutter-xl py-section flex flex-col gap-gutter-xl">
+      <!-- Top Flow Context & Step Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <a href="#" class="inline-flex items-center gap-gutter-xs text-label-md font-label text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md">arrow_back</span>
+          <span>해몽 결과로 돌아가기</span>
+        </a>
+
+        <div class="flex items-center gap-gutter-xs bg-surface p-gutter-xs rounded-full border border-outline">
+          <button type="button" id="step-watching-btn" class="px-gutter-md py-gutter-xs rounded-full text-label-md font-label text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">1. 광고 시청 중</button>
+          <button type="button" id="step-revealed-btn" class="px-gutter-md py-gutter-xs rounded-full bg-primary-container text-on-primary-container text-label-md font-label transition-colors duration-state-change">2. 번호 공개 완료</button>
+        </div>
+      </div>
+
+      <!-- STEP 1: Rewarded Ad Watching State (Hidden by default, toggleable) -->
+      <section id="ad-watching-view" class="hidden flex-col gap-gutter-lg bg-surface border border-outline rounded-xl p-gutter-xl">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-gutter-xs text-accent">
+            <span class="material-symbols-outlined text-title-md">play_circle</span>
+            <span class="text-label-md font-label">보상형 광고 시청 중</span>
+          </div>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-void border border-outline text-body-sm text-on-surface tabular-nums">남은 시간 3초</span>
+        </div>
+
+        <div class="bg-void border border-outline rounded-md h-80 flex flex-col items-center justify-center text-center gap-gutter-md p-gutter-xl">
+          <span class="px-gutter-sm py-gutter-xs rounded bg-surface-elevated text-body-sm text-on-surface-muted">SPONSORED VIDEO AD</span>
+          <p class="font-headline text-headline-md text-on-surface">깊은 밤, 편안한 수면을 위한 라벤더 아로마 컬렉션</p>
+          <p class="text-body-md text-on-surface-muted max-w-[460px]">
+            광고 시청이 끝나면 몽몽술사가 추출한 나만의 행운 번호 6개와 문헌 근거가 즉시 공개됩니다.
+          </p>
+          <button type="button" id="finish-ad-btn" class="mt-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-accent text-on-accent text-label-lg font-label hover:bg-primary hover:text-on-primary transition-colors duration-state-change">
+            시청 완료 · 번호 확인하기
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 2: Post-Ad Lucky Numbers Reveal (Default visible) -->
+      <section id="lucky-revealed-view" class="flex flex-col gap-gutter-xl">
+        <!-- Header Card -->
+        <div class="text-center flex flex-col items-center gap-gutter-sm">
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-accent-container border border-accent text-label-md font-label text-on-accent-container">
+            <span class="material-symbols-outlined text-body-md">check_circle</span>
+            <span>광고 시청 완료 · 행운의 번호가 도착했어요</span>
+          </div>
+          <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-on-surface text-balance">
+            꿈속에 숨겨진 행운의 숫자
+          </h1>
+          <p class="text-body-lg text-on-surface-muted max-w-[540px] text-pretty">
+            전통 꿈 해몽 문헌과 AI 상징 분석을 결합한 나만의 행운 번호
+          </p>
+        </div>
+
+        <!-- Dream Context Strip -->
+        <div class="bg-surface border border-outline rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-lg">
+          <div class="flex items-center gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDVnCGzqy6pc2UrKTFUe850REYqcfDy9t11flmLiCBwKLTwMaJO408ITFyVdPTCYnsWLk-JdcqvAxCfcATtKO_k-GMbSB2E5IYzQbVL76-hy-fQwAW8aDreE2QZfhNW1Us77LjFHh1a5utuXQBToPRgh3k6dq7bySFowS2KHIc-s_uVUfCQRBLGGYZexs1l9Qz9knXa_IoNKu8UCw78BZeal5xueYs5eMmTVjwZ18Qixyt0wKOcvkK9pFHuTzEL_g" alt="몽몽술사" class="w-12 h-12 rounded-full object-cover ring-1 ring-accent shrink-0">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="text-body-sm text-primary">해몽 완료된 꿈</span>
+              <p class="text-title-md font-title text-on-surface">달빛 호수 위 금빛 물고기를 품은 꿈</p>
+            </div>
+          </div>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-surface-elevated border border-outline text-body-sm text-on-surface-muted shrink-0">Lotto 6/45 기준 6개</span>
+        </div>
+
+        <!-- 6 Lucky Numbers Display -->
+        <div class="bg-surface border border-primary rounded-xl p-gutter-xl flex flex-col gap-gutter-xl">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-lg">
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <span class="w-14 h-14 rounded-full bg-accent-container border border-accent text-on-accent-container font-display text-headline-md flex items-center justify-center tabular-nums">3</span>
+                <span class="text-body-sm text-accent font-medium">문헌 기반</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <span class="w-14 h-14 rounded-full bg-accent-container border border-accent text-on-accent-container font-display text-headline-md flex items-center justify-center tabular-nums">12</span>
+                <span class="text-body-sm text-accent font-medium">문헌 기반</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <span class="w-14 h-14 rounded-full bg-accent-container border border-accent text-on-accent-container font-display text-headline-md flex items-center justify-center tabular-nums">18</span>
+                <span class="text-body-sm text-accent font-medium">문헌 기반</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <span class="w-14 h-14 rounded-full bg-primary-container border border-primary text-on-primary-container font-display text-headline-md flex items-center justify-center tabular-nums">27</span>
+                <span class="text-body-sm text-primary font-medium">AI 분석</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <span class="w-14 h-14 rounded-full bg-primary-container border border-primary text-on-primary-container font-display text-headline-md flex items-center justify-center tabular-nums">34</span>
+                <span class="text-body-sm text-primary font-medium">AI 분석</span>
+              </div>
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <span class="w-14 h-14 rounded-full bg-primary-container border border-primary text-on-primary-container font-display text-headline-md flex items-center justify-center tabular-nums">42</span>
+                <span class="text-body-sm text-primary font-medium">AI 분석</span>
+              </div>
+            </div>
+
+            <button type="button" id="copy-lucky-btn" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-md rounded-full bg-on-surface text-void font-label text-label-lg hover:bg-primary hover:text-on-primary transition-colors duration-state-change shrink-0">
+              <span class="material-symbols-outlined text-title-md">content_copy</span>
+              <span id="copy-lucky-label">번호 복사</span>
+            </button>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-gutter-lg pt-gutter-md border-t border-outline text-body-sm text-on-surface-muted">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="w-3 h-3 rounded-full bg-accent"></span>
+              <span><strong class="text-on-surface">전통 문헌 기반 숫자 (3개):</strong> 고전 해몽서 수리 매칭</span>
+            </div>
+            <div class="flex items-center gap-gutter-xs">
+              <span class="w-3 h-3 rounded-full bg-primary"></span>
+              <span><strong class="text-on-surface">AI 자체 분석 숫자 (3개):</strong> 꿈의 감정·색채 벡터 산출</span>
+            </div>
+          </div>
+
+          <!-- Rationale & References -->
+          <div class="grid grid-cols-2 gap-gutter-xl pt-gutter-md border-t border-outline">
+            <div class="flex flex-col gap-gutter-sm">
+              <h2 class="text-title-md font-title text-on-surface">번호별 선정 근거</h2>
+              <ul class="flex flex-col gap-gutter-xs text-body-sm text-on-surface-muted">
+                <li><strong class="text-accent tabular-nums">03 · 12 · 18</strong> — ‘달(月)’, ‘맑은 물(水)’, ‘금빛 물고기(魚)’의 전통 수리</li>
+                <li><strong class="text-primary tabular-nums">27 · 34 · 42</strong> — 꿈에서 느낀 ‘평온함’과 황금빛 채도에서 도출한 AI 고유 수치</li>
+              </ul>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <h2 class="text-title-md font-title text-on-surface">실제 참고 문헌</h2>
+              <ul class="flex flex-col gap-gutter-xs text-body-sm text-on-surface-muted">
+                <li>• 『주공해몽(周公解夢)』 수부(水部)·어류편</li>
+                <li>• 『동양고전몽해(東洋古典夢解)』 월광(月光) 상징 수리편</li>
+              </ul>
+            </div>
+          </div>
+
+          <p class="text-body-sm text-on-surface-muted pt-gutter-md border-t border-outline">
+            * 본 행운의 숫자는 꿈 해몽에 즐거움을 더하기 위한 오락용 숫자이며, 실제 복권 당첨 확률을 높이지 않습니다.
+          </p>
+        </div>
+
+        <!-- Next Actions -->
+        <div class="flex items-center justify-center gap-gutter-md">
+          <a href="#" class="px-gutter-lg py-gutter-sm rounded-full border border-outline bg-surface text-label-md font-label text-on-surface hover:border-primary transition-colors duration-state-change">
+            명예의 전당에서 일치 기록 보기
+          </a>
+          <a href="#" class="px-gutter-lg py-gutter-sm rounded-full border border-outline bg-surface text-label-md font-label text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">
+            다른 꿈 해몽하기
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Shared Shell Footer -->
+    <footer class="border-t border-outline bg-void">
+      <div class="max-w-[1200px] mx-auto px-gutter-xl py-gutter-xl flex items-center justify-between text-body-sm text-on-surface-muted">
+        <span>© 2026 MONGMONG AI. All rights reserved.</span>
+        <div class="flex items-center gap-gutter-lg">
+          <a href="#" class="hover:text-on-surface">이용약관</a>
+          <a href="#" class="hover:text-on-surface">개인정보처리방침</a>
+          <a href="#" class="hover:text-on-surface">서비스 안내</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const watchingView = document.getElementById('ad-watching-view');
+    const revealedView = document.getElementById('lucky-revealed-view');
+    const stepWatchBtn = document.getElementById('step-watching-btn');
+    const stepRevealBtn = document.getElementById('step-revealed-btn');
+    const finishAdBtn = document.getElementById('finish-ad-btn');
+    const copyBtn = document.getElementById('copy-lucky-btn');
+    const copyLabel = document.getElementById('copy-lucky-label');
+
+    function showStep(step) {
+      if (step === 'watching') {
+        watchingView.classList.remove('hidden');
+        watchingView.classList.add('flex');
+        revealedView.classList.add('hidden');
+        stepWatchBtn.classList.add('bg-primary-container', 'text-on-primary-container');
+        stepWatchBtn.classList.remove('text-on-surface-muted');
+        stepRevealBtn.classList.remove('bg-primary-container', 'text-on-primary-container');
+        stepRevealBtn.classList.add('text-on-surface-muted');
+      } else {
+        watchingView.classList.add('hidden');
+        watchingView.classList.remove('flex');
+        revealedView.classList.remove('hidden');
+        stepRevealBtn.classList.add('bg-primary-container', 'text-on-primary-container');
+        stepRevealBtn.classList.remove('text-on-surface-muted');
+        stepWatchBtn.classList.remove('bg-primary-container', 'text-on-primary-container');
+        stepWatchBtn.classList.add('text-on-surface-muted');
+      }
+    }
+
+    if (stepWatchBtn) stepWatchBtn.addEventListener('click', () => showStep('watching'));
+    if (stepRevealBtn) stepRevealBtn.addEventListener('click', () => showStep('revealed'));
+    if (finishAdBtn) finishAdBtn.addEventListener('click', () => showStep('revealed'));
+
+    if (copyBtn && copyLabel) {
+      copyBtn.addEventListener('click', () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText('3, 12, 18, 27, 34, 42').catch(() => {});
+        }
+        copyLabel.textContent = '복사됨';
+        setTimeout(() => { copyLabel.textContent = '번호 복사'; }, 1800);
+      });
+    }
+  </script>
+
+
+</body></html>

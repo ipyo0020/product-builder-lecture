@@ -59,7 +59,7 @@ test('availability, feature flag and country endpoint never substitute invented 
   const data=await unavailable.json();
   assert.equal(data.status,'unavailable');
   assert.equal(data.draws,undefined);
-  assert.equal((await context({request:{cf:{country:'KR'}},env:{}}).json()).country,'KR');
+  assert.equal((await (await context({request:{cf:{country:'KR'}},env:{}})).json()).country,'KR');
 });
 
 test('official adapters request the correct datasets with pagination and show stale data on error',async()=>{

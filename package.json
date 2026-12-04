@@ -1,1 +1,14 @@
-{"private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test tests/*.test.js","dev":"npm run build && wrangler pages dev dist --ip 127.0.0.1"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.js",
+    "dev": "npm run build && wrangler pages dev dist --ip 127.0.0.1",
+    "preview": "node scripts/build.mjs --preview && python3 -m http.server 3000 --bind 0.0.0.0 --directory dist-preview",
+    "preview:live": "node scripts/preview-live.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

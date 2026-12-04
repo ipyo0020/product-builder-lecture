@@ -1,0 +1,214 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>꿈 해몽 사전 — MONGMONG AI (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'void': '#090B14',
+        'on-void': '#F4F2FA',
+        'surface': '#111424',
+        'on-surface': '#F4F2FA',
+        'surface-elevated': '#181C32',
+        'on-surface-elevated': '#F4F2FA',
+        'on-surface-muted': '#9B97B2',
+        'primary': '#C8B6FF',
+        'on-primary': '#1A1038',
+        'primary-container': '#2A224A',
+        'on-primary-container': '#E8DDFF',
+        'accent': '#E5C478',
+        'on-accent': '#1F1806',
+        'accent-container': '#2E2510',
+        'on-accent-container': '#FFEFD2',
+        'outline': '#2D2A4A',
+        'success': '#6EE7B7',
+        'on-success': '#062E22',
+        'warning': '#FCD34D',
+        'on-warning': '#332500',
+        'error': '#FCA5A5',
+        'on-error': '#450A0A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Serif KR"', 'sans-serif'],
+        'headline': ['"Noto Serif KR"', 'sans-serif'],
+        'title': ['"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['26px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '42px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '1.5px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Noto+Serif+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-void text-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Mobile Shell Header -->
+    <header class="border-b border-outline bg-void px-gutter-md h-16 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-gutter-sm">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDVnCGzqy6pc2UrKTFUe850REYqcfDy9t11flmLiCBwKLTwMaJO408ITFyVdPTCYnsWLk-JdcqvAxCfcATtKO_k-GMbSB2E5IYzQbVL76-hy-fQwAW8aDreE2QZfhNW1Us77LjFHh1a5utuXQBToPRgh3k6dq7bySFowS2KHIc-s_uVUfCQRBLGGYZexs1l9Qz9knXa_IoNKu8UCw78BZeal5xueYs5eMmTVjwZ18Qixyt0wKOcvkK9pFHuTzEL_g" alt="몽몽이" class="w-8 h-8 rounded-full object-cover ring-1 ring-accent">
+        <div class="flex flex-col">
+          <span class="font-display text-body-md font-semibold text-on-surface leading-tight">몽몽이</span>
+          <span class="font-label text-label-sm uppercase text-accent">MONGMONG AI</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-gutter-xs">
+        <button type="button" class="px-gutter-sm py-gutter-xs rounded-full border border-outline bg-surface text-body-sm text-on-surface-muted">한국어</button>
+        <button type="button" aria-label="메뉴 열기" class="p-gutter-xs text-on-surface-muted">
+          <span class="material-symbols-outlined text-headline-md">menu</span>
+        </button>
+      </div>
+    </header>
+
+    <nav aria-label="모바일 메뉴" class="border-b border-outline px-gutter-md py-gutter-sm flex items-center gap-gutter-md overflow-x-auto text-body-sm whitespace-nowrap">
+      <a href="#" class="text-on-surface-muted">꿈 해몽</a>
+      <a href="#" class="font-semibold text-accent">꿈 해몽 사전</a>
+      <a href="#" class="text-on-surface-muted">명예의 전당</a>
+      <a href="#" class="text-on-surface-muted">서비스 안내</a>
+    </nav>
+
+    <main class="flex-1 px-gutter-md py-gutter-lg flex flex-col gap-gutter-xl">
+      <!-- Search Hero -->
+      <section class="flex flex-col gap-gutter-sm">
+        <span class="text-body-sm font-medium text-accent">DREAM DICTIONARY</span>
+        <h1 class="font-display text-display-lg-mobile text-on-surface">꿈 해몽 사전</h1>
+        <p class="text-body-sm text-on-surface-muted">전통 문헌과 AI 심리 분석으로 정리한 상징별 꿈 풀이</p>
+
+        <div class="mt-gutter-xs relative">
+          <span class="material-symbols-outlined text-title-md text-on-surface-muted absolute left-gutter-md top-1/2 -translate-y-1/2">search</span>
+          <input type="search" placeholder="돼지, 강아지, 물, 이빨 등 검색" class="w-full bg-surface border border-outline rounded-full pl-11 pr-gutter-md py-gutter-sm text-body-md text-on-surface placeholder:text-on-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        </div>
+      </section>
+
+      <!-- Popular Dreams -->
+      <section class="flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-title-lg text-on-surface">인기 꿈 해몽</h2>
+        <div class="flex flex-col gap-gutter-sm">
+          <a href="#" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="text-body-sm text-accent">동물 · 길몽</span>
+              <span class="text-title-md font-title text-on-surface">하얀 강아지가 따라오는 꿈</span>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-on-surface-muted">chevron_right</span>
+          </a>
+          <a href="#" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="text-body-sm text-primary">자연 · 재물운</span>
+              <span class="text-title-md font-title text-on-surface">맑은 물이 집 안으로 흐르는 꿈</span>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-on-surface-muted">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Categories -->
+      <section class="border-t border-outline pt-gutter-lg flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-title-lg text-on-surface">카테고리별 탐색</h2>
+        <div class="flex items-center gap-gutter-xs overflow-x-auto pb-gutter-xs">
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-primary bg-primary-container text-on-primary-container text-body-sm shrink-0">전체</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-on-surface-muted text-body-sm shrink-0">동물</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-on-surface-muted text-body-sm shrink-0">사람</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-on-surface-muted text-body-sm shrink-0">자연</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-on-surface-muted text-body-sm shrink-0">재물</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-on-surface-muted text-body-sm shrink-0">신체</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-on-surface-muted text-body-sm shrink-0">일상생활</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-outline bg-surface text-on-surface-muted text-body-sm shrink-0">기타 상징</button>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <a href="#" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between">
+            <div>
+              <span class="text-body-sm text-accent">동물</span>
+              <p class="text-body-md font-semibold text-on-surface">황금 돼지가 품으로 들어오는 꿈</p>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-on-surface-muted">chevron_right</span>
+          </a>
+          <a href="#" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between">
+            <div>
+              <span class="text-body-sm text-primary">사람</span>
+              <p class="text-body-md font-semibold text-on-surface">돌아가신 조상이 미소 짓는 꿈</p>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-on-surface-muted">chevron_right</span>
+          </a>
+          <a href="#" class="bg-surface border border-outline rounded-md p-gutter-md flex items-center justify-between">
+            <div>
+              <span class="text-body-sm text-primary">신체</span>
+              <p class="text-body-md font-semibold text-on-surface">이빨이 흔들리거나 빠지는 꿈</p>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-on-surface-muted">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Natural Ad Slot -->
+      <section class="rounded-md bg-surface border border-outline p-gutter-md flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-xs min-w-0">
+          <span class="px-gutter-xs rounded bg-surface-elevated text-body-sm text-on-surface-muted shrink-0">AD</span>
+          <p class="text-body-sm text-on-surface-muted truncate">숙면을 돕는 라벤더 필로우 미스트</p>
+        </div>
+        <a href="#" class="text-body-sm font-semibold text-primary shrink-0">보기</a>
+      </section>
+    </main>
+
+    <footer class="border-t border-outline px-gutter-md py-gutter-lg text-center text-body-sm text-on-surface-muted">
+      © 2026 MONGMONG AI
+    </footer>
+  </div>
+
+
+</body></html>

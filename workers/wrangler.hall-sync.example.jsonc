@@ -1,0 +1,14 @@
+{
+  "name": "mongmong-hall-sync",
+  "main": "hall-sync.js",
+  "compatibility_date": "2026-11-29",
+  "triggers": { "crons": ["10,40 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "HALL_DB",
+      "database_name": "mongmong-hall",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "../migrations"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "mongmong-live-preview",
+  "compatibility_date": "2026-11-29",
+  "pages_build_output_dir": "./dist-preview",
+  "d1_databases": [
+    {
+      "binding": "HALL_DB",
+      "database_name": "mongmong-live-preview",
+      "database_id": "dcf4e394-a8f4-46c1-9da6-66eb36f42d8e"
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+import {games,scheduledDraw,compare} from '../app/lottery.js';
+import {lotto645} from './providers/lotto645.js';
+
+const encoder = new TextEncoder();
+const week = 7 * 86400000;
+const first = Date.UTC(2002,11,7);
+const ttl = 2 * 86400000;
+const cutoff = date => date+'T11:00:00.000Z';
+const roundFor = date => 1 + (Date.parse(date+'T00:00:00Z')-first)/week;
+const iso = now => now.toISOString();
+export const disclosureVersion = 'hall-2026-v2';
+
+export function koreaTarget(now) {
+  const upcoming = scheduledDraw(games.lotto645,now);
+  const date = iso(now)<cutoff(upcoming.date) ? upcoming.date :
+    iso(new Date(Date.parse(upcoming.date+'T00:00:00Z')+week)).slice(0,10);
+  return {date,round:roundFor(date),cutoff:cutoff(date)};
+}
+
+async function key(secret,usage) {
+  return crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,[usage]);
+}
+export async function sign(secret,payload) {
+  const value = btoa(String.fromCharCode(...encoder.encode(JSON.stringify(payload))));
+  const signature = await crypto.subtle.sign('HMAC',await key(secret,'sign'),encoder.encode(value));
+  return value+'.'+btoa(String.fromCharCode(...new Uint8Array(signature)));
+}
+export async function verify(secret,token) {
+  if (typeof token!=='string' || token.length>4096) return null;
+  try {
+    const [value,signature,extra] = token.split('.');
+    if (extra!==undefined || !await crypto.subtle.verify('HMAC',await key(secret,'verify'),
+      Uint8Array.from(atob(signature),c=>c.charCodeAt(0)),encoder.encode(value))) return null;
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value),c=>c.charCodeAt(0))));
+  } catch { return null; }
+}
+
+async function fingerprint(value) {
+  const bytes = await crypto.subtle.digest('SHA-256',encoder.encode(JSON.stringify(value)));
+  return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+}
+
+export function configured(env) {
+  return Boolean(env.HALL_DB && env.HALL_ENABLED==='true');
+}
+
+export async function ready(env,now=new Date()) {
+  if (!configured(env)) return false;
+  try {
+    const row = await env.HALL_DB.prepare("SELECT synced_at FROM hall_sync WHERE game='lotto645'").first();
+    return row && now.getTime()-Date.parse(row.synced_at)<ttl && Date.parse(row.synced_at)<=now.getTime();
+  } catch { return false; }
+}
+
+export async function dreamReceipt(env,dream,report,now,session) {
+  if (!session || !env.HALL_SESSION_SECRET || !env.HALL_REWARD_SECRET || !await ready(env,now)) return null;
+  const id = crypto.randomUUID();
+  const date = iso(now);
+  const receipt = await sign(env.HALL_SESSION_SECRET,{kind:'dream',id,date,owner:session.id,expires:session.expiry,dreamHash:await fingerprint(dream),hash:await fingerprint([dream,report])});
+  return {id,receipt};
+}
+
+export async function ownedReceipt(env,token,session,now) {
+  if (!session || !env.HALL_SESSION_SECRET) return null;
+  const receipt=await verify(env.HALL_SESSION_SECRET,token);
+  return receipt?.kind==='dream' && receipt.owner===session.id &&
+    receipt.expires>Math.floor(now.getTime()/1000) ? receipt : null;
+}
+
+export async function eligibleReward(env,receipt,dream,now) {
+  if (!receipt || !env.HALL_REWARD_SECRET || !await ready(env,now) ||
+      receipt.dreamHash!==await fingerprint(dream)) return false;
+  const reward=await env.HALL_DB.prepare(`SELECT verified_at FROM hall_rewards WHERE session_id=?
+    AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)`).bind(receipt.id,receipt.id).first();
+  return Boolean(reward && reward.verified_at>=receipt.date && reward.verified_at<=iso(now));
+}
+
+export async function savedReveal(env,receipt,now) {
+  if (!receipt) return null;
+  const row=await env.HALL_DB.prepare(`SELECT r.game,r.numbers,r.special,e.round FROM hall_reveals r
+    LEFT JOIN hall_entries e ON e.session_id=r.session_id WHERE r.session_id=? AND r.expires>?`)
+    .bind(receipt.id,Math.floor(now.getTime()/1000)).first();
+  if (!row) return null;
+  return {
+    lucky:{status:'complete',game:row.game,main_numbers:JSON.parse(row.numbers),
+      special_numbers:row.special==null?[]:[row.special],explanations:[],generation_summary:''},
+    record:row.round==null?null:{management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id}),round:row.round}
+  };
+}
+
+export async function recordOtherGame(env,receipt,game,lucky) {
+  const db=env.HALL_DB;
+  const claim=db.prepare(`INSERT OR IGNORE INTO hall_reveals SELECT session_id,?,?,?,?
+    FROM hall_rewards WHERE session_id=? AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)`)
+    .bind(game,JSON.stringify(lucky.main_numbers),lucky.special_numbers[0]??null,receipt.expires,receipt.id,receipt.id);
+  const spend=db.prepare(`INSERT OR IGNORE INTO hall_consumed SELECT session_id FROM hall_reveals WHERE session_id=?`).bind(receipt.id);
+  const [result]=await db.batch([claim,spend]);
+  return result.meta.changes===1;
+}
+
+export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now}) {
+  const db = env.HALL_DB;
+  const lucky = report.lucky_numbers;
+  const revealed = iso(now);
+  if (revealed>=target.cutoff) return null;
+  if (consent && (initial?.status!=='ok' || await fingerprint([dream,initial])!==receipt.hash)) return null;
+  const entryId = crypto.randomUUID();
+  const management = await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id});
+  const statements = [
+    db.prepare(`INSERT INTO hall_entries
+      (id,session_id,game,round,cutoff,numbers,generated_at,revealed_at,interpretation_at,algorithm_version,
+       literature_version,reward_verified,consent_at)
+      SELECT ?,session_id,'lotto645',?,?,?,?,?,?,'mongmong_v4.1_luna','none',1,?
+      FROM hall_rewards WHERE session_id=? AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)
+      AND ? > strftime('%Y-%m-%dT%H:%M:%fZ','now') AND NOT EXISTS (
+        SELECT 1 FROM hall_draws WHERE game='lotto645' AND round=?
+      ) ON CONFLICT(session_id) DO NOTHING`)
+      .bind(entryId,target.round,target.cutoff,JSON.stringify(lucky.main_numbers),generatedAt,revealed,
+        receipt.date,consent?revealed:null,receipt.id,receipt.id,target.cutoff,target.round)
+  ];
+  statements.push(db.prepare(`INSERT INTO hall_reveals
+    SELECT session_id,game,numbers,NULL,? FROM hall_entries WHERE id=?`).bind(receipt.expires,entryId));
+  if (consent) statements.push(db.prepare(`INSERT INTO hall_stories (entry_id,version,dream,report,reasons,publication_scope)
+    SELECT id,?,?,?,?,? FROM hall_entries WHERE id=?`)
+    .bind(disclosureVersion,dream,JSON.stringify(initial),JSON.stringify(lucky.explanations),publicationScope==='full'?'full':'summary',entryId));
+  const result = await db.batch(statements);
+  return result[0].meta.changes===1 ? {management,round:target.round} : null;
+}
+
+export async function syncKorea(db,now=new Date(),fetcher=fetch) {
+  const latest = await lotto645.load({id:'lotto645',fetcher});
+  const draws = new Map();
+  for (const draw of latest) draws.set(Number(draw.id),draw);
+  const pending = await db.prepare(`SELECT DISTINCT e.round FROM hall_entries e
+    LEFT JOIN hall_draws d ON e.game=d.game AND e.round=d.round
+    WHERE e.game='lotto645' AND d.round IS NULL AND e.round < ?
+    ORDER BY e.round LIMIT 12`).bind(Math.max(...draws.keys())).all();
+  for (const {round} of pending.results) {
+    if (draws.has(round)) continue;
+    const before = iso(new Date(first+(round-1)*week+86400000)).slice(0,10);
+    try {
+      const historical = await lotto645.load({id:'lotto645',before,fetcher});
+      for (const draw of historical) if (!draws.has(Number(draw.id))) draws.set(Number(draw.id),draw);
+    } catch {
+      console.warn('Official history unavailable for Lotto 6/45 round',round);
+    }
+  }
+  const published = [...draws.values()].filter(draw=>iso(now)>=draw.date+'T11:35:00.000Z');
+  if (!published.length) throw Error('No confirmed draws');
+  await db.batch(published.map(draw=>db.prepare(`INSERT INTO hall_draws (game,round,date,cutoff,numbers,bonus,observed_at)
+      VALUES ('lotto645',?,?,?,?,?,?) ON CONFLICT(game,round) DO NOTHING`)
+      .bind(Number(draw.id),draw.date,cutoff(draw.date),JSON.stringify(draw.numbers),draw.special,iso(now))));
+  const entries = await db.prepare(`SELECT e.*, d.date, d.numbers AS winning, d.bonus
+    FROM hall_entries e JOIN hall_draws d ON e.game=d.game AND e.round=d.round AND e.cutoff=d.cutoff
+    WHERE e.game='lotto645' AND NOT EXISTS (SELECT 1 FROM hall_outcomes o WHERE o.entry_id=e.id)
+    ORDER BY e.round,e.id LIMIT 250`).all();
+  const statements = [];
+  for (const entry of entries.results) {
+    const match = compare(games.lotto645,{game:entry.game,drawId:String(entry.round),createdAt:entry.generated_at,
+      numbers:JSON.parse(entry.numbers)}, {game:entry.game,id:String(entry.round),date:entry.date,
+      cutoff:entry.cutoff,numbers:JSON.parse(entry.winning),special:entry.bonus});
+    if (match?.tier) statements.push(db.prepare(`INSERT OR IGNORE INTO hall_matches
+      (entry_id,tier,matched,bonus_matched) SELECT id,?,?,? FROM hall_entries WHERE id=?`)
+      .bind(match.tier,JSON.stringify(match.matched),Number(match.tier===2),entry.id));
+    else statements.push(db.prepare('DELETE FROM hall_stories WHERE entry_id=?').bind(entry.id));
+    statements.push(db.prepare('INSERT OR IGNORE INTO hall_outcomes SELECT id FROM hall_entries WHERE id=?').bind(entry.id));
+  }
+  for (let index=0;index<statements.length;index+=40) await db.batch(statements.slice(index,index+40));
+  await db.prepare(`INSERT INTO hall_sync VALUES ('lotto645',?)
+    ON CONFLICT(game) DO UPDATE SET synced_at=MAX(synced_at,excluded.synced_at)`).bind(iso(now)).run();
+}

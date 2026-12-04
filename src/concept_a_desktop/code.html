@@ -1,0 +1,252 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MONGMONG AI — Concept A: 프리미엄 신비주의 (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            void: '#090B14',
+            surface: '#111424',
+            'surface-elevated': '#181C32',
+            'surface-glass': '#14182B',
+            primary: '#C8B6FF',
+            'on-primary': '#1A1038',
+            'primary-dim': '#8E75E6',
+            accent: '#E5C478',
+            'on-accent': '#1F1806',
+            'on-surface': '#F4F2FA',
+            'on-surface-muted': '#9B97B2',
+            outline: '#2D2A4A'
+          },
+          fontFamily: {
+            display: ['"Noto Serif KR"', 'serif'],
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+            latin: ['"Cormorant Garamond"', 'serif']
+          },
+          borderRadius: {
+            xl: '16px',
+            '2xl': '24px',
+            full: '9999px'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Noto+Sans+KR:wght@300;400;500;600;700&amp;family=Noto+Serif+KR:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .celestial-glow {
+      background: radial-gradient(ellipse 65% 55% at 50% 45%, rgba(142, 117, 230, 0.22) 0%, rgba(229, 196, 120, 0.06) 45%, rgba(9, 11, 20, 0) 75%);
+    }
+    .portal-halo {
+      box-shadow: 0 0 80px -20px rgba(168, 140, 255, 0.28), 0 0 40px -15px rgba(229, 196, 120, 0.12);
+    }
+  </style>
+</head>
+<body class="bg-void text-on-surface font-sans antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-[1024px] flex flex-col relative overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Subtle ambient starlight aura -->
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-[760px] celestial-glow"></div>
+
+    <!-- Header -->
+    <header class="relative z-20 border-b border-outline/40 bg-void/80 backdrop-blur-md">
+      <div class="max-w-[1200px] mx-auto px-8 h-20 flex items-center justify-between gap-6">
+        <a href="#" class="flex items-center gap-3 shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBzdrhuJbcVJ2kP7JEwnmYKN9GDDkung5fy60meJosgdyhMAKBQkpp89jApxgjJGjM1GEqWkr0eY47WXo9eZdGBJhC19xdKQRmLBEvjBVMFp2EvvPK_li953KPV0Z4YSEVho7ye--4Ndh629thv8c7SNGDm5ssoINX3t1v7oYEiOvTmQlTC66t99Mi51ViChgflc7j5RICjedf5pmQ4isEbZ-Lzflr_BgyvJVRpZ8vAVJH_VnrmvTRaXdUBqMdSEA" alt="몽몽이 마스코트" class="w-10 h-10 rounded-full object-cover ring-1 ring-accent/40">
+          <div class="flex flex-col">
+            <span class="font-display font-semibold text-base tracking-tight text-on-surface leading-tight">몽몽이</span>
+            <span class="font-latin text-[11px] tracking-widest uppercase text-accent/90">MONGMONG AI</span>
+          </div>
+        </a>
+
+        <nav aria-label="주요 메뉴" class="flex items-center gap-8">
+          <a href="#" class="text-sm font-medium text-on-surface border-b border-accent pb-1">꿈 해몽</a>
+          <a href="#" class="text-sm font-normal text-on-surface-muted hover:text-on-surface transition-colors">꿈 해몽 사전</a>
+          <a href="#" class="text-sm font-normal text-on-surface-muted hover:text-on-surface transition-colors">명예의 전당</a>
+          <a href="#" class="text-sm font-normal text-on-surface-muted hover:text-on-surface transition-colors">서비스 안내</a>
+        </nav>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-outline bg-surface text-xs font-medium text-on-surface-muted hover:text-on-surface hover:border-primary/40 transition-colors">
+            <span class="material-symbols-outlined text-[16px]">language</span>
+            <span>한국어</span>
+            <span class="material-symbols-outlined text-[16px]">expand_more</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Hero & Dream Portal -->
+    <main class="relative z-10 flex-1">
+      <section class="max-w-[1200px] mx-auto px-8 pt-16 pb-20">
+        <div class="max-w-[820px] mx-auto text-center flex flex-col items-center gap-5">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-elevated/80 border border-primary/25 text-xs font-medium text-primary">
+            <span class="material-symbols-outlined text-[15px] text-accent">auto_awesome</span>
+            <span>회원가입 없이 무료 · 글로벌 AI 꿈 해몽</span>
+          </div>
+
+          <h1 class="font-display font-semibold text-[44px] leading-snug tracking-tight text-on-surface text-balance">
+            당신의 꿈에는 어떤 이야기가<br>숨어 있을까요?
+          </h1>
+
+          <p class="text-base text-on-surface-muted max-w-[560px] leading-relaxed text-pretty">
+            전통의 지혜와 AI가 만나는 곳. 몽몽술사가 당신의 꿈을 풀어드립니다.
+          </p>
+        </div>
+
+        <!-- Dream Input Portal + Celestial Mongmong Companion -->
+        <div class="mt-12 max-w-[920px] mx-auto relative">
+          <div class="bg-surface/95 border border-primary/25 rounded-2xl p-7 portal-halo relative">
+            <div class="flex items-start justify-between gap-6 mb-4">
+              <div class="flex items-center gap-3">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBzdrhuJbcVJ2kP7JEwnmYKN9GDDkung5fy60meJosgdyhMAKBQkpp89jApxgjJGjM1GEqWkr0eY47WXo9eZdGBJhC19xdKQRmLBEvjBVMFp2EvvPK_li953KPV0Z4YSEVho7ye--4Ndh629thv8c7SNGDm5ssoINX3t1v7oYEiOvTmQlTC66t99Mi51ViChgflc7j5RICjedf5pmQ4isEbZ-Lzflr_BgyvJVRpZ8vAVJH_VnrmvTRaXdUBqMdSEA" alt="몽몽술사" class="w-12 h-12 rounded-full object-cover ring-1 ring-accent/50">
+                <div>
+                  <p class="text-sm font-semibold text-on-surface">오늘 밤 꾸신 꿈을 들려주세요</p>
+                  <p class="text-xs text-on-surface-muted">기억나는 장면, 등장인물, 색감이나 분위기를 자유롭게 적어주세요.</p>
+                </div>
+              </div>
+              <span class="text-xs text-on-surface-muted tabular-nums" id="char-count-a">0 / 2,000</span>
+            </div>
+
+            <textarea id="dream-input-a" rows="4" maxlength="2000" placeholder="예: 맑은 달빛 아래 잔잔한 호수 위를 걷다가, 하늘에서 금빛 물고기 한 마리가 손안으로 뛰어드는 꿈을 꾸었어요." class="w-full bg-void/80 border border-outline rounded-xl px-5 py-4 text-sm text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/70 resize-none leading-relaxed"></textarea>
+
+            <!-- Utility Row: Voice + Example -->
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-elevated border border-outline text-xs font-medium text-on-surface-muted hover:text-on-surface hover:border-primary/40 transition-colors">
+                  <span class="material-symbols-outlined text-[16px] text-primary">mic</span>
+                  <span>음성 입력</span>
+                </button>
+                <button type="button" id="example-btn-a" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-elevated border border-outline text-xs font-medium text-on-surface-muted hover:text-on-surface hover:border-accent/40 transition-colors">
+                  <span class="material-symbols-outlined text-[16px] text-accent">edit_note</span>
+                  <span>예시 입력</span>
+                </button>
+              </div>
+              <span class="text-xs text-on-surface-muted">입력 내용은 저장되거나 외부에 공개되지 않습니다</span>
+            </div>
+
+            <!-- Emotion Selector & Primary CTA -->
+            <div class="mt-6 pt-5 border-t border-outline/60 flex flex-wrap items-center justify-between gap-5">
+              <div class="flex flex-col gap-2.5">
+                <span class="text-xs font-medium text-on-surface-muted">꿈에서 느낀 감정 <span class="text-on-surface-muted font-normal">(선택)</span></span>
+                <div class="flex flex-wrap items-center gap-2" id="emotion-group-a">
+                  <button type="button" data-emotion="평온함" class="emotion-chip-a px-3 py-1.5 rounded-full border border-outline bg-void/60 text-xs text-on-surface-muted hover:border-primary/50 hover:text-on-surface transition-colors">평온함</button>
+                  <button type="button" data-emotion="기쁨" class="emotion-chip-a px-3 py-1.5 rounded-full border border-outline bg-void/60 text-xs text-on-surface-muted hover:border-primary/50 hover:text-on-surface transition-colors">기쁨</button>
+                  <button type="button" data-emotion="불안" class="emotion-chip-a px-3 py-1.5 rounded-full border border-outline bg-void/60 text-xs text-on-surface-muted hover:border-primary/50 hover:text-on-surface transition-colors">불안</button>
+                  <button type="button" data-emotion="두려움" class="emotion-chip-a px-3 py-1.5 rounded-full border border-outline bg-void/60 text-xs text-on-surface-muted hover:border-primary/50 hover:text-on-surface transition-colors">두려움</button>
+                  <button type="button" data-emotion="슬픔" class="emotion-chip-a px-3 py-1.5 rounded-full border border-outline bg-void/60 text-xs text-on-surface-muted hover:border-primary/50 hover:text-on-surface transition-colors">슬픔</button>
+                  <button type="button" data-emotion="신비로움" class="emotion-chip-a px-3 py-1.5 rounded-full border border-outline bg-void/60 text-xs text-on-surface-muted hover:border-primary/50 hover:text-on-surface transition-colors">신비로움</button>
+                </div>
+              </div>
+
+              <button type="button" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-on-surface text-void font-semibold text-sm hover:bg-primary hover:text-on-primary transition-colors shrink-0">
+                <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+                <span>무료 꿈 해몽 받기</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Editorial Value Pillars (Minimal, Borderless Whitespace) -->
+      <section class="max-w-[1200px] mx-auto px-8 py-14 border-t border-outline/40">
+        <div class="grid grid-cols-12 gap-10 items-center">
+          <div class="col-span-7 flex flex-col gap-8">
+            <div>
+              <h2 class="font-display text-2xl font-semibold text-on-surface">고전 해몽 문헌과 현대 심리학의 정교한 만남</h2>
+              <p class="mt-2 text-sm text-on-surface-muted leading-relaxed">단순한 키워드 풀이를 넘어, 꿈의 맥락과 감정선까지 입체적으로 읽어냅니다.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-6">
+              <div class="p-5 rounded-xl bg-surface/60 border border-outline/50">
+                <span class="material-symbols-outlined text-accent text-[22px]">menu_book</span>
+                <h3 class="mt-3 text-sm font-semibold text-on-surface">전통 문헌 기반 해석</h3>
+                <p class="mt-1.5 text-xs text-on-surface-muted leading-relaxed">동서양 고전 해몽서와 전통 상징 체계를 바탕으로 길흉과 운의 흐름을 짚어드립니다.</p>
+              </div>
+              <div class="p-5 rounded-xl bg-surface/60 border border-outline/50">
+                <span class="material-symbols-outlined text-primary text-[22px]">psychology</span>
+                <h3 class="mt-3 text-sm font-semibold text-on-surface">AI 심층 상징 분석</h3>
+                <p class="mt-1.5 text-xs text-on-surface-muted leading-relaxed">꿈속 감정과 현실 상황을 연결해 재물운, 인간관계, 오늘의 조언을 제시합니다.</p>
+              </div>
+              <div class="p-5 rounded-xl bg-surface/60 border border-outline/50">
+                <span class="material-symbols-outlined text-accent text-[22px]">casino</span>
+                <h3 class="mt-3 text-sm font-semibold text-on-surface">꿈속 행운의 숫자</h3>
+                <p class="mt-1.5 text-xs text-on-surface-muted leading-relaxed">문헌적 근거와 AI 상징 수치를 결합한 나만의 행운 번호를 오락용으로 제공합니다.</p>
+              </div>
+              <div class="p-5 rounded-xl bg-surface/60 border border-outline/50">
+                <span class="material-symbols-outlined text-primary text-[22px]">trophy</span>
+                <h3 class="mt-3 text-sm font-semibold text-on-surface">명예의 전당 아카이브</h3>
+                <p class="mt-1.5 text-xs text-on-surface-muted leading-relaxed">실제 공식 번호와 일치한 흥미로운 꿈 기록을 투명하게 비교해 볼 수 있습니다.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-5">
+            <div class="rounded-2xl bg-surface border border-outline/60 p-6 flex flex-col items-center text-center">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBzdrhuJbcVJ2kP7JEwnmYKN9GDDkung5fy60meJosgdyhMAKBQkpp89jApxgjJGjM1GEqWkr0eY47WXo9eZdGBJhC19xdKQRmLBEvjBVMFp2EvvPK_li953KPV0Z4YSEVho7ye--4Ndh629thv8c7SNGDm5ssoINX3t1v7oYEiOvTmQlTC66t99Mi51ViChgflc7j5RICjedf5pmQ4isEbZ-Lzflr_BgyvJVRpZ8vAVJH_VnrmvTRaXdUBqMdSEA" alt="달빛 위 몽몽술사" class="w-60 h-60 rounded-2xl object-cover">
+              <p class="mt-5 font-display text-lg font-semibold text-on-surface">몽몽술사의 한마디</p>
+              <p class="mt-2 text-xs text-on-surface-muted leading-relaxed max-w-[300px]">
+                “어떤 꿈이든 당신의 내면이 보내는 다정한 신호예요. 너무 걱정하지 말고 저에게 편하게 이야기해 주세요.”
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Natural Unobtrusive Ad Slot -->
+      <section class="max-w-[1200px] mx-auto px-8 pb-12">
+        <div class="rounded-xl bg-surface/40 border border-outline/40 px-6 py-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="px-2 py-0.5 rounded bg-surface-elevated text-[10px] font-medium tracking-wider uppercase text-on-surface-muted">AD</span>
+            <p class="text-xs text-on-surface-muted">숙면과 깊은 휴식을 위한 프리미엄 아로마 필로우 미스트 — 오늘 밤 더 평온한 꿈을 만나보세요</p>
+          </div>
+          <a href="#" class="text-xs font-medium text-primary hover:underline shrink-0">자세히 보기</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-outline/40 bg-void">
+      <div class="max-w-[1200px] mx-auto px-8 py-8 flex items-center justify-between text-xs text-on-surface-muted">
+        <span>© 2026 MONGMONG AI. All rights reserved.</span>
+        <div class="flex items-center gap-6">
+          <a href="#" class="hover:text-on-surface">이용약관</a>
+          <a href="#" class="hover:text-on-surface">개인정보처리방침</a>
+          <a href="#" class="hover:text-on-surface">서비스 안내</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const inputA = document.getElementById('dream-input-a');
+    const countA = document.getElementById('char-count-a');
+    const exBtnA = document.getElementById('example-btn-a');
+    if (inputA && countA) {
+      inputA.addEventListener('input', () => {
+        countA.textContent = `${inputA.value.length.toLocaleString()} / 2,000`;
+      });
+    }
+    if (exBtnA && inputA) {
+      exBtnA.addEventListener('click', () => {
+        inputA.value = '밤하늘에 큰 보름달이 두 개 떠 있었고, 저는 하얀 모래사장을 맨발로 걸으며 반짝이는 조개를 줍고 있었습니다. 기분이 아주 평온하고 따뜻했어요.';
+        countA.textContent = `${inputA.value.length.toLocaleString()} / 2,000`;
+      });
+    }
+    document.querySelectorAll('.emotion-chip-a').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.classList.toggle('bg-primary/20');
+        btn.classList.toggle('border-primary');
+        btn.classList.toggle('text-on-surface');
+      });
+    });
+  </script>
+
+
+</body></html>

@@ -1,0 +1,116 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {hallEnvironment,rewardDream} from './hall-fixture.js';
+import {koreaTarget,recordEntry,syncKorea,verify} from '../server/hall.js';
+import {onRequestGet as hall} from '../functions/api/hall.js';
+import {onRequestPost as manage,onRequestPut as review} from '../functions/api/hall/manage.js';
+
+const origin='https://example.test';
+const story={
+  status:'ok',request_type:'initial',locale:'ko',title:'꿈',summary:'해몽 요약',dream_type:'변화',
+  interpretation:'종합 해몽',symbols:[],traditional_interpretation:'전통 해몽',scenario_interpretations:[],
+  psychological_interpretation:'심리 해석',life_areas:[],daily_message:'조언',
+  lucky_numbers:{status:'locked',game:'',main_numbers:[],special_numbers:[],generation_summary:'',explanations:[]},
+  disclaimer:'참고용입니다.',notice:''
+};
+const numbers=[1,2,3,4,5,6];
+const report={lucky_numbers:{main_numbers:numbers,explanations:numbers.map(number=>({
+  number,group:'main',symbol:'SEA',reason:'꿈의 상징에서 보완한 숫자',method:'derived',
+  source_id:'mongmong_derived_v4',source_title:'',original_number:null
+}))}};
+const query=(env,params='')=>hall({request:new Request(origin+'/api/hall'+params),env}).then(response=>response.json());
+
+test('Korean assignment moves to the next round at the Saturday 20:00 KST cutoff',()=>{
+  const before=koreaTarget(new Date('2026-12-05T10:59:59.999Z'));
+  assert.equal(before.date,'2026-12-05');
+  assert.equal(before.cutoff,'2026-12-05T11:00:00.000Z');
+  const next=koreaTarget(new Date(before.cutoff));
+  assert.equal(next.date,'2026-12-12');
+  assert.equal(next.round,before.round+1);
+});
+
+test('official reconciliation, privacy review, withdrawal, and duplicate protection use D1 schema',async()=>{
+  const {env,sqlite}=hallEnvironment();
+  const now=new Date();
+  const target=koreaTarget(now);
+  const makeEntry = async (dream,consent,eventId,result=report,publicationScope) => {
+    const rewarded=await rewardDream(env,dream,story,eventId);
+    assert.equal(rewarded.response.status,200);
+    assert.equal((await rewarded.callback(rewarded.event)).status,200);
+    const receipt=await verify(env.HALL_SESSION_SECRET,rewarded.receipt);
+    const input={receipt,target,dream,initial:story,consent,publicationScope,report:result,generatedAt:now.toISOString(),now:new Date()};
+    const record=await recordEntry(env,input);
+    assert.ok(record?.management);
+    assert.equal(await recordEntry(env,input),null);
+    return record;
+  };
+  const approved=await makeEntry('공개에 동의한 꿈',true,'reward-1');
+  const privateEntry=await makeEntry('절대로 저장하지 않을 꿈',false,'reward-2');
+  const full=await makeEntry('전체 공개에 동의한 꿈',true,'reward-full',report,'full');
+  await makeEntry('일치하지 않은 꿈',true,'reward-3',
+    {lucky_numbers:{...report.lucky_numbers,main_numbers:[10,11,12,13,14,15]}});
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM hall_stories').get().count,3);
+  assert.equal((await query(env)).stats.matches,0);
+  assert.equal((await query({})).stats.generated,0);
+  assert.equal((await query(env,'?game=mega')).stats.generated,0);
+
+  const change=(code,action)=>manage({env,request:new Request(origin+'/api/hall/manage',{
+    method:'POST',headers:{Origin:origin},body:JSON.stringify({code,action})
+  })});
+  const privateToken=await verify(env.HALL_SESSION_SECRET,privateEntry.management);
+  assert.equal((await change(privateEntry.management,'delete')).status,200);
+
+  const published=new Date(target.date+'T12:00:00Z');
+  await assert.rejects(syncKorea(env.HALL_DB,published,async()=>new Response(null,{status:503})));
+  assert.equal((await query(env)).stats.matches,0);
+  const officialRow={ltEpsd:target.round,ltRflYmd:target.date.replaceAll('-',''),bnsWnNo:7};
+  numbers.forEach((number,index)=>officialRow['tm'+(index+1)+'WnNo']=number);
+  const provider=async url=>{
+    assert.equal(new URL(url).hostname,'www.dhlottery.co.kr');
+    return Response.json({data:{list:[officialRow]}});
+  };
+  await syncKorea(env.HALL_DB,published,provider);
+  await syncKorea(env.HALL_DB,published,provider);
+  sqlite.prepare("UPDATE hall_sync SET synced_at=? WHERE game='lotto645'").run(new Date().toISOString());
+  const found=await query(env,'?tier=1&sort=tier');
+  assert.equal(found.stats.generated,4);
+  assert.equal(found.stats.unique,2);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM hall_stories').get().count,2);
+  assert.equal(found.stats.t1,3);
+  assert.equal(found.records.length,3);
+  assert.ok(found.records.every(item=>item.dream===null && item.report===null));
+  assert.equal((await query(env,'?tier=3')).records.length,0);
+
+  const id=sqlite.prepare("SELECT entry_id FROM hall_stories WHERE publication_scope='summary'").get().entry_id;
+  const fullId=sqlite.prepare("SELECT entry_id FROM hall_stories WHERE publication_scope='full'").get().entry_id;
+  assert.throws(()=>sqlite.prepare('UPDATE hall_entries SET round=0').run(),/immutable/);
+  assert.throws(()=>sqlite.prepare("UPDATE hall_entries SET session_id='anonymous:unissued'").run(),/immutable/);
+  const summary={title:'익명 제목',question:'꿈은 어떤 뜻인가요?',content:'익명화한 꿈',interpretation:'검토한 요약'};
+  const approve=(id,fields)=>review({env,request:new Request(origin+'/api/hall/manage',{
+    method:'PUT',headers:{Authorization:'Bearer '+env.HALL_REVIEW_SECRET},
+    body:JSON.stringify({id,action:'approve',...fields})
+  })});
+  assert.equal((await approve(id,{summary:{...summary,question:'x'.repeat(351)}})).status,400);
+  assert.equal((await approve(id,{summary,dream:'비공개 원문',report:story,reasons:report.lucky_numbers.explanations})).status,200);
+  assert.equal((await approve(fullId,{summary})).status,400);
+  assert.equal((await approve(fullId,{summary,dream:'검토한 전체 꿈',report:story,reasons:report.lucky_numbers.explanations})).status,200);
+  const publicRecords=(await query(env)).records;
+  const publicSummary=publicRecords.find(item=>item.id===id);
+  assert.deepEqual(publicSummary.summary,summary);
+  assert.equal(publicSummary.dream,null);
+  assert.equal(publicSummary.report,null);
+  assert.equal(publicSummary.reasons,null);
+  assert.equal(publicRecords.find(item=>item.id===fullId).dream,'검토한 전체 꿈');
+  assert.ok(publicRecords.every(item=>!('revealed_at' in item) && !('session_id' in item)));
+  assert.equal((await change(approved.management,'withdraw')).status,200);
+  assert.equal((await query(env)).records.find(item=>item.id===id).summary,null);
+  assert.equal((await change(privateEntry.management,'delete')).status,200);
+  assert.equal((await change(full.management,'delete')).status,200);
+  assert.ok((await query(env)).records.every(item=>item.dream===null && item.summary===null));
+  assert.equal((await query(env)).stats.generated,4);
+  assert.equal((await query(env)).stats.matches,3);
+  assert.equal(sqlite.prepare('SELECT id FROM hall_entries WHERE session_id=?').get(privateToken.id),undefined);
+  assert.equal(sqlite.prepare('SELECT session_id FROM hall_reveals WHERE session_id=?').get(privateToken.id),undefined);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM hall_consumed').get().count,4);
+  sqlite.close();
+});

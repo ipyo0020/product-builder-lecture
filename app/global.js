@@ -1,16 +1,22 @@
+import {siteOrigin} from './site.js';
 import ko from './locales/ko.js';
 import en from './locales/en.js';
 import {articles} from './locales/symbol-pages.js';
 import {lotterySnapshots} from './lottery-snapshots.js';
 import {context, development, flags, read, settings, write} from './config.js';
 import {compare, games, ruleFor, scheduledDraw, validNumbers} from './lottery.js';
+import {turnstileToken} from './turnstile.js';
+import {securityAdmin,updateSecurityAdmin} from './security-admin.js';
+import {hallView,fullStory} from './hall.js';
 import {mockDream, testAd} from './mock.js';
 
 const locales = {ko,en};
 const supported = value => Object.hasOwn(locales,value) && settings.enabledLanguages[value];
-let country, live = false, liveReports = false, liveStatus = 'live', lotteryId;
+let country, live = false, liveReports = false, lotteryId;
 const draws = new Map();
-const filters = {game:'',date:'',tier:''};
+const filters = {game:'lotto645',tier:'',sort:'latest',page:0};
+const hallCache = new Map();
+const hallKey = () => new URLSearchParams(filters).toString();
 const hiddenExamples = new Set();
 const demoDraws = {
   lotto645:{numbers:[1,8,13,22,31,44],special:45},
@@ -23,14 +29,21 @@ const demoReading = {ko:'물결이 잦아드는 장면은 긴장이 풀리는 �
 const demoDate = '2025-06-14';
 const demoEntries = structuredClone(demoDraws);
 
+const dreamError = error => {
+  const labels={busy:'aiBusy',refused:'aiRefused',timeout:'aiTimeout',rate_limited:'securityRate',
+    daily_limit:'securityDaily',duplicate:'securityDuplicate',turnstile:'securityChallenge',session:'securitySession'};
+  return Object.hasOwn(labels,error.message) ? labels[error.message] :
+    error.name==='TimeoutError' ? 'aiTimeout' : 'aiFirstError';
+};
+
 export function initialLanguage() {
   const path = location.pathname.split('/')[1];
   const manual = read('language');
   const browser = navigator.language?.toLowerCase().split('-')[0];
-  return (supported(path) && path) || (supported(manual) && manual) || (supported(browser) && browser) || 'en';
+  return (supported(path) && path) || (supported(manual) && manual) || (supported(browser) && browser) || (supported(settings.defaultLanguage) && settings.defaultLanguage) || 'en';
 }
 export function metadata(language) {
-  const origin = 'https://product-builder-lecture-5sa.pages.dev';
+  const origin = siteOrigin;
   for (const code of Object.keys(locales)) {
     let link = document.querySelector(`link[hreflang="${code}"]`);
     if (!link) {
@@ -44,7 +57,18 @@ export function metadata(language) {
     canonical = Object.assign(document.createElement('link'),{rel:'canonical'});
     document.head.append(canonical);
   }
-  canonical.href = origin+'/'+language+'/';
+  canonical.href = origin+(location.pathname==='/' ? '/' : '/'+language+'/');
+  const openGraph = {
+    'og:url':canonical.href,
+    'og:title':locales[language].title,
+    'og:description':locales[language].description,
+    'og:locale':language==='ko' ? 'ko_KR' : 'en_US',
+    'og:locale:alternate':language==='ko' ? 'en_US' : 'ko_KR'
+  };
+  for (const [property, value] of Object.entries(openGraph)) {
+    const tag = document.querySelector(`meta[property="${property}"]`);
+    if (tag) tag.content = value;
+  }
 }
 export function analytics() {
   const template = document.querySelector('#optional-analytics');
@@ -62,14 +86,24 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const copy = key => locales[getLanguage()][key];
   const counts = {initialReadings:0,followups:0,adRequests:0,adRewards:0};
   const generated = {};
+  let demoGame;
+  let recoveredEntry;
+  let turnstileSiteKey;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
   const options = (selected, placeholder='select') => `<option value="">${copy(placeholder)}</option>`+
     Object.entries(games).filter(([id])=>enabled(id)).map(([id,game])=>`<option value="${id}" ${id===selected?'selected':''}>${game.name}</option>`).join('');
   const specialLabel = game => game===games.powerball ? 'Powerball' : game===games.mega ? 'Mega Ball' : copy('bonus');
-  const balls = (data, matched=[], specialMatch=false, game=games[lotteryId]) =>
-    `<ul class="lotto-numbers">${data.numbers.map(number=>`<li class="${matched.includes(number)?'matched':''}">${number}</li>`).join('')}${data.special == null ? '' :
-      `<li class="lotto-bonus ${specialMatch?'matched':''}" aria-label="${specialLabel(game)} ${data.special}">${data.special}</li>`}</ul>`;
+  const balls = (data, matched=[], specialMatch=false, game=games[lotteryId]) => {
+    const isLotto645 = game===games.lotto645;
+    const color = number => isLotto645 ? ` lotto-range-${Math.ceil(number/10)}` : '';
+    const main = data.numbers.map(number=>
+      `<li class="${matched.includes(number)?'matched':''}${color(number)}">${number}</li>`).join('');
+    const special = data.special == null ? '' :
+      `${isLotto645?'<li class="lotto-plus" aria-hidden="true">+</li>':''}
+      <li class="lotto-bonus ${specialMatch?'matched':''}${color(data.special)}" aria-label="${specialLabel(game)} ${data.special}">${data.special}</li>`;
+    return `<ul class="lotto-numbers">${main}${special}</ul>`;
+  };
   const motif = session => session.result.tags[0] ?? session.result.elements[0]?.name ?? copy('motif');
   const localTime = value => new Intl.DateTimeFormat(getLanguage(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 
@@ -78,9 +112,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
 
   context().then(info => {
     country = info.country;
+    turnstileSiteKey=info.turnstileSiteKey;
     live = info.liveLottery === true;
     if (live && !development) flags.lottery = true;
-    liveReports = !development && info.dreamReports === true;
+    liveReports = info.dreamReports === true;
     if (liveReports) {
       flags.interpretation = true;
       flags.lucky = info.dreamLucky === true;
@@ -89,15 +124,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     }
     const regionalGame=settings.countryGames[country];
     if (lotteryId==null && enabled(regionalGame)) lotteryId=regionalGame;
-    const browser = navigator.language?.toLowerCase().split('-')[0];
-    if (!read('language') && !supported(location.pathname.split('/')[1]) && !supported(browser)) {
-      changeLanguage(country==='KR' && supported('ko') ? 'ko' : supported(settings.defaultLanguage) ? settings.defaultLanguage : 'en',false);
-    } else {
-      const lotteryBox = root.querySelector('#global-lottery');
-      if (lotteryBox) {
-        lotteryBox.innerHTML = lotteryBody();
-        if (live && enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') void load();
-      }
+    const lotteryBox = root.querySelector('#global-lottery');
+    if (lotteryBox) {
+      lotteryBox.innerHTML = lotteryBody();
+      if (live && enabled(lotteryId) && !draws.has(lotteryId)) void load();
     }
   });
 
@@ -107,7 +137,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const view = draws.get(id);
     if (view?.status === 'loading') return;
     draws.set(id,{...view,status:'loading'});
-    liveStatus = 'live';
     const redraw = () => {
       const box = root.querySelector('#global-lottery');
       if (box) box.innerHTML = lotteryBody();
@@ -130,16 +159,21 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   function lotteryBody() {
     const game = games[lotteryId];
     const view = draws.get(lotteryId);
-    const lastVerified = lotterySnapshots[lotteryId];
+    const archived = lotterySnapshots[lotteryId];
+    const confirmed = hallCache.get(hallKey())?.latest;
+    const confirmedDraw = confirmed?.game===lotteryId ? {
+      source:'https://m.dhlottery.co.kr/lt645/result',verifiedOn:confirmed.observed_at.slice(0,10),
+      draw:{id:String(confirmed.round),date:confirmed.date,numbers:confirmed.numbers,special:confirmed.bonus}
+    } : null;
+    const lastVerified = confirmedDraw && (!archived || confirmedDraw.draw.date>=archived.draw.date) ? confirmedDraw : archived;
     const latest = view?.draws?.[0];
     const verified = lastVerified && (!latest || latest.date<lastVerified.draw.date) ? lastVerified : null;
     const snapshot = verified ? `<h3>${copy('verifiedDraw')}</h3><p>${copy('date')} · ${verified.draw.date}${verified.draw.id===verified.draw.date?'':' · '+verified.draw.id}</p>${balls(verified.draw)}<p>${specialLabel(game)} · ${verified.draw.special}</p>
       <p><a href="${verified.source}">${copy('source')}</a> · ${copy('verifiedOn')} ${verified.verifiedOn}</p>` : '';
     const next = game && (view?.next ?? scheduledDraw(game));
     return `<label>${copy('game')} <select id="global-game">${options(lotteryId)}</select></label>`+
-      (development ? ` <label><select id="global-data" aria-label="${copy('source')}"><option value="live">${copy('live')}</option><option value="demo" ${liveStatus==='demo'?'selected':''}>${copy('examples')}</option></select></label>` : '')+
       (next ? `<p>${copy('next')} · <time>${next.date} ${next.time}</time> (${next.zone})</p>` : '')+
-      (development && liveStatus==='demo' && game ? demoBody(lotteryId) : snapshot + (view ? `
+      (snapshot + (view ? `
       <div aria-live="polite">${['loading','unavailable','delayed','stale'].includes(view.status)?`<p>${copy(view.status)}</p>`:''}</div>
       ${view.draws?.length ? `<h3>${copy(verified?'official':'latestWinningNumbers')}</h3>`+view.draws.map((draw,index)=>index===0 ?
         `<p>${copy('date')} · <time>${esc(draw.date)}</time>${draw.id===draw.date?'':' · '+esc(draw.id)}</p>${balls(draw)}<p>${specialLabel(game)} · ${draw.special}</p>` :
@@ -150,10 +184,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       !live ? `<p role="status">${copy('unavailable')}</p>` : ''));
   }
   function lottery() {
-    if (!settings.latest) return '';
-    if (!flags.lottery && development) return '';
-    if (flags.lottery && live && enabled(lotteryId) && !draws.has(lotteryId) && liveStatus==='live') queueMicrotask(()=>load());
-    return panel(copy('lottery'),`<div id="global-lottery" class="global-controls">${lotteryBody()}</div>`);
+    if (flags.lottery && live && enabled(lotteryId) && !draws.has(lotteryId)) queueMicrotask(()=>load());
+    return `<section class="official-draw" aria-label="${copy('lottery')}"><div id="global-lottery" class="global-controls">${lotteryBody()}</div></section>`;
   }
 
   function example(id) {
@@ -167,23 +199,89 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   function demoBody(id) {
     const {draw,match} = example(id);
     const tiers = ruleFor(games[id],draw.date).tiers;
-    return `<p>${copy('mock')}</p>${balls(draw)}<p>${copy('stats')} · 1</p><p>${copy('matches')} · ${tiers.map((_,index)=>`${index+1}: ${match?.tier===index+1?1:0}`).join(' / ')}</p>
+    return `<p>${copy('mock')}</p>${balls(draw,[],false,games[id])}<p>${copy('stats')} · 1</p><p>${copy('matches')} · ${tiers.map((_,index)=>`${index+1}: ${match?.tier===index+1?1:0}`).join(' / ')}</p>
       <p>${copy('lotteryNote')}</p>${flags.hall?`<a href="#hall">${copy('hall')}</a>`:''}`;
   }
+  async function loadHall() {
+    const key=hallKey();
+    if (hallCache.has(key)) return;
+    hallCache.set(key,null);
+    try {
+      const response=await fetch('/api/hall?'+key,{signal:AbortSignal.timeout(8500)});
+      if (!response.ok && response.status!==404) throw Error('unavailable');
+      hallCache.set(key,response.status===404?{stats:{},records:[]}:await response.json());
+    } catch {
+      hallCache.set(key,{error:true});
+    }
+    if (hallKey()===key && ['#hall','#lottery'].includes(location.hash)) render();
+  }
   function hall() {
-    const code = getLanguage();
-    const examples = Object.keys(games).filter(id=>enabled(id)&&!hiddenExamples.has(id)).map(example)
-      .filter(({id,draw,match})=>(!filters.game||filters.game===id)&&(!filters.date||filters.date===draw.date)&&match?.tier&&(!filters.tier||filters.tier===String(match.tier)));
-    return panel(copy('hall'),`<p>${copy('mock')} · ${copy('lotteryNote')}</p><div class="global-controls">
-      <label>${copy('game')} <select id="hall-game">${options(filters.game,'all')}</select></label>
-      <label>${copy('date')} <input type="date" id="hall-date" value="${filters.date}"></label>
-      <label>${copy('tier')} <select id="hall-tier"><option value="">${copy('all')}</option>${Array.from({length:9},(_,i)=>`<option ${filters.tier===String(i+1)?'selected':''}>${i+1}</option>`).join('')}</select></label></div>
-      ${examples.map(({id,draw,entry,match})=>`<article class="global-example"><h3>${demoTitles[code]}</h3><p>${games[id].country} · ${games[id].name} · ${draw.date} · ${copy('tier')} ${match.tier}</p>
-      <p>${demoDream[code]}</p><p>${demoReading[code]}</p><p>${copy('lucky')}</p>${balls(entry,match.matched,match.special,games[id])}<p>${copy('examples')}</p>${balls(draw,match.matched,match.special,games[id])}
-      <p>${copy('reason')} · ${demoTitles[code]}</p><p>${copy('generated')} · ${localTime(entry.createdAt)}</p></article>`).join('')||`<p>${copy('noMatch')}</p>`}`);
+    const key=hallKey();
+    lotteryId=filters.game;
+    if (!hallCache.has(key)) queueMicrotask(loadHall);
+    return hallView({copy,esc,panel,balls,games,game:filters.game,filters,
+      data:hallCache.get(key),button,hideExamples:!development||hiddenExamples.has(filters.game),number:value=>value.toLocaleString(getLanguage())+(getLanguage()==='ko'?'건':''),official:lottery()});
   }
 
+  async function requestDream(input) {
+    if (turnstileSiteKey) input={...input,turnstile_token:await turnstileToken(turnstileSiteKey,input.request_type)};
+    const send=()=>fetch('/api/dream',{
+      method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(65000),
+      body:JSON.stringify(input)
+    });
+    let response=await send();
+    let data=await response.json();
+    if (response.status===403 && data.error==='session' && input.request_type==='initial') {
+      const info=await context();
+      if (info.dreamReports) {
+        response=await send();
+        data=await response.json();
+      }
+    }
+    if (!response.ok) throw Error(data.error);
+    return data;
+  }
+  const rememberReveal=receipt=>{
+    try {
+      if (receipt) sessionStorage.setItem('mongmongi.reveal',receipt);
+      else sessionStorage.removeItem('mongmongi.reveal');
+    } catch {}
+  };
+  const revealReceipt=()=>{
+    try { return sessionStorage.getItem('mongmongi.reveal'); } catch { return null; }
+  };
+  const previousLucky=()=>liveReports&&revealReceipt()?button('securityPreviousLucky','previous-lucky'):'';
+
   function lucky(session) {
+    if (session.source==='live') {
+      if (!flags.lucky || session.report.status!=='ok') return '';
+      const pending=session.luckyPending;
+      const disabled=pending?' disabled':'';
+      const select=`<select id="global-game" aria-label="${copy('game')}"${disabled}>${options(lotteryId)}</select>`;
+      const recordControls=session.management ? button('hallCopyCode','hall-copy-code'):'';
+      const enabled=Boolean(session.hall && typeof globalThis.mongmongReward?.show==='function');
+      const consent=!session.entry && (!lotteryId || lotteryId==='lotto645') ?
+        `<p>${copy('hallPolicy')}</p>${enabled ? `<label for="hall-consent">${copy('hallPublication')}
+          <select id="hall-consent"${disabled}>${['none','summary','full'].map(scope=>
+            `<option value="${scope}"${(session.hallConsent??'none')===scope?' selected':''}>${copy('hallScope_'+scope)}</option>`).join('')}
+          </select></label><p>${copy('hallConsent')}</p>` : ''}`:'';
+      const controls=session.entry ? recordControls : select+consent+
+        (enabled?button(pending?'loading':'generateLucky','generate-lucky',disabled):
+          `<p>${copy('hallRewardUnavailable')}</p>`);
+      const luckyTitle=getLanguage()==='ko'?'꿈속에 숨겨진 행운의 숫자':'Lucky numbers hidden in your dream';
+      const luckyPanel=content=>panel(luckyTitle,content).replace('result-panel','result-panel lucky-panel');
+      if (!session.entry) return luckyPanel(controls);
+      const {entry}=session;
+      const methods=getLanguage()==='ko'
+        ? {traditional:'검증 문헌 기반',transformed:'문헌 변환',symbolic:'AI 상징 기반',derived:'몽몽이 보완'}
+        : {traditional:'Verified reference',transformed:'Adapted from a reference',symbolic:'AI symbol',derived:'Mongmong supplemental'};
+      const explanations=entry.explanations.map(({number,reason,method})=>
+        `<li><strong>${esc(number)} · ${esc(methods[method]??'')}</strong><p>${esc(reason)}</p></li>`).join('');
+      return luckyPanel(controls+
+        `<p>${games[session.game].name}</p>${balls(entry,[],false,games[session.game])}
+        ${explanations?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p><ul>${explanations}</ul></details>`:''}
+        <p>${copy('odds')}</p>${button('copy','copy')}`);
+    }
     if (!flags.lucky || !session.entry) return flags.lucky ? panel(copy('game'),`<select id="global-game" aria-label="${copy('game')}">${options(lotteryId)}</select>`) : '';
     const entry = session.entry;
     return panel(copy('lucky'),`<p>${games[session.game].name}${session.source==='live'?'':' · '+copy('mock')}</p>${balls(entry,[],false,games[session.game])}
@@ -191,8 +289,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       <p>${copy('odds')}</p>${button('copy','copy')}`);
   }
   function question(session) {
-    if (session.source==='live') return panel(copy('ask'),
-      `<ul>${session.result.suggestions.map(question=>`<li>${esc(question)}</li>`).join('')}</ul><p>${copy('liveFollowupLater')}</p>`);
+    if (session.source==='live') return '';
     const pending = ['loading','answering','ready'].includes(session.status);
     const allowed = flags.followup && flags.rewarded;
     const suggestions = ['symbols','feelings','interests'].slice(0,settings.suggestions);
@@ -237,10 +334,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if (event.target.closest('[data-action="close"]') && dialog.querySelector('[data-global="cancel"]')) cancel(state.active);
   });
   function livePrivacy() {
-    return `<p>${copy('livePrivacy')}</p>${button('delete','delete')}`;
+    return `<p>${copy('livePrivacy')}</p><p>${copy('hallPrivacy')}</p>${button('delete','delete')}`;
   }
   function consent(session) {
-    return `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('accepted')}</label></p><p>${copy('consentInfo')}</p>${button('delete','delete')}`;
+    return `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('hallConsent')}</label></p><p>${copy('consentInfo')}</p>${button('delete','delete')}`;
   }
   function articleLinks(home = false) {
     const code = getLanguage();
@@ -249,14 +346,15 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
        ${home?`<div class="actions"><a class="primary" href="#dictionary">${copy('searchDictionary')}</a></div>`:''}`);
   }
   function navigation() {
-    const links = [['home','homeMenu'],['dictionary','dictionary'],['lottery','lottery'],['info','menuMore']];
+    const links = [['home','homeMenu'],['dictionary','dictionary'],['hall','hall'],['info','menuMore']];
     if (development) links.push(['demo','demo']);
     return links.map(([route,key])=>`<a href="#${route}">${copy(key)}</a>`).join('');
   }
   function info() {
     const code=getLanguage();
     const pages=['about','contact','terms','privacy','ads'];
-    return panel(copy('menuMore'),`<div class="chips">${pages.map(key=>`<a class="chip" href="/${code}/${key}/">${copy(key)}</a>`).join('')}${button('cookies','legal','data-key="cookies"')}</div>`);
+    return panel(copy('menuMore'),`<div class="chips">${pages.map(key=>`<a class="chip" href="/${code}/${key}/">${copy(key)}</a>`).join('')}${button('cookies','legal','data-key="cookies"')}</div>`)+
+      panel(copy('hallPrivacyMenu'),`<p>${copy('hallPolicy')}</p>${button('hallManage','hall-manage')}`);
   }
   function demo(examples) {
     return panel(copy('demo'),`<p>${copy('demoIntro')}</p><h3>${copy('demoDreams')}</h3><p>${copy('demoSteps')}</p><div class="chips">${examples}</div>
@@ -265,7 +363,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         ${flags.lottery?`<button type="button" class="chip" data-global="demo-lottery">${copy('demoResults')}</button>`:''}
         ${flags.hall?`<a class="chip" href="#hall">${copy('demoHall')}</a>`:''}
         <a class="chip" href="#admin">${copy('demoAdmin')}</a>
-      </div>`);
+      </div>
+      ${demoGame?`<section class="global-example"><h3>${copy('hallExample')}</h3>
+        <p>${copy('hallFictionNote')}</p><label>${copy('game')} <select id="demo-game">${options(demoGame)}</select></label>
+        ${demoBody(demoGame)}</section>`:''}`);
   }
   function legal() {
     return `<div class="global-links">${['about','contact','terms','privacy','ads','cookies'].map(key=>`<button type="button" class="text-button" data-global="legal" data-key="${key}">${copy(key)}</button>`).join(' ')}
@@ -279,9 +380,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       .map(([key])=>`<aside class="ad-slot" aria-label="${copy('ads')}">${key} · ${copy('mock')}</aside>`).join('');
   }
   function admin() {
+    if (!development) return securityAdmin(copy,panel);
     const input = (key,value) => `<label>${key} <input name="${key}" value="${esc(value)}" ${typeof value==='number'?'type="number" min="0"':''}></label>`;
     const check = (name,value) => `<label><input type="checkbox" name="${name}" ${value?'checked':''}> ${name}</label>`;
-    return panel(copy('admin'),`<p>${copy('mock')}</p><details><summary>${copy('metrics')}</summary><dl class="details">${[
+    return securityAdmin(copy,panel)+panel(copy('admin'),`<p>${copy('mock')}</p><details><summary>${copy('metrics')}</summary><dl class="details">${[
       ['visitorsToday',1],['visitorsByCountry',country??'—'],['visitorsByLanguage',getLanguage()],['newVisitors','—'],['returningVisitors','—'],
       ...Object.entries(counts),['tokens','—'],['cost','—'],['conversion',counts.adRequests?Math.round(100*counts.adRewards/counts.adRequests)+'%':'—'],
       ['entriesByGame',Object.entries(generated).map(([id,count])=>games[id].name+' '+count).join(' · ')||'—'],
@@ -301,16 +403,22 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const {id,value,checked} = event.target;
     if (id==='global-game') {
       lotteryId=enabled(value)?value:'';
+      if (lotteryId && ['#hall','#lottery'].includes(location.hash)) {
+        filters.game=lotteryId;
+        filters.tier='';
+        filters.page=0;
+      }
       write('lottery',lotteryId);
       render();
     }
-    if (id==='global-data') { liveStatus=value; render(); }
-    if (id.startsWith('hall-')) {
-      const field=id.slice(5);
-      filters[field]=value;
+    if (id==='demo-game' && enabled(value)) {demoGame=value;render();}
+    if (id==='hall-tier' || id==='hall-sort') {
+      filters[id.slice(5)]=value;
+      filters.page=0;
       render();
-      document.getElementById(id)?.focus();
+      root.querySelector('#'+id)?.focus();
     }
+    if (id==='hall-consent' && state.active) state.active.hallConsent=value;
     if (id==='dream-consent' && state.active) state.active.consent=checked;
   });
   document.addEventListener('input',event=>{
@@ -318,6 +426,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   });
   document.addEventListener('submit',event=>{
     const form=event.target;
+    if (form.id==='security-admin') return void updateSecurityAdmin(event,copy);
     if (form.id==='global-question' && state.active) {
       event.preventDefault();
       state.active.question=form.elements.question.value.trim();
@@ -364,7 +473,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if (action==='legal') {
       const key=target.dataset.key;
       if (!['about','contact','terms','privacy','ads','cookies'].includes(key)) return;
-      const body=key==='cookies'?`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}`:`<p>${copy('legalDraft')}</p><p>${copy(key+'Body')}</p>`;
+      const body=key==='cookies'?`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}`:`<p>${copy('legalDraft')}</p><p>${copy(key+'Body')}</p>`;
       modal(copy(key),body);
     }
     if (action==='allow'||action==='decline') {
@@ -373,21 +482,154 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       if (action==='decline' && document.querySelector('#optional-analytics').dataset.started) location.reload();
       dialog.close();
     }
-    if (action==='copy' && session?.entry) {
-      const {numbers,special}=session.entry;
+    if (action==='hall-game' && enabled(target.dataset.game)) {
+      filters.game=target.dataset.game;
+      filters.tier='';
+      filters.page=0;
+      lotteryId=filters.game;
+      return render();
+    }
+    if (action==='hall-retry') {hallCache.delete(hallKey());return render();}
+    if (action==='hall-next' || action==='hall-previous') {
+      filters.page=Math.max(0,filters.page+(action==='hall-next'?1:-1));
+      return render();
+    }
+    if (action==='hall-full') {
+      const record=hallCache.get(hallKey())?.records?.find(item=>item.id===target.dataset.id);
+      if (record?.report) modal(esc(record.summary?.title || copy('hallAnonymous')),fullStory(record,copy,esc));
+      return;
+    }
+    if (action==='hall-copy-code' && session?.management) {
+      try {await navigator.clipboard.writeText(session.management);notice(copy('copied'));}
+      catch {notice(copy('copyError'));}
+      return;
+    }
+    if (action==='hall-manage') {
+      modal(copy('hallManage'),`<label>${copy('hallCode')} <input id="hall-code" type="password"
+        value="${esc(session?.management || read('hallManagement') || '')}" autocomplete="off"></label><p>${copy('hallPolicy')}</p>
+        <div class="actions">${button('hallWithdraw','hall-withdraw')}${button('hallDelete','hall-delete')}</div>`);
+      return;
+    }
+    if (action==='hall-withdraw' || action==='hall-delete') {
+      const code=dialog.querySelector('#hall-code')?.value.trim();
+      if (!code) return;
+      target.disabled=true;
+      try {
+        const response=await fetch('/api/hall/manage',{
+          method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8500),
+          body:JSON.stringify({code,action:action==='hall-withdraw'?'withdraw':'delete'})
+        });
+        if (!response.ok) throw Error('unavailable');
+        if (action==='hall-delete' && read('hallManagement')===code) {
+          write('hallManagement','');
+          rememberReveal(null);
+        }
+        if (action==='hall-delete' && session?.management===code) {
+          session.management=null;
+          Object.assign(state,{active:null,dream:'',moods:[],answers:[],selectedWord:''});
+          recoveredEntry=undefined;
+        }
+        hallCache.clear();
+        dialog.close();
+        render();
+        notice(copy('hallManaged'));
+      } catch {notice(copy('unavailable'));}
+      finally {target.disabled=false;}
+      return;
+    }
+    if (action==='previous-lucky') {
+      const receipt=revealReceipt();
+      if (!receipt) return;
+      target.disabled=true;
+      try {
+        const response=await fetch('/api/hall/numbers',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({receipt}),signal:AbortSignal.timeout(8500)
+        });
+        if ([403,404].includes(response.status)) {
+          rememberReveal(null);
+          render();
+          notice(copy('unavailable'));
+          return;
+        }
+        const data=await response.json();
+        if (!response.ok) throw Error(data.error);
+        if (data.record?.management) write('hallManagement',data.record.management);
+        const lucky=data.lucky;
+        recoveredEntry={numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null};
+        modal(copy('lucky'),`<p>${esc(games[lucky.game]?.name)}</p>${balls(recoveredEntry,[],false,games[lucky.game])}<p>${copy('odds')}</p>${button('copy','copy-recovered')}`);
+      } catch (error) {notice(copy(dreamError(error)));}
+      finally {target.disabled=false;}
+      return;
+    }
+    if (action==='generate-lucky' && session?.source==='live' && session.hall && flags.lucky && !session.luckyPending) {
+      const game=enabled(lotteryId)?lotteryId:'lotto645';
+      const scope=game==='lotto645' ? session.hallConsent : 'none';
+      const consent=scope==='summary' || scope==='full';
+      session.luckyPending=true;
+      render();
+      try {
+        if (!session.rewardRequested) {
+          const prepare=await fetch('/api/hall/ad',{
+            method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({receipt:session.hall.receipt}),signal:AbortSignal.timeout(8500)
+          });
+          if (prepare.status!==409) {
+            if (!prepare.ok) throw Error((await prepare.json()).error);
+            const {permitId}=await prepare.json();
+            try {
+              await globalThis.mongmongReward.show({sessionId:session.hall.id,receipt:session.hall.receipt,permitId});
+              session.rewardRequested=true;
+            } catch(error) {
+              await fetch('/api/hall/ad',{
+                method:'DELETE',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({receipt:session.hall.receipt,permitId}),signal:AbortSignal.timeout(5000)
+              }).catch(()=>{});
+              throw error;
+            }
+          }
+        }
+        if (!revealReceipt()) rememberReveal(session.hall.receipt);
+        const {report,record}=await requestDream({
+          request_type:'lucky_numbers',locale:session.report.locale,dream_text:session.input.text,
+          moods:session.input.moods,game,previous_interpretation:{symbols:session.report.symbols},
+          receipt:session.hall.receipt,public_consent:consent,public_scope:consent?scope:undefined,consent_report:consent?session.report:undefined
+        });
+        if (record?.management) write('hallManagement',record.management);
+        const lucky=report.lucky_numbers;
+        if (report.status==='ok' && lucky.status==='complete') rememberReveal(session.hall.receipt);
+        if (state.active!==session) return;
+        if (report.status!=='ok' || lucky.status!=='complete') {
+          notice(report.notice || copy('unavailable'));
+          return;
+        }
+        session.management=record?.management;
+        session.game=lucky.game;
+        session.entry={numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null,
+          explanations:lucky.explanations,generation_summary:lucky.generation_summary};
+      } catch (error) {
+        if (error.message==='reward_required') session.rewardRequested=false;
+        if (state.active===session) notice(copy(error.message==='reward_required'?'hallRewardPending':dreamError(error)));
+      } finally {
+        session.luckyPending=false;
+        if (state.active===session) render();
+      }
+    }
+    if ((action==='copy' && session?.entry) || (action==='copy-recovered' && recoveredEntry)) {
+      const {numbers,special}=action==='copy'?session.entry:recoveredEntry;
       try {await navigator.clipboard.writeText(numbers.join(', ')+(special===null?'':' + '+special));notice(copy('copied'));}
       catch {notice(copy('copyError'));}
     }
     if (action==='delete') {
+      recoveredEntry=undefined;
       Object.assign(state,{active:null,answers:[],dream:'',moods:[],selectedWord:''});
       navigate('home');
       notice(copy('deleted'));
     }
     if (!development) return;
     if (action==='demo-lottery' && flags.lottery) {
-      if (!enabled(lotteryId)) lotteryId=Object.keys(games).find(enabled);
-      liveStatus='demo';
-      navigate('lottery');
+      demoGame=enabled(lotteryId)?lotteryId:Object.keys(games).find(enabled);
+      render();
     }
     if (action==='suggest' && session) {session.question=target.dataset.question;render();prompt(session);}
     if (action==='cancel') cancel(session);
@@ -418,24 +660,29 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
 
   function privacyFromLink() {
     if (location.hash==='#privacy-choices') {
-      modal(copy('cookies'),`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}`);
+      modal(copy('cookies'),`<p>${copy('privacyBody')}</p>${button('allow','allow')}${button('decline','decline')}${button('hallManage','hall-manage')}`);
     }
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, legal, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
+  return {dreamError,previousLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, legal, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
     initial: async input=>{
-      const game=flags.lucky&&enabled(lotteryId)?lotteryId:null;
+      const preference=read('lottery');
+      const game=flags.lucky&&enabled(preference)?preference:flags.lucky&&enabled(lotteryId)?lotteryId:null;
       if (liveReports) {
-        const response=await fetch('/api/dream',{
-          method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(30000),
-          body:JSON.stringify({dream:input.text,moods:input.moods,language:getLanguage(),game})
+        const {report,hall}=await requestDream({
+          request_type:'initial',dream_text:input.text,moods:input.moods,locale:getLanguage()
         });
-        const data=await response.json();
-        if (!response.ok) throw Error(data.error);
-        const result={...data.report,tags:data.report.elements.map(element=>element.name),
-          areas:data.report.areas.map(({area,description})=>[copy('area_'+area),description])};
-        return {source:'live', input,result,game:data.game,entry:data.entry};
+        const result={
+          title:report.title || copy('articleTitle'),summary:report.summary,
+          overview:report.interpretation,traditional:report.traditional_interpretation,
+          psychological:report.psychological_interpretation,message:report.daily_message,
+          tags:report.symbols.map(symbol=>symbol.name),
+          elements:report.symbols.map(symbol=>({name:symbol.name,
+            description:[symbol.context,symbol.meaning].filter(Boolean).join(' ')})),
+          areas:report.life_areas.map(area=>[area.category,area.interpretation])
+        };
+        return {source:'live',input,result,report,hall,game:null,entry:null};
       }
       const session=await mockDream.initial({input,interpret,game});
       counts.initialReadings++;

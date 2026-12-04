@@ -1,15 +1,51 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {dreamResponse} from '../functions/api/dream.js';
-import {parseReport} from '../server/dream/report.js';
+import {dreamResponse as securedDreamResponse} from '../functions/api/dream.js';
+import {onRequestPost as priorNumbers} from '../functions/api/hall/numbers.js';
+import {browser,hallEnvironment,rewardDream} from './hall-fixture.js';
+import {instructions,parseReport} from '../server/dream/report.js';
 
 const host='https://example.test';
-const sample={title:'The quiet shore',summary:'A walk by the sea.',overview:'Consider the mood of the water.',traditional:'In some traditions water suggests change.',psychological:'Reflect on what felt calming.',elements:[{name:'Ocean',description:'The quiet shore felt safe.'}],areas:[{area:'relationships',description:'Think about when you feel supported.'}],message:'Take a quiet moment.',suggestions:['What did the water represent?','Why did I feel calm?','What changed in the final scene?']};
+const locked={status:'locked',game:'',main_numbers:[],special_numbers:[],generation_summary:'',explanations:[]};
+const sample={
+  status:'ok',request_type:'initial',locale:'en',title:'The quiet shore',summary:'A walk by the sea.',
+  dream_type:'Change',interpretation:'Consider the mood of the water.',
+  symbols:[{name:'Ocean',keyword_en:'SEA',context:'The quiet shore',meaning:'A sense of calm.'}],
+  traditional_interpretation:'In some traditions water suggests change.',
+  scenario_interpretations:['If the sea was calm','If the sea was rough','If you left the shore']
+    .map(scenario=>({scenario,interpretation:'Consider the change in mood.'})),
+  psychological_interpretation:'Reflect on what felt calming.',
+  life_areas:[{category:'Relationships',interpretation:'Think about when you feel supported.'}],
+  daily_message:'Take a quiet moment.',lucky_numbers:locked,disclaimer:'For reflection.',notice:''
+};
+const luckySample={
+  ...sample,request_type:'lucky_numbers',title:'',summary:'',dream_type:'',interpretation:'',symbols:[],
+  traditional_interpretation:'',scenario_interpretations:[],psychological_interpretation:'',
+  life_areas:[],daily_message:'',
+  lucky_numbers:{
+    status:'complete',game:'powerball',main_numbers:[30,5,12,17,25],special_numbers:[5],
+    generation_summary:'No verified traditional numbers were supplied.',
+    explanations:[...([30,5,12,17,25].map(number=>[number,'main'])),[5,'special']].map(([number,group])=>({
+      number,group,symbol:'Ocean',reason:'Derived from the dream context.',method:'derived',
+      source_id:'mongmong_derived_v4',source_title:'',original_number:null
+    }))
+  }
+};
 const envelope=report=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(report)}]}]});
-const env={DREAM_AI_ENABLED:'true',OPENAI_API_KEY:'test-only-secret',DREAM_LUCKY_ENABLED:'true'};
+const {env,sqlite}=hallEnvironment();
+env.OPENAI_API_KEY='test-only-secret';
+sqlite.exec('UPDATE security_settings SET dream_session_minute=30');
+const {cookie}=await browser(env);
+const dreamResponse=(context,fetcher)=>securedDreamResponse(context,fetcher,async(_url,{body})=>{
+  const action=JSON.parse(body).response.split(':')[0];
+  return Response.json({success:true,action,hostname:'example.test'});
+});
 const input={dream:'I walked by the ocean.',language:'en',moods:[],game:'powerball'};
-function context(body=input,origin=host,environment=env){
-  return {env:environment,request:new Request(host+'/api/dream',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)})};
+function context(body=input,origin=host,environment=env,sessionCookie=cookie){
+  const token=(body.request_type??'initial')+':'+crypto.randomUUID();
+  return {env:environment,request:new Request(host+'/api/dream',{method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json',Cookie:sessionCookie},
+    body:JSON.stringify({...body,turnstile_token:token})})};
 }
 
 test('the dream route calls OpenAI on the server and returns a validated private report',async()=>{
@@ -18,7 +54,13 @@ test('the dream route calls OpenAI on the server and returns a validated private
     const body=JSON.parse(options.body);
     assert.equal(body.store,false);
     assert.equal(body.text.format.strict,true);
-    assert.equal(JSON.parse(body.input).language,'en');
+    assert.equal(body.model,'gpt-6-luna');
+    assert.deepEqual(body.reasoning,{effort:'medium'});
+    assert.equal(body.text.verbosity,'high');
+    assert.equal(body.instructions,instructions);
+    assert.match(body.instructions,/SYSTEM PROMPT V4.1 FINAL/);
+    assert.equal(JSON.parse(body.input).locale,'en');
+    assert.equal(JSON.parse(body.input).request_type,'initial');
     assert.equal(options.headers.Authorization,'Bearer test-only-secret');
     return Response.json(envelope(sample));
   });
@@ -26,7 +68,7 @@ test('the dream route calls OpenAI on the server and returns a validated private
   assert.equal(response.headers.get('Cache-Control'),'no-store');
   const data=await response.json();
   assert.deepEqual(data.report,sample);
-  assert.equal(data.entry.numbers.length,5);
+  assert.deepEqual(data.report.lucky_numbers.main_numbers,[]);
   assert.ok(!JSON.stringify(data).includes(env.OPENAI_API_KEY));
 });
 
@@ -40,10 +82,61 @@ test('the dream route rejects missing configuration, wrong origin, and invalid i
 
 test('incomplete, refused, invalid and rate-limited replies are handled',async()=>{
   assert.throws(()=>parseReport({status:'incomplete'}),/incomplete/);
-  assert.throws(()=>parseReport(envelope({...sample,suggestions:['same','same','same']})),/invalid/);
+  assert.throws(()=>parseReport(envelope({...sample,scenario_interpretations:[]})),/invalid/);
+  const different={...input,dream:'I was walking by a river.'};
   const refusal={status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'test'}]}]};
-  assert.equal((await dreamResponse(context(),async()=>Response.json(refusal))).status,422);
-  const busy=await dreamResponse(context(),async()=>Response.json({}, {status:429}));
+  assert.equal((await dreamResponse(context(different),async()=>Response.json(refusal))).status,422);
+  const busy=await dreamResponse(context(different),async()=>Response.json({}, {status:429}));
   assert.equal(busy.status,429);
   assert.deepEqual(await busy.json(),{error:'busy'});
+});
+
+
+test('lucky numbers use a separate authorized request and validate each number group',async()=>{
+  const {env,sqlite}=hallEnvironment();
+  sqlite.exec('UPDATE security_settings SET dream_session_minute=30');
+  const {receipt,cookie:ownerCookie,response:reward}=await rewardDream(env,input.dream,sample,'provider-event');
+  assert.equal(reward.status,200);
+  const luckyInput={...input,receipt,request_type:'lucky_numbers',previous_interpretation:{symbols:sample.symbols}};
+  const never=()=>assert.fail('unexpected upstream call');
+  const request=()=>context(luckyInput,host,env,ownerCookie);
+  const disabled=await dreamResponse(context(luckyInput,host,{...env,DREAM_LUCKY_ENABLED:'false'},ownerCookie),never);
+  assert.equal(disabled.status,403);
+  assert.equal((await disabled.json()).lucky_numbers.status,'disabled');
+  const malformed={...luckySample,lucky_numbers:{...luckySample.lucky_numbers,special_numbers:[27]}};
+  assert.equal((await dreamResponse(request(),async()=>Response.json(envelope(malformed)))).status,502);
+  const fakeSource={...luckySample,lucky_numbers:{...luckySample.lucky_numbers,
+    explanations:luckySample.lucky_numbers.explanations.map(reason=>({...reason,method:'traditional'}))}};
+  assert.equal((await dreamResponse(request(),async()=>Response.json(envelope(fakeSource)))).status,502);
+  assert.equal((await dreamResponse(context({...luckyInput,dream:'Another dream'},host,env,ownerCookie),never)).status,403);
+  const response=await dreamResponse(request(),async(url,options)=>{
+    const body=JSON.parse(options.body);
+    const payload=JSON.parse(body.input);
+    assert.equal(body.instructions,instructions);
+    assert.equal(payload.request_type,'lucky_numbers');
+    assert.deepEqual(payload.previous_interpretation,luckyInput.previous_interpretation);
+    assert.deepEqual(payload.verified_number_candidates,[]);
+    assert.equal(payload.lottery_rules.special_max,26);
+    return Response.json(envelope(luckySample));
+  });
+  assert.equal(response.status,200);
+  const {report}=await response.json();
+  assert.deepEqual(report.lucky_numbers.main_numbers,[5,12,17,25,30]);
+  assert.deepEqual(report.lucky_numbers.special_numbers,[5]);
+  const replay=await dreamResponse(context({...luckyInput,game:'mega'},host,env,ownerCookie),never);
+  assert.equal(replay.status,200);
+  const repeated=await replay.json();
+  assert.equal(repeated.reused,true);
+  assert.equal(repeated.report.lucky_numbers.game,'powerball');
+  assert.deepEqual(repeated.report.lucky_numbers.main_numbers,report.lucky_numbers.main_numbers);
+  const recover= cookie=>priorNumbers({env,request:new Request(host+'/api/hall/numbers',{
+    method:'POST',headers:{Origin:host,Cookie:cookie},body:JSON.stringify({receipt})
+  })});
+  const restored=await recover(ownerCookie);
+  assert.equal(restored.status,200);
+  assert.deepEqual((await restored.json()).lucky.main_numbers,report.lucky_numbers.main_numbers);
+  const other=await browser(env);
+  assert.equal((await recover(other.cookie)).status,404);
+  assert.equal((await dreamResponse(context(luckyInput,host,env,other.cookie),never)).status,403);
+  sqlite.close();
 });

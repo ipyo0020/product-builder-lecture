@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-test('browser entry module renders development home, creates a result, and keeps a cancelled question',async()=>{
+async function setupView(fetcher,language='en'){
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   let code=html.split('<script type="module">')[1].split('</script>')[0];
   code=code.replaceAll(/'(\/app\/[^']+)'/g,(_,path)=>JSON.stringify(new URL('..'+path,import.meta.url).href));
@@ -11,32 +11,64 @@ test('browser entry module renders development home, creates a result, and keeps
   const node=selector=>{
     if(!nodes.has(selector)) nodes.set(selector,{
       innerHTML:'',textContent:'',dataset:{},classList:{remove(){}},
-      querySelector:node,querySelectorAll:()=>[],setAttribute(){},addEventListener(){},insertAdjacentHTML(){},remove(){},focus(){},showModal(){},close(){}
+      querySelector:node,querySelectorAll:()=>[],getAttribute(){},setAttribute(){},addEventListener(){},insertAdjacentHTML(){},remove(){},focus(){},showModal(){},close(){}
     });
     return nodes.get(selector);
   };
-  globalThis.location={hostname:'localhost',pathname:'/en/',hash:'#home'};
-  globalThis.window={scrollTo(){},addEventListener:(event,fn)=>handlers.set("window:"+event,[...(handlers.get("window:"+event)??[]),fn])};
+  globalThis.location={hostname:'localhost',pathname:'/'+language+'/',hash:'#home'};
+  globalThis.window={scrollTo(){},matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener:(event,fn)=>handlers.set("window:"+event,[...(handlers.get("window:"+event)??[]),fn])};
   globalThis.history={pushState:(_a,_b,hash)=>{location.hash=hash;}};
   globalThis.document={querySelector:node,querySelectorAll:()=>[],documentElement:{},head:{append(){}},createElement:()=>({}),
     addEventListener:(event,fn)=>handlers.set(event,[...(handlers.get(event)??[]),fn])};
-  globalThis.fetch=async()=>Response.json({country:'US',liveLottery:false});
+  globalThis.fetch=fetcher;
   globalThis.localStorage={getItem:()=>null};
   const dispatch=async (event,target)=>{
     for(const listener of handlers.get(event)??[]) await listener({target,preventDefault(){}});
   };
-  await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+  await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')+'#'+language);
+  await new Promise(resolve=>setImmediate(resolve));
+  return {node,dispatch};
+}
+
+test('browser entry module renders development home, creates a result, and keeps a cancelled question',async()=>{
+  const {node,dispatch}=await setupView(async()=>Response.json({country:'US',liveLottery:false}));
   assert.match(node('#content').innerHTML,/What did you dream about/);
-  assert.match(node('#navigation').innerHTML,/href="#lottery"/);
+  assert.match(node('#app-install').innerHTML,/Install Android shortcut/);
+  assert.match(node('#app-install').innerHTML,/Install iPhone shortcut/);
+  await dispatch('window:appinstalled');
+  assert.equal(node('#app-install').hidden,true);
+  assert.match(node('#navigation').innerHTML,/href="#hall">Hall of Fame/);
   assert.match(node('#navigation').innerHTML,/Try the demo/);
-  const home=node('#content').innerHTML;
-  assert.ok(home.indexOf('id="global-lottery"')>home.indexOf('id="dream-form"'));
-  assert.match(node('#global-lottery').innerHTML,/<option value="powerball" selected>/);
-  assert.match(node('#global-lottery').innerHTML,/2026-12-02/);
+  assert.doesNotMatch(node('#content').innerHTML,/id="global-lottery"/);
+  location.hash='#hall';
+  await dispatch('window:hashchange',node('#content'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(node('#content').innerHTML,/Mongmong Hall of Fame/);
+  assert.match(node('#content').innerHTML,/id="global-lottery"/);
+  assert.match(node('#content').innerHTML,/Fictional data/);
+  assert.doesNotMatch(node('#content').innerHTML,/data-global="hall-manage"/);
+  location.hash='#info';
+  await dispatch('window:hashchange',node('#content'));
+  assert.match(node('#content').innerHTML,/Privacy management/);
+  assert.match(node('#content').innerHTML,/data-global="hall-manage"/);
+  location.hash='#hall';
+  await dispatch('window:hashchange',node('#content'));
+  assert.match(node('#content').innerHTML,/<option value="lotto645" selected>/);
+  await dispatch('click',{closest:selector=>selector==='[data-global]'?
+    {dataset:{global:'hall-game',game:'powerball'}}:null});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(node('#content').innerHTML,/<option value="powerball" selected>/);
   location.hash='#demo';
   await dispatch('window:hashchange',node('#content'));
   assert.match(node('#content').innerHTML,/data-action="demo-example"/);
   assert.match(node('#content').innerHTML,/Draw results and number matches/);
+  await dispatch('change',{id:'demo-game',value:'lotto645'});
+  const demo=node('#content').innerHTML;
+  for(const [number,range] of [[1,1],[13,2],[22,3],[31,4],[44,5],[45,5]]) {
+    assert.match(demo,new RegExp(`lotto-range-${range}"[^>]*>${number}</li>`));
+  }
+  assert.match(demo,/class="lotto-plus" aria-hidden="true">\+</);
+
   location.hash='#home';
   await dispatch('window:hashchange',node('#content'));
   await dispatch('input',{id:'dream',value:'I dreamed about a snake.'});
@@ -57,4 +89,68 @@ test('browser entry module renders development home, creates a result, and keeps
   assert.match(node('#modal').innerHTML,/Test ad ready/);
   await click('complete');
   assert.match(node('#content').innerHTML,/<strong>Why did I see a snake\?<\/strong>/);
+
+  const clickPage=action=>dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action}}:null});
+  await clickPage('new-dream');
+  assert.equal(location.hash,'#home');
+  assert.match(node('#content').innerHTML,/<textarea[^>]+id="dream"[^>]*><\/textarea>/);
+  assert.doesNotMatch(node('#content').innerHTML,/I dreamed about a snake/);
+  await dispatch('input',{id:'dream',value:'I dreamed about the sea.'});
+  await dispatch('submit',{id:'dream-form',querySelector:node});
+  assert.equal(location.hash,'#result');
+  assert.match(node('#content').innerHTML,/Dream meaning · Ocean/);
+  assert.doesNotMatch(node('#content').innerHTML,/Why did I see a snake/);
+
+});
+
+
+test('second live dream keeps its text after a timeout and can be resubmitted',async()=>{
+  const first='고요한 바다를 걸었어요.';
+  const second='구름 사이를 날았어요.';
+  const requests=[];
+  const firstResponse=Promise.withResolvers();
+  const {node,dispatch}=await setupView(async(path,options)=>{
+    if(path==='/api/context') return Response.json({dreamReports:true});
+    assert.equal(path,'/api/dream');
+    const input=JSON.parse(options.body);
+    requests.push(input.dream_text);
+    assert.equal(input.request_type,'initial');
+    if(requests.length===1) await firstResponse.promise;
+    if(requests.length===2) return Response.json({error:'timeout'},{status:504});
+    return Response.json({report:{
+      status:'ok',title:input.dream_text,summary:'꿈의 요약',symbols:[],life_areas:[],
+      scenario_interpretations:Array.from({length:5},(_,index)=>({
+        scenario:`상황 ${index+1}`,interpretation:`세부 해몽 ${index+1}`
+      }))
+    }});
+  },'ko');
+  assert.match(node('#content').innerHTML,/🌙 당신의 꿈 이야기는 몽몽술사가 소중히 다루며, 해몽을 위해서만 사용해요\./);
+  const submit=()=>dispatch('submit',{id:'dream-form',querySelector:node});
+  await dispatch('input',{id:'dream',value:first});
+  const pending=submit();
+  try {
+    assert.equal(node('#dream-ritual').hidden,false);
+    assert.equal(node('button[type="submit"]').disabled,true);
+    await submit();
+    assert.deepEqual(requests,[first]);
+  } finally {
+    firstResponse.resolve();
+    await pending;
+  }
+  assert.equal(node('#dream-ritual').hidden,true);
+  assert.equal(location.hash,'#result');
+  for (let index=1;index<=5;index++) {
+    assert.match(node('#content').innerHTML,new RegExp(`세부 해몽 ${index}`));
+  }
+  await dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'new-dream'}}:null});
+  await dispatch('input',{id:'dream',value:second});
+  await submit();
+  assert.equal(location.hash,'#home');
+  assert.match(node('#dream-error').textContent,/작성한 꿈 내용은 그대로예요/);
+  assert.equal(node('#dream-ritual').hidden,true);
+  assert.equal(node('button[type="submit"]').disabled,false);
+  await submit();
+  assert.equal(location.hash,'#result');
+  assert.match(node('#content').innerHTML,/구름 사이를 날았어요/);
+  assert.deepEqual(requests,[first,second,second]);
 });

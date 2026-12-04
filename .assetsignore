@@ -8,5 +8,6 @@
 !/app/
 !/app/*.js
 !/app/*.css
+!/app/mongmong-sleeping.png
 !/app/locales/
 !/app/locales/*.js

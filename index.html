@@ -3,9 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0c0c19">
+  <meta name="theme-color" content="#090b14">
+  <link rel="manifest" href="/manifest-ko.webmanifest">
+  <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="몽몽이에서 회원가입 없이 꿈을 입력하고 예시 해몽을 확인해 보세요.">
   <title>몽몽이 | 당신의 밤이 남긴 이야기</title>
+  <script>
+  (() => {
+    const html = document.documentElement;
+    const home = !location.hash || location.hash === "#home";
+    let preferred;
+    try { preferred = localStorage.getItem("mongmongi.language"); } catch {}
+    const browser = navigator.language?.toLowerCase().split("-")[0];
+    const language = ["ko", "en"].includes(preferred) ? preferred : browser;
+    if (!home && !(location.pathname === "/" && language === "ko")) return;
+
+    const finish = () => {
+      clearTimeout(deadline);
+      html.removeAttribute("data-startup");
+      window.removeEventListener("error", finish);
+      document.removeEventListener("DOMContentLoaded", finish);
+    };
+    const deadline = setTimeout(finish, 5000);
+    window.mongmongStartupDone = finish;
+    window.addEventListener("error", finish);
+    if (location.pathname === "/" && language === "ko") {
+      html.setAttribute("data-startup", "redirect");
+      location.replace("/ko/" + location.search + location.hash);
+      return;
+    }
+    html.setAttribute("data-startup", "loading");
+    document.addEventListener("DOMContentLoaded", finish, {once:true});
+  })();
+  </script>
   <!-- AdSense 승인 후 게시자 ID와 광고 단위 ID를 적용하세요. 광고 자리: .ad-slot -->
   <style>
   
@@ -135,6 +166,13 @@ textarea::placeholder,input::placeholder{color:#9f98b5}
 .studio .primary,.download{justify-self:start}
 .dream-image{width:100%;border-radius:12px}
 dialog{position:fixed;inset:0;margin:auto;max-width:min(460px,calc(100% - 32px));padding:21px;border:1px solid #61507f;border-radius:17px;background:#201a32;color:var(--ink);box-shadow:0 15px 65px #000a}
+.app-install{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-block:24px;padding:20px}
+.app-install[hidden]{display:none}
+.app-install h2{font-size:1.3rem}
+.app-install p{color:var(--muted)}
+.app-install .actions{margin:0}
+#app-install-guide li{margin-block:10px;padding-inline-start:4px}
+.app-install-icon{display:inline-block;width:1.8em;color:#cab2fa;font-weight:bold}
 dialog::backdrop{background:#080711bd;backdrop-filter:blur(4px)}
 .dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .dialog-heading h2{font-weight:750;font-size:21px}
@@ -187,42 +225,64 @@ dialog .actions{justify-content:flex-end}
 </script>
 </template>
 <link rel="stylesheet" href="/app/global.css">
+<link rel="stylesheet" href="/app/stitch.css">
 </head>
 <body>
+  <div class="startup-splash" aria-hidden="true">
+    <div class="startup-art"><img src="/mongmongi-mascot.webp" alt=""><span>✦</span><span>✧</span><span>✦</span></div>
+    <strong>몽몽이</strong>
+    <span class="startup-wordmark" lang="en">MONGMONG AI</span>
+    <p><!-- startup-title -->꿈과 현실이 만나는 순간</p>
+    <small><!-- startup-status -->꿈의 세계를 준비하고 있어요…</small>
+  </div>
   <div class="shell">
     <header class="topbar"><div class="top-inner">
-      <a class="brand" href="#home" aria-label="몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
-      <nav class="navigation" aria-label="주 메뉴" id="navigation">
-        <a href="#home">꿈 해몽</a><a href="#dictionary">꿈 사전</a>
+      <a class="brand" href="#home" aria-label="<!-- brand-label -->몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
+      <nav class="navigation" aria-label="<!-- navigation-label -->주 메뉴" id="navigation">
+        <!-- static-navigation --><a href="#home">꿈 해몽</a><a href="#dictionary">꿈 사전</a>
       </nav>
       <div class="top-controls">
-        <button class="language-toggle" type="button" data-action="language" lang="en">English</button>
-        <button class="icon-button menu-toggle" id="menu-toggle" aria-label="메뉴 열기" aria-expanded="false">☰</button>
+        <a class="language-toggle" data-action="language" href="/en/" lang="en">English</a>
+        <button class="icon-button menu-toggle" id="menu-toggle" aria-label="<!-- menu-label -->메뉴 열기" aria-expanded="false" hidden>☰</button>
       </div>
     </div></header>
     <main id="content" class="home" tabindex="-1">
+      <!-- static-home -->
       <div class="hero-art"></div>
       <section class="hero site-width">
         <img class="hero-mascot" src="/mongmongi-mascot.webp" alt="">
-        <h1>당신의 밤이 남긴 <em>이야기</em></h1>
-        <p>몽몽이와 함께 꿈속 장면과 감정을 살펴보세요.</p>
+        <h1>당신의 꿈에는 어떤 이야기가<br><em>숨어 있을까요?</em></h1>
       </section>
-      <!-- static-content -->
+      <!-- /static-home -->
     </main>
-    <footer class="footer"><div class="site-width spread"><span><span data-brand-name>몽몽이</span> <b>MONGMONG AI</b></span><div class="footer-right"><p>회원가입 없이 이용하는 예시 꿈 해몽</p><button class="text-button legacy-delete" data-action="clear-legacy">이전 저장 기록 삭제</button></div></div></footer>
+    <section class="site-width panel app-install" id="app-install" aria-labelledby="app-install-title" hidden></section>
+    <footer class="footer"><div class="site-width spread"><span><span data-brand-name>몽몽이</span> <b>MONGMONG AI</b></span><div class="footer-right"><p><!-- footer-description -->회원가입 없이 이용하는 꿈 해몽</p><button class="text-button legacy-delete" data-action="clear-legacy" hidden>이전 저장 기록 삭제</button><!-- static-legal --></div></div></footer>
   </div>
+  <div class="ritual" id="dream-ritual" role="status" hidden>
+    <div class="ritual-stage" aria-hidden="true"><img src="/mongmongi-mascot.webp" alt=""><span>✦</span><span>☾</span><span>✧</span></div>
+    <strong id="ritual-title"></strong>
+    <p id="ritual-message"></p>
+  </div>
+  <dialog id="app-install-guide" aria-labelledby="app-install-guide-title"></dialog>
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
   <div class="toast" id="toast" role="status" hidden></div>
-  <script src="/words/index.js"></script>
-  <script src="/word-index.js"></script>
+  <div id="turnstile-host" hidden></div>
+  <script src="/words/index.js" defer></script>
+  <script src="/word-index.js" defer></script>
   <script type="module">
 import {initialLanguage, metadata, analytics, installGlobal} from '/app/global.js';
+import {siteOrigin} from '/app/site.js';
+import {setupInstall} from '/app/install.js';
+import {symbolSlug} from '/app/dictionary-links.js';
+import {homeHero,serviceIntroduction} from '/app/home.js';
+import {articles} from '/app/locales/symbol-pages.js';
 import legacyKo from '/app/locales/legacy-ko.js';
 import legacyEn from '/app/locales/legacy-en.js';
 import {symbols, englishSymbols, categories, moods, englishByKorean, koreanByEnglish, moodNames, categoryNames} from '/app/locales/symbol-data.js';
 import {interpretKorean, interpretEnglish, followupKorean, followupEnglish} from '/app/locales/readings.js';
 const languageKey="mongmongi.language";
 let language=initialLanguage();
+const updateInstall=setupInstall();
 const t=(ko,en)=>language==="en"?en:ko;
 const legacy=key=>t(legacyKo,legacyEn)[key];
 const currentSymbols=()=>t(symbols,englishSymbols);
@@ -233,7 +293,7 @@ const moodLabel=name=>t(name,moodNames[name]);
 const key="dream-gyeol.records.v1";
 const pages=["home","dictionary","result","lottery","info","demo","hall","admin"];
 const state={dream:"",moods:[],active:null,search:"",category:"전체",shown:24,answers:[],recognition:null,
- wordMode:false,wordInitial:0,wordAnimals:false,wordPage:0,selectedWord:""};
+ wordMode:false,wordInitial:0,wordAnimals:false,wordPage:0,selectedWord:"",generating:false};
 let wordSearchTimer;
 const root=document.querySelector("#content");
 const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -252,6 +312,7 @@ function details(items){return `<dl class="details">${items.map(([name,text])=>`
 function renderChrome(){
  document.documentElement.lang=language;
  metadata(language);
+ updateInstall(language);
  document.querySelector('.footer-right .global-links')?.remove();
  document.querySelector('.footer-right').insertAdjacentHTML('beforeend',globalUi.legal());
  document.title=globalUi.copy('title');
@@ -263,9 +324,12 @@ function renderChrome(){
  nav.innerHTML=globalUi.navigation();
  document.querySelector(".footer-right p").textContent=globalUi.development&&globalUi.flags.interpretation?legacy("text7"):globalUi.copy("aboutBody");
  document.querySelector(".legacy-delete").textContent=legacy("text8");
+ document.querySelector(".legacy-delete").hidden=false;
  const toggle=document.querySelector('[data-action="language"]');
  toggle.hidden=!globalUi.flags.languages || !globalUi.otherLanguage();
  toggle.lang=legacy("text9");
+ toggle.href="/"+globalUi.otherLanguage()+"/";
+ document.querySelector("#menu-toggle").hidden=false;
  toggle.textContent=legacy("text10");
 }
 function render(){
@@ -276,9 +340,9 @@ function render(){
  menu.setAttribute("aria-label",legacy("text11"));
  menu.textContent="☰";
  document.querySelectorAll(".navigation a").forEach(a=>a.setAttribute("aria-current",a.hash==="#"+view?"page":"false"));
- root.className=view==="home"?"home":"inner";
- if(view==="lottery" || view==="info"){
-  root.innerHTML=view==="lottery"?globalUi.lottery():globalUi.info();
+ root.className=view==="home"?"home":"inner view-"+view;
+ if(view==="lottery" || view==="hall" || view==="info"){
+  root.innerHTML=view==="info"?globalUi.info():globalUi.hall();
   return;
  }
  if(view==="demo"){
@@ -287,12 +351,11 @@ function render(){
   root.innerHTML=globalUi.demo(examples.map((symbol,index)=>chip(esc(symbol.name),`data-action="demo-example" data-index="${index}"`)).join(""));
   return;
  }
- if(view==="admin" || view==="hall"){
-  root.innerHTML=globalUi.development&&(view==="admin"||globalUi.flags.hall)?globalUi[view]():"";
-  if(!root.innerHTML){history.replaceState(null,"","#home");render()}
+ if(view==="admin"){
+  root.innerHTML=globalUi.admin();
   return;
  }
- if(view==="home")root.innerHTML=`<div class="hero-art"></div><section class="hero site-width"><img class="hero-mascot" src="/mongmongi-mascot.webp" alt="${legacy("text12")}"><div class="kicker">✦ ${legacy("text13")}</div><h1>${legacy("text14")}<br>${legacy("text15")}</h1><p>${legacy("text16")}<br>${legacy("text17")}</p></section><div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit">✦ ${legacy("text26")}</button><p class="composer-note">♧ ${globalUi.liveReports()?globalUi.copy("livePrivacy"):legacy("text27")}</p></form>${globalUi.lottery()}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
+ if(view==="home")root.innerHTML=`${homeHero(t,t(legacyKo,legacyEn))}<div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset><button class="primary w-full" type="submit"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button><p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form><section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>${serviceIntroduction(t)}`;
  if(view==="home"&&!globalUi.flags.interpretation){
   const form=root.querySelector("#dream-form");
   const submit=form.querySelector('button[type="submit"]');
@@ -302,10 +365,20 @@ function render(){
   root.querySelector(".popular")?.remove();
  }
  if(view==="result"){const a=globalUi.flags.interpretation?state.active:null;if(!a){root.innerHTML=intro(legacy("text30"),legacy("text31"))+`<button class="primary" data-action="goto" data-view="home">${legacy("text32")}</button>`;return}
- const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),a.source==="live"?globalUi.copy("reportNotice"):legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p><div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+(r.areas.length?panel(legacy("text41"),details(r.areas)):"")+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),a.source==="live"?globalUi.livePrivacy():globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="goto" data-view="home">${legacy("text43")}</button><button class="secondary" data-action="share">${legacy("text44")}</button></div>${globalUi.ads("result")}`; }
+ if(a.source==="live"&&a.report.status!=="ok"){
+  root.innerHTML=intro(globalUi.copy("articleTitle"),"")+panel(globalUi.copy("articleTitle"),
+   `<p>${esc(a.report.notice||a.report.summary||a.report.daily_message||globalUi.copy("aiRefused"))}</p>`)+
+   `<button class="secondary" data-action="edit">${legacy("text33")}</button>`;
+  return;
+ }
+ const r=a.result;root.innerHTML=`<button class="text-button back" data-action="edit">‹ ${legacy("text33")}</button>`+intro(esc(globalUi.title(a)),a.source==="live"?globalUi.copy("reportNotice"):legacy("text34"))+`<div class="result-grid">`+panel(legacy("text35"),`<p class="preserve">${esc(r.summary)}</p>${a.report?.dream_type?`<p>${esc(a.report.dream_type)}</p>`:""}<div class="chips">${a.input.moods.map(m=>`<span class="chip">${esc(moodLabel(m))}</span>`).join("")}</div>`)+panel(legacy("text36"),`<p>${esc(r.overview)}</p>`)+panel(legacy("text37"),r.elements.length?details(r.elements.map(x=>[x.name,x.description])):legacy("text38"))+`<div class="split">`+panel(legacy("text39"),`<p>${esc(r.traditional)}</p>`)+panel(legacy("text40"),`<p>${esc(r.psychological)}</p>`)+`</div>`+(a.report?.scenario_interpretations.length?panel(globalUi.copy("scenarios"),details(a.report.scenario_interpretations.map(item=>[item.scenario,item.interpretation]))):"")+(r.areas.length?panel(legacy("text41"),details(r.areas)):"")+panel(legacy("text42"),`<p class="message">${esc(r.message)}</p>`)+(a.report?.disclaimer?`<p>${esc(a.report.disclaimer)}</p>`:"")+(a.report?.notice?`<p>${esc(a.report.notice)}</p>`:"")+globalUi.lucky(a)+globalUi.question(a)+panel(globalUi.copy("privacy"),a.source==="live"?globalUi.livePrivacy():globalUi.consent(a))+`</div><div class="actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button><button class="secondary" data-action="share">${legacy("text44")}</button></div>${globalUi.ads("result")}`; }
  if(view==="dictionary") {
   root.innerHTML=intro(legacy("text45"),legacy("text46"))+`
    <label class="search">⌕ <input type="search" id="symbol-search" aria-label="${legacy("text47")}" value="${esc(state.search)}" placeholder="${legacy("text48")}"></label>
+   <section class="dictionary-popular" id="dictionary-popular">
+    <h2>${t("인기 꿈 해몽","Popular dream meanings")}</h2>
+    <ul>${["dog","water","teeth"].map((slug,index)=>`<li><a class="panel" href="/${language}/dictionary/${slug}/"><span aria-hidden="true">${["✧","≈","✦"][index]}</span><strong>${esc(articles[slug][language==="ko"?0:1][0])}</strong></a></li>`).join("")}</ul>
+   </section>
    <div class="word-scope" aria-label="${legacy("text49")}">
     <button class="chip" data-action="word-mode" data-mode="symbols">${legacy("text50")}</button>
     <button class="chip" data-action="word-mode" data-mode="all">${legacy("text51")}
@@ -339,6 +412,7 @@ function renderDictionary(){
  const q=state.search.trim().normalize("NFC").toLocaleLowerCase("ko-KR");
  const showSymbols=!state.wordMode;
  document.querySelector("#symbol-section").hidden=!showSymbols;
+ document.querySelector("#dictionary-popular").hidden=!showSymbols||Boolean(q)||state.category!=="전체";
  for(const button of document.querySelectorAll('[data-action="word-mode"]')) {
   button.setAttribute("aria-pressed", (button.dataset.mode==="all")===state.wordMode);
  }
@@ -346,7 +420,7 @@ function renderDictionary(){
  const filtered=entries.filter(s=>(state.category==="전체"||s.category===state.category)&&(!q||(s.name+" "+s.aliases).toLocaleLowerCase("ko-KR").includes(q)));
  document.querySelector("#dictionary-categories").innerHTML=categories.map(category=>chip(esc(t(category,categoryNames[category])),`data-action="category" data-name="${esc(category)}" aria-pressed="${state.category===category}"`)).join("");
  document.querySelector("#dictionary-count").textContent=t(formatCount(filtered.length)+"개의 상징 해몽",formatCount(filtered.length)+" symbol interpretations");
- document.querySelector("#dictionary-list").innerHTML=filtered.slice(0,state.shown).map(s=>panel(esc(s.mark)+" "+esc(s.name),`<p>${esc(s.description)}</p><button class="text-button" data-action="sample" data-index="${entries.indexOf(s)}">${legacy("text56")} ›</button>`)).join("")||`<div class="empty">${legacy("text57")}</div>`;
+ document.querySelector("#dictionary-list").innerHTML=filtered.slice(0,state.shown).map(s=>panel(esc(s.mark)+" "+esc(s.name),`<p>${esc(s.description)}</p><a class="text-button" href="/${language}/dictionary/${encodeURIComponent(symbolSlug(s))}/">${t("상세 해몽 보기","Read the dream meaning")} ›</a><button class="text-button" data-action="sample" data-index="${entries.indexOf(s)}">${legacy("text56")} ›</button>`)).join("")||`<div class="empty">${legacy("text57")}</div>`;
  document.querySelector("#dictionary-more").innerHTML=filtered.length>state.shown?`<button class="secondary more-button" data-action="more">${t(`더 보기 (${filtered.length-state.shown}개 남음)`,`Show more (${filtered.length-state.shown} remaining)`)}</button>`:"";
  clearTimeout(wordSearchTimer);
  const section=document.querySelector("#word-section");
@@ -396,27 +470,73 @@ document.addEventListener("input",event=>{
  if(event.target.id==="dream"){state.dream=event.target.value;document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale());document.querySelector("#dream-error").hidden=true}
  if(event.target.id==="symbol-search"){state.search=event.target.value;state.shown=24;state.wordPage=0;renderDictionary()}
 });
+function showDreamError(message){
+ const error=document.querySelector("#dream-error");
+ error.textContent=message;
+ error.hidden=false;
+}
+function beginRitual(){
+ const ritual=document.querySelector("#dream-ritual");
+ const status=document.querySelector("#ritual-message");
+ const messages=[
+  ["꿈속 장면을 살펴보고 있어요.","Looking at the scenes in your dream."],
+  ["마음에 남은 감정과 상징을 읽고 있어요.","Reading the feelings and symbols that stood out."],
+  ["해몽을 정리하고 있어요.","Putting your interpretation together."]
+ ];
+ let index=0;
+ const update=()=>{status.textContent=t(...messages[index++%messages.length]);};
+ document.querySelector("#ritual-title").textContent=t("수리수리 몽몽…","Mongmong is working magic…");
+ ritual.hidden=false;
+ update();
+ const timer=setInterval(update,2500);
+ return ()=>{
+  clearInterval(timer);
+  ritual.hidden=true;
+ };
+}
+function updateDreamSubmit(form){
+ const submit=form?.querySelector('button[type="submit"]');
+ if(!submit)return;
+ submit.disabled=state.generating||!globalUi.flags.interpretation;
+ submit.textContent=state.generating?globalUi.copy("aiLoading"):
+  globalUi.flags.interpretation?"✦ "+legacy("text26"):globalUi.copy("aiComingSoon");
+}
 document.addEventListener("submit",async event=>{
  if(event.target.id!=="dream-form")return;
  event.preventDefault();
  if(!globalUi.flags.interpretation || state.generating)return;
- if(event.target.id==="dream-form"){
-  const text=state.dream.trim();if(!text){document.querySelector("#dream-error").hidden=false;document.querySelector("#dream").focus();return}
-  const input={text:text.slice(0,globalUi.settings.maxInput),moods:[...state.moods],word:state.selectedWord};
-  state.generating=true;
-  const submit=event.target.querySelector('button[type="submit"]');
-  const label=submit.textContent;
-  submit.disabled=true;
-  submit.textContent=globalUi.copy("aiLoading");
-  try {const session=await globalUi.initial(input);if(location.hash==="#home"||!location.hash){state.active=session;state.answers=[];navigate("result")}}
-  catch(error) {notice(globalUi.copy(error.message==="busy"?"aiBusy":error.message==="refused"?"aiRefused":"aiFirstError"))}
-  finally {state.generating=false;submit.disabled=false;submit.textContent=label}
+ const form=event.target;
+ const text=state.dream.trim();
+ if(!text){
+  showDreamError(legacy("text23"));
+  document.querySelector("#dream").focus();
+  return;
+ }
+ const input={text:text.slice(0,globalUi.settings.maxInput),moods:[...state.moods],word:state.selectedWord};
+ state.generating=true;
+ document.querySelector("#dream-error").hidden=true;
+ updateDreamSubmit(form);
+ const endRitual=beginRitual();
+ try {
+  const session=await globalUi.initial(input);
+  if(location.hash==="#home"||!location.hash){
+   state.active=session;
+   state.answers=[];
+   navigate("result");
+  }
+ } catch(error) {
+  const message=globalUi.dreamError(error);
+  if(location.hash==="#home"||!location.hash)showDreamError(globalUi.copy(message));
+ } finally {
+  endRitual();
+  state.generating=false;
+  if(location.hash==="#home"||!location.hash)updateDreamSubmit(root.querySelector("#dream-form"));
  }
 });
 document.addEventListener("click",async event=>{
  const button=event.target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action;
- if(action==="language"){const other=globalUi.otherLanguage();if(other)changeLanguage(other,true)}
+ if(action==="language"){event.preventDefault();const other=globalUi.otherLanguage();if(other)changeLanguage(other,true)}
  if(action==="goto")navigate(button.dataset.view);
  if(action==="category"){state.category=button.dataset.name;state.shown=24;renderDictionary()}
  if(action==="more"){state.shown+=24;renderDictionary()}
@@ -464,6 +584,11 @@ document.addEventListener("click",async event=>{
   else document.querySelector("#dream").focus();
  }
  if(action==="mood"){const name=button.dataset.name;state.moods=state.moods.includes(name)?state.moods.filter(x=>x!==name):[...state.moods,name];button.setAttribute("aria-pressed",state.moods.includes(name))}
+ if(action==="new-dream"){
+  Object.assign(state,{active:null,dream:"",selectedWord:"",moods:[],answers:[]});
+  navigate("home");
+  document.querySelector("#dream").focus();
+ }
  if(action==="edit"){state.dream=state.active.input.text;state.selectedWord=state.active.input.word;state.moods=[...state.active.input.moods];navigate("home")}
  if(action==="close")document.querySelector("#modal").close();
  if(action==="share"&&state.active){
@@ -471,7 +596,8 @@ document.addEventListener("click",async event=>{
   const title=source==="live"?result.title:legacy("text74");
   const sections=[[legacy("text36"),result.overview],[legacy("text39"),result.traditional],[legacy("text40"),result.psychological],[legacy("text42"),result.message]];
   const text=[title,...sections.map(([heading,body])=>heading+"\n"+body)].join("\n\n");
-  try {if(navigator.share)await navigator.share({title,text});else{await navigator.clipboard.writeText(text);notice(globalUi.copy("reportCopied"))}}
+  const url=siteOrigin+"/"+language+"/";
+  try {if(navigator.share)await navigator.share({title,text,url});else{await navigator.clipboard.writeText(text+"\n\n"+url);notice(globalUi.copy("reportCopied"))}}
   catch(error){if(error.name!=="AbortError")notice(legacy("text76"))}
  }
  if(action==="voice"){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){notice(legacy("text77"));return}modal(legacy("text78"),`<p>${legacy("text79")}</p><div class="actions"><button class="secondary" data-action="close">${legacy("text70")}</button><button class="primary" data-action="voice-start">${legacy("text80")}</button></div>`)}
@@ -496,6 +622,7 @@ function changeLanguage(code, manual) {
 const globalUi=installGlobal({getLanguage:()=>language,changeLanguage,root,renderChrome,render,state,esc,panel,modal,notice,navigate,interpret,followup});
 renderChrome();
 render();
+window.mongmongStartupDone?.();
 analytics();
 
   </script>

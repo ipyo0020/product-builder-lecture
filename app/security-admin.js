@@ -1,0 +1,46 @@
+const fields={
+  daily_requests:1000000,daily_microusd:1000000000,dream_session_minute:120,dream_ip_minute:3000,
+  ad_session_ten_minutes:60,ad_ip_ten_minutes:2000
+};
+
+export function securityAdmin(copy,panel) {
+  return panel(copy('securityAdmin'),`<form id="security-admin" class="global-admin">
+    <label>${copy('securitySecret')} <input name="secret" type="password" autocomplete="off" required></label>
+    <button class="secondary" type="submit" value="load">${copy('securityLoad')}</button>
+    <fieldset disabled>
+      ${Object.entries(fields).map(([field,max])=>`<label>${copy('security_'+field)} <input
+        name="${field}" type="number" min="0" max="${field==='daily_microusd'?max/1000000:max}" step="${field==='daily_microusd'?0.000001:1}" required></label>`).join('')}
+      <button class="primary" type="submit" value="save">${copy('securitySave')}</button>
+    </fieldset><p role="status"></p></form>`);
+}
+
+export async function updateSecurityAdmin(event,copy) {
+  event.preventDefault();
+  const form=event.target;
+  const secret=form.elements.secret.value;
+  const status=form.querySelector('[role="status"]');
+  const fieldset=form.querySelector('fieldset');
+  const saving=event.submitter?.value==='save';
+  const settings=Object.fromEntries(Object.keys(fields).map(key=>[key,key==='daily_microusd'?Math.round(form.elements[key].valueAsNumber*1000000):form.elements[key].valueAsNumber]));
+  const button=event.submitter;
+  if (button) button.disabled=true;
+  try {
+    const response=await fetch('/api/security',{
+      method:saving?'PUT':'GET',
+      headers:{Authorization:'Bearer '+secret,...(saving?{'Content-Type':'application/json'}:{})},
+      body:saving?JSON.stringify(settings):undefined,signal:AbortSignal.timeout(8500)
+    });
+    if (!response.ok) throw Error('unavailable');
+    const result=await response.json();
+    for (const key of Object.keys(fields)) form.elements[key].value=key==='daily_microusd'?result.settings[key]/1000000:result.settings[key];
+    fieldset.disabled=false;
+    const signals=result.signals.reduce((total,item)=>total+item.hits,0);
+    status.textContent=copy('securityUsage').replace('{day}',result.day)
+      .replace('{requests}',result.usage.requests).replace('{usd}',(result.usage.microusd/1000000).toFixed(4))
+      .replace('{signals}',signals);
+  } catch {
+    status.textContent=copy('securityUnavailable');
+  } finally {
+    if (button) button.disabled=false;
+  }
+}
