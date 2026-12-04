@@ -633,7 +633,7 @@ setupSharing({
   if(!active)return null;
   if(active.source==="live"){
    const {title,dream_type,summary,locale}=active.report;
-   return {report:{title,dream_type,summary,locale},createdAt:active.createdAt};
+   return {report:{title,dream_type,summary,locale},createdAt:active.createdAt,lucky:globalUi.shareLucky(active)};
   }
   const {title,summary}=active.result;
   return {result:{title,summary},createdAt:active.createdAt};

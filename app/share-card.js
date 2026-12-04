@@ -1,6 +1,7 @@
 import {drawCard} from './share-card-art.js';
 import {cardThemes,recommendCardTheme} from './share-card-themes.js';
 import {shareIcon} from './share-icons.js';
+import {games,ruleFor,validNumbers} from './lottery.js';
 
 const formats = {square:[1080,'1:1'],feed:[1350,'4:5'],story:[1920,'9:16']};
 const copy = {
@@ -9,6 +10,7 @@ const copy = {
     brand:'몽몽이', close:'닫기', label:'오늘의 꿈 카드', preview:'미리보기', cardPreview:'꿈 해몽 공유 카드 미리보기',
     language:'카드 언어', theme:'카드 컬러 테마', fixed:'해몽 분류는 그대로 유지됩니다', recommended:'추천',
     ratio:'이미지 비율 선택', square:'정사각형', feed:'인스타 피드', story:'스토리',
+    lucky:'행운 번호', includeLucky:'행운 번호 포함', luckyHelp:'공개된 번호를 저장·공유할 이미지에 표시합니다.',
     summary:'핵심 해몽 요약 포함', summaryHelp:'선택하면 카드에 요약이 표시됩니다.', included:'포함됨', excluded:'제외됨',
     save:'고화질 이미지 저장', share:'기본 공유', instagram:'인스타그램', kakao:'카카오톡', threads:'Threads',
     facebook:'Facebook', x:'X', link:'링크 복사', more:'더보기', less:'접기',
@@ -26,6 +28,7 @@ const copy = {
     brand:'Mongmong', close:'Close', label:'TODAY’S DREAM CARD', preview:'Preview', cardPreview:'Dream share card preview',
     language:'Card language', theme:'Card color theme', fixed:'Your dream classification stays the same', recommended:'Suggested',
     ratio:'Image aspect ratio', square:'Square', feed:'Instagram feed', story:'Story',
+    lucky:'Lucky numbers', includeLucky:'Include lucky numbers', luckyHelp:'Show the revealed numbers on the saved or shared image.',
     summary:'Include reading summary', summaryHelp:'Turn this on to display the summary on the card.', included:'Included', excluded:'Excluded',
     save:'Save high-resolution PNG', share:'Device share', instagram:'Instagram', kakao:'KakaoTalk', threads:'Threads',
     facebook:'Facebook', x:'X', link:'Copy link', more:'More', less:'Less',
@@ -76,6 +79,14 @@ function formatDate(value,language){
     new Intl.DateTimeFormat(language==='ko'?'ko-KR':'en-US',{year:'numeric',month:'short',day:'numeric'}).format(date):'';
 }
 
+function validatedLucky(value){
+  if(!value || !Object.hasOwn(games,value.game))return null;
+  const rule=ruleFor(games[value.game]);
+  if(!validNumbers(value.numbers,rule.count,rule.max))return null;
+  if(rule.special==='ball'? !validNumbers([value.special],1,rule.specialMax) : value.special!==null)return null;
+  return {game:value.game,numbers:[...value.numbers],special:value.special};
+}
+
 export function openShareCard({language,result,instagram=false,onSave=()=>{},onShare=()=>{},sharePublicLink=()=>{}}){
   if(document.querySelector('.share-card-dialog[open]')) return;
   if(!result) return;
@@ -87,6 +98,8 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
   let aspect='feed';
   let cardLanguage=result.language==='ko'||result.language==='en'?result.language:uiLanguage;
   let includeSummary=false;
+  let includeLucky=false;
+  const lucky=validatedLucky(result.lucky);
 
   const dialog=document.createElement('dialog');
   dialog.className='share-card-dialog';
@@ -133,6 +146,10 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
             <div><h2 id="card-summary-label">${text.summary}</h2><p>${text.summaryHelp}</p></div>
             <button type="button" data-card-summary-toggle aria-labelledby="card-summary-label" aria-pressed="false">${text.excluded}</button>
           </section>
+          ${lucky?`<section class="share-card-section share-card-toggle">
+            <div><h2 id="card-lucky-label">${text.includeLucky}</h2><p>${text.luckyHelp}</p></div>
+            <button type="button" data-card-lucky-toggle aria-labelledby="card-lucky-label" aria-pressed="false">${text.excluded}</button>
+          </section>`:''}
           <details class="share-card-edit">
             <summary>${text.edits}</summary>
             <p>${text.original}</p>
@@ -168,6 +185,7 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
   const native=query('.share-card-share');
   const instagramButton=query('[data-card-instagram]');
   const toggle=query('[data-card-summary-toggle]');
+  const luckyToggle=query('[data-card-lucky-toggle]');
   const actions=query('[data-share-block]');
   const more=query('[data-card-more]');
   const moreActions=query('.share-card-more');
@@ -193,8 +211,13 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
     const [height,ratio]=formats[aspect];
     query('[data-card-spec]').textContent=`${text.preview} · 1080×${height} (${ratio} ${text[aspect]})`;
     actions.dataset.shareLanguage=cardLanguage;
+    canvas.dataset.cardAspect=aspect;
     toggle.textContent=includeSummary?text.included:text.excluded;
     toggle.setAttribute('aria-pressed',String(includeSummary));
+    if(luckyToggle){
+      luckyToggle.textContent=includeLucky?text.included:text.excluded;
+      luckyToggle.setAttribute('aria-pressed',String(includeLucky));
+    }
     for(const [selector,key,value] of [
       ['[data-card-theme]','cardTheme',theme],['[data-card-ratio]','cardRatio',aspect],
       ['[data-card-language]','cardLanguage',cardLanguage]
@@ -206,7 +229,8 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
       drawCard(canvas,height,{
         title:title.value.trim(),type:classification,
         summary:includeSummary?summary.value.trim():'',
-        date:formatDate(result.createdAt,cardLanguage)
+        date:formatDate(result.createdAt,cardLanguage),
+        lucky:includeLucky?lucky:null
       },copy[cardLanguage],mascot,{...cardThemes[theme],id:theme});
     } catch {
       announce(text.error);
@@ -255,6 +279,10 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
   });
   toggle.addEventListener('click',()=>{
     includeSummary=!includeSummary;
+    renderPreview();
+  });
+  luckyToggle?.addEventListener('click',()=>{
+    includeLucky=!includeLucky;
     renderPreview();
   });
   for(const field of [title,summary])field.addEventListener('input',renderPreview);

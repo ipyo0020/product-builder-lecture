@@ -6,6 +6,8 @@ async function setupView(fetcher,language='en'){
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   let code=html.split('<script type="module">')[1].split('</script>')[0];
   code=code.replaceAll(/'(\/app\/[^']+)'/g,(_,path)=>JSON.stringify(new URL('..'+path,import.meta.url).href));
+  code=code.replace('import {shareControls,setupSharing}', 'import {shareControls,setupSharing as attachSharing}');
+  code+='\nfunction setupSharing(config){window.testSharing=config;attachSharing(config);}';
   const nodes=new Map();
   const handlers=new Map();
   const node=selector=>{
@@ -25,9 +27,9 @@ async function setupView(fetcher,language='en'){
   const dispatch=async (event,target)=>{
     for(const listener of handlers.get(event)??[]) await listener({target,preventDefault(){}});
   };
-  await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')+'#'+language);
+  await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')+'#'+crypto.randomUUID());
   await new Promise(resolve=>setImmediate(resolve));
-  return {node,dispatch};
+  return {node,dispatch,cardResult:window.testSharing.getResult};
 }
 
 test('browser entry module renders development home, creates a result, and keeps a cancelled question',async()=>{
@@ -174,4 +176,49 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
   assert.match(node('#content').innerHTML,/mongmongi-mascot\.webp/);
   assert.match(node('#content').innerHTML,/꿈 이야기나 꿈에 나온 상징을 알려주세요/);
   assert.doesNotMatch(node('#content').innerHTML,/Hidden report|result-grid|data-action=/);
+});
+
+test('only the active live result with a completed reveal provides numbers to the card',async t=>{
+  const reward=globalThis.mongmongReward;
+  globalThis.mongmongReward={show:async()=>{}};
+  t.after(()=>{
+    if(reward===undefined)delete globalThis.mongmongReward;
+    else globalThis.mongmongReward=reward;
+  });
+  let complete=false;
+  const numbers=[1,12,24,33,38,45];
+  const {node,dispatch,cardResult}=await setupView(async(path,options)=>{
+    if(path==='/api/context')return Response.json({dreamReports:true,dreamLucky:true});
+    if(path==='/api/hall/ad')return Response.json({permitId:'test-permit'});
+    assert.equal(path,'/api/dream');
+    const input=JSON.parse(options.body);
+    if(input.request_type==='lucky_numbers'){
+      assert.equal(input.receipt,'test-authorization-receipt');
+      return Response.json({report:{status:'ok',lucky_numbers:{
+        status:complete?'complete':'locked',game:'lotto645',main_numbers:numbers,special_numbers:[],explanations:[]
+      }}});
+    }
+    return Response.json({report:{
+      status:'ok',title:'The dream',locale:'en',summary:'Summary',symbols:[],life_areas:[],
+      scenario_interpretations:[],lucky_numbers:{status:'locked',main_numbers:numbers}
+    },hall:{receipt:'test-authorization-receipt',id:'test-hall-id'}});
+  });
+  const submit=async value=>{
+    await dispatch('input',{id:'dream',value});
+    await dispatch('submit',{id:'dream-form',querySelector:node});
+  };
+  const reveal=()=>dispatch('click',{closest:selector=>selector==='[data-global]'?
+    {dataset:{global:'generate-lucky'}}:null});
+  await submit('A dream about a sunflower');
+  assert.ok(cardResult().report);
+  assert.equal(cardResult().lucky,undefined);
+  await reveal();
+  assert.equal(cardResult().lucky,undefined);
+  complete=true;
+  await reveal();
+  assert.deepEqual(cardResult().lucky,{game:'lotto645',numbers,special:null});
+  assert.doesNotMatch(JSON.stringify(cardResult()),/authorization-receipt|test-hall-id|sunflower/);
+  await dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'new-dream'}}:null});
+  await submit('A different dream');
+  assert.equal(cardResult().lucky,undefined);
 });

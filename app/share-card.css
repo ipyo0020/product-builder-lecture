@@ -209,13 +209,12 @@
 }
 .share-card-preview canvas {
   display: block;
-  width: auto;
-  max-width: min(100%, 360px);
+  width: min(100%, 360px);
   height: auto;
-  max-height: 580px;
   border-radius: 19px;
   box-shadow: 0 10px 35px #0005;
 }
+.share-card-preview canvas[data-card-aspect="story"] { width: min(100%, 326px); }
 .share-card-options {
   display: grid;
   min-width: 0;
@@ -472,10 +471,10 @@
   }
   .share-card-preview-label { order: 1; }
   .share-card-preview canvas {
-    max-width: min(100%, 290px);
-    max-height: 485px;
+    width: min(100%, 290px);
     border-radius: 14px;
   }
+  .share-card-preview canvas[data-card-aspect="story"] { width: min(100%, 272px); }
   .share-card-options { gap: 24px; }
   .share-card-section,
   .share-card-actions {

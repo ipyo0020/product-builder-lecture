@@ -28,16 +28,21 @@ function mockCanvas(){
   };
   const dimensions=[];
   const canvas={
+    dataset:{},
     getContext:()=>context,
     toBlob(callback){
       dimensions.push([this.width,this.height]);
-      callback(new Blob(['mock PNG'],{type:'image/png'}));
+      const header=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,0,0,0,0,0]);
+      const view=new DataView(header.buffer);
+      view.setUint32(16,this.width);
+      view.setUint32(20,this.height);
+      callback(new Blob([header],{type:'image/png'}));
     }
   };
   return {canvas,dimensions,gradients,draws:()=>text,clear(){text=[];}};
 }
 
-function mockStudio(t,{files=true}={}){
+function mockStudio(t,{files=true,exposeLuckyToggle=false}={}){
   const art=mockCanvas();
   const names=['document','navigator','Image'];
   const previous=Object.fromEntries(names.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
@@ -55,6 +60,7 @@ function mockStudio(t,{files=true}={}){
   const groups=Object.fromEntries([
     ['cardTheme',Object.keys(cardThemes)],['cardRatio',['square','feed','story']],['cardLanguage',['ko','en']]
   ].map(([key,values])=>[key,Object.fromEntries(values.map(value=>[value,Object.assign(new Control(),{dataset:{[key]:value}})]))]));
+  if(exposeLuckyToggle)controls['[data-card-lucky-toggle]']=new Control();
   const dialog=Object.assign(new Control(),{
     querySelector:selector=>controls[selector],
     querySelectorAll:selector=>Object.values(groups[{
@@ -159,8 +165,10 @@ test('studio previews the actual result immediately and exports only the selecte
 
   ui.click('cardRatio','square');
   assert.equal(ui.canvas.height,1080);
+  assert.equal(ui.canvas.dataset.cardAspect,'square');
   ui.click('cardRatio','story');
   assert.equal(ui.canvas.height,1920);
+  assert.equal(ui.canvas.dataset.cardAspect,'story');
   assert.equal(ui.controls['.share-card-save'].disabled,true);
   await pause(90);
   assert.deepEqual(ui.dimensions.at(-1),[1080,1920]);
@@ -169,6 +177,8 @@ test('studio previews the actual result immediately and exports only the selecte
   await ui.controls['[data-card-instagram]'].trigger('click');
   assert.deepEqual(Object.keys(ui.shares[0]),['files']);
   assert.equal(ui.shares[0].files[0].type,'image/png');
+  const png=new DataView(await ui.shares[0].files[0].arrayBuffer());
+  assert.deepEqual([png.getUint32(16),png.getUint32(20)],[1080,1920]);
   assert.equal(ui.shares[0].files[0].name,'mongmong-story.png');
   assert.deepEqual(events,[['save','story'],['share','story','instagram']]);
   ui.controls['[data-card-more]'].trigger('click');
@@ -186,4 +196,58 @@ test('without file sharing Instagram gives save instructions and device share fa
   await ui.controls['.share-card-share'].trigger('click');
   assert.deepEqual(links,['en']);
   assert.deepEqual(ui.shares,[]);
+});
+
+test('the editor applies all three dimensions to the actual canvas and file export',async t=>{
+  const ui=mockStudio(t);
+  openShareCard({language:'en',result:{title:'A distinct dream',type:'Reflection'}});
+  for(const [aspect,height] of [['square',1080],['feed',1350],['story',1920]]){
+    await pause(100);
+    ui.click('cardRatio',aspect);
+    assert.equal(ui.canvas.dataset.cardAspect,aspect);
+    assert.deepEqual([ui.canvas.width,ui.canvas.height],[1080,height]);
+    await pause(100);
+    await ui.controls['.share-card-share'].trigger('click');
+    const file=ui.shares.at(-1).files[0];
+    const png=new DataView(await file.arrayBuffer());
+    assert.equal(file.name,'mongmong-'+aspect+'.png');
+    assert.deepEqual([png.getUint32(16),png.getUint32(20)],[1080,height]);
+  }
+});
+
+test('a revealed number set can be included, independently of aspect ratio or summary',async t=>{
+  const ui=mockStudio(t,{exposeLuckyToggle:true});
+  const lucky={game:'powerball',numbers:[5,14,22,31,69],special:25};
+  openShareCard({language:'ko',result:{title:'공유 제목',type:'표시될 해몽 분류',summary:'선택 가능한 요약',lucky}});
+  await pause(95);
+  assert.match(ui.dialog.innerHTML,/행운 번호 포함/);
+  const toggle=ui.controls['[data-card-lucky-toggle]'];
+  assert.equal(toggle.attributes.get('aria-pressed'),'false');
+  assert.ok(!ui.draws().some(entry=>entry.value==='69'));
+  toggle.trigger('click');
+  assert.equal(toggle.attributes.get('aria-pressed'),'true');
+  for(const aspect of ['square','feed','story']){
+    ui.clear();
+    ui.click('cardRatio',aspect);
+    const drawn=ui.draws();
+    const footer=drawn.find(entry=>entry.value==='mongmongai.com').y;
+    for(const number of [...lucky.numbers,lucky.special]){
+      assert.ok(drawn.some(entry=>entry.value===String(number) && entry.y<footer-30));
+    }
+    assert.ok(drawn.some(entry=>entry.value==='표시될 해몽 분류'));
+    assert.ok(!drawn.some(entry=>entry.value==='선택 가능한 요약'));
+  }
+  ui.clear();
+  toggle.trigger('click');
+  assert.ok(!ui.draws().some(entry=>entry.value==='69'));
+});
+
+test('the number option is absent without a reveal or when the numbers are invalid',async t=>{
+  const ui=mockStudio(t);
+  for(const lucky of [undefined,{game:'lotto645',numbers:[1,1,2,3,4,5],special:null}]){
+    openShareCard({language:'en',result:{title:'A dream',lucky}});
+    await pause(95);
+    assert.doesNotMatch(ui.dialog.innerHTML,/data-card-lucky-toggle/);
+    ui.dialog.trigger('close');
+  }
 });

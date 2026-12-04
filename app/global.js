@@ -97,6 +97,9 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const generated = {};
   let demoGame;
   let recoveredEntry;
+  const cardReveals=new WeakMap();
+  const shareLucky=session=>flags.lucky && session?.source==='live' && state.active===session
+    ? cardReveals.get(session) : undefined;
   let turnstileSiteKey;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
@@ -615,6 +618,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         session.game=lucky.game;
         session.entry={numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null,
           explanations:lucky.explanations,generation_summary:lucky.generation_summary};
+        // Only the successful, authorized reveal for this live result can be shared.
+        cardReveals.set(session,{game:lucky.game,numbers:[...session.entry.numbers],special:session.entry.special});
       } catch (error) {
         if (error.message==='reward_required') session.rewardRequested=false;
         if (state.active===session) notice(copy(error.message==='reward_required'?'hallRewardPending':dreamError(error)));
@@ -673,7 +678,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {dreamError,previousLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
+  return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, consent, livePrivacy, ads, development,
     initial: async input=>{
       const preference=read('lottery');
       const game=flags.lucky&&enabled(preference)?preference:flags.lucky&&enabled(lotteryId)?lotteryId:null;

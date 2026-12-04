@@ -252,7 +252,8 @@ export function setupSharing({getLanguage=()=>document.documentElement.lang,getR
             type:session.report?.dream_type,
             summary:session.report?.summary ?? session.result?.summary,
             language:session.report?.locale ?? language,
-            createdAt:session.createdAt
+            createdAt:session.createdAt,
+            lucky:session.lucky
           },
           sharePublicLink:(target,locale)=>{
             const fallback=copy[locale];

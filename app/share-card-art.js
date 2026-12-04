@@ -158,6 +158,38 @@ function drawHero(ctx,mascot,theme,y,height) {
   ctx.stroke();
 }
 
+// The colors mirror .lotto-range-* and .lotto-bonus in the existing result.
+const lottoColors=['#e59400','#0064c9','#d7254b','#6d7282','#22863f'];
+function drawLuckyBalls(ctx,lucky,label,top){
+  const balls=lucky.special===null?lucky.numbers:[...lucky.numbers,lucky.special];
+  const center=width/2;
+  textBlock(ctx,label,center,top,{maxWidth:560,size:24,weight:650,color:'#ffdfa9'});
+  const start=center-(balls.length-1)*43;
+  const y=top+72;
+  balls.forEach((number,index)=>{
+    const x=start+index*86;
+    const special=index===lucky.numbers.length;
+    const range=lucky.game==='lotto645'?Math.floor((number-1)/10):-1;
+    if(special) ctx.fillStyle='#392b27';
+    else if(range>=0) ctx.fillStyle=lottoColors[range];
+    else {
+      const gradient=ctx.createRadialGradient(x-9,y-14,0,x,y,29);
+      gradient.addColorStop(0,'#563d82');
+      gradient.addColorStop(1,'#231838');
+      ctx.fillStyle=gradient;
+    }
+    ctx.strokeStyle=special?'#c69b63':'#a98ac8';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.arc(x,y,29,0,Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+    textBlock(ctx,String(number),x,y-16,{
+      maxWidth:58,size:25,weight:750,color:special?'#ffdfa9':range===0?'#211400':'#fff'
+    });
+  });
+}
+
 export function drawCard(canvas,height,wording,locale,mascot,theme) {
   canvas.width=width;
   canvas.height=height;
@@ -214,12 +246,16 @@ export function drawCard(canvas,height,wording,locale,mascot,theme) {
     })+15;
   }
   const footerY=bottom-31;
-  if (wording.summary && y+31<footerY-23) {
-    const maxLines=Math.min(7,Math.max(1,Math.floor((footerY-23-y)/38)));
+  const luckyTop=footerY-121;
+  const summaryEnd=wording.lucky?luckyTop-14:footerY-23;
+  if (wording.summary && y+31<summaryEnd) {
+    const maxLines=Math.min(7,Math.max(1,Math.floor((summaryEnd-y)/38)));
     textBlock(ctx,wording.summary,center,y,{
       maxWidth:830,size:29,minSize:23,maxLines,color:'#ebe6f4'
     });
   }
+
+  if (wording.lucky) drawLuckyBalls(ctx,wording.lucky,locale.lucky,luckyTop);
 
   ctx.fillStyle=theme.accent;
   ctx.globalAlpha=.62;
