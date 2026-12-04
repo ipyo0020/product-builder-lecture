@@ -40,7 +40,7 @@ test('result, homepage and article provide their intended controls',()=>{
   assert.match(shareControls('en',{article:true}),/Share this dream dictionary page/);
 });
 
-function useBrowser(t,{source='threads',consent=false,clipboard=true,native}={}) {
+function useBrowser(t,{source='threads',consent=false,clipboard=true,native,kakao,kakaoKey}={}) {
   const names=['location','localStorage','sessionStorage','window','document','navigator'];
   const previous=Object.fromEntries(names.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
   t.after(()=>{
@@ -58,12 +58,22 @@ function useBrowser(t,{source='threads',consent=false,clipboard=true,native}={})
   const article={
     title:'The dream meaning of a snake',href:'https://mongmongai.com/en/dictionary/snake/?private=1#result'
   };
+  const scripts=[];
   const document={
     documentElement:{lang:'en'},
+    createElement:()=>({remove(){}}),
+    head:{append(script){
+      scripts.push(script);
+      queueMicrotask(()=>{
+        if(kakao){browser.window.Kakao=kakao;script.onload();}
+        else script.onerror();
+      });
+    }},
     addEventListener:(event,fn)=>listeners.set(event,fn),
     querySelector:selector=>({
       'link[rel="canonical"]':{href:article.href},
-      'meta[property="og:title"]':{content:article.title}
+      'meta[property="og:title"]':{content:article.title},
+      'meta[name="kakao-javascript-key"]':kakaoKey?{content:kakaoKey}:undefined
     }[selector])
   };
   let allowed=consent;
@@ -92,7 +102,7 @@ function useBrowser(t,{source='threads',consent=false,clipboard=true,native}={})
       location.search=params.toString();
       listeners.get('mongmong:analytics-ready')();
     },
-    copied:clipboardWrites,opened,status,manual,
+    copied:clipboardWrites,opened,status,manual,scripts,
     click(action,surface) {
       const block={
         dataset:{shareBlock:surface},
@@ -131,5 +141,39 @@ test('unrecognized referral is ignored and unconfigured Kakao falls back to a co
   assert.equal(browser.opened.length,0);
   assert.equal(browser.manual.hidden,false);
   assert.match(browser.status.textContent,/Select and copy/);
-  assert.equal(browser.manual.value,'https://mongmongai.com/en/?utm_source=kakao&utm_medium=social&utm_campaign=mongmong_share');
+  assert.equal(browser.manual.value,'https://mongmongai.com');
+});
+
+test('the official Kakao SDK receives the branded feed and copies the homepage link on failure',async t=>{
+  const initialized=[];
+  const messages=[];
+  let fails=false;
+  const kakao={
+    isInitialized:()=>initialized.length>0,
+    init:key=>initialized.push(key),
+    Share:{sendDefault:message=>{
+      if(fails)throw new Error('SDK rejected the share');
+      messages.push(message);
+    }}
+  };
+  const browser=useBrowser(t,{kakao,kakaoKey:'public-test-js-key'});
+  setupSharing({getResult:()=>{assert.fail('Kakao link sharing must not access the dream result');}});
+  await browser.click('kakao','result');
+  assert.deepEqual(initialized,['public-test-js-key']);
+  assert.equal(browser.scripts.length,1);
+  assert.match(browser.scripts[0].src,/^https:\/\/t1\.kakaocdn\.net\/kakao_js_sdk\//);
+  assert.match(browser.scripts[0].integrity,/^sha384-/);
+  const link={webUrl:'https://mongmongai.com',mobileWebUrl:'https://mongmongai.com'};
+  assert.deepEqual(messages[0],{
+    objectType:'feed',
+    content:{title:'몽몽이 무료 AI 꿈 해몽',description:'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?',
+      imageUrl:'https://mongmongai.com/pwa/social-preview.png',imageWidth:1200,imageHeight:630,link},
+    buttons:[{title:'무료 꿈 해몽 받기',link}]
+  });
+  await browser.click('kakao','dictionary');
+  assert.match(messages[1].content.link.webUrl,/\/en\/dictionary\/snake\//);
+  fails=true;
+  await browser.click('kakao','home');
+  assert.deepEqual(browser.copied,['https://mongmongai.com']);
+  assert.match(browser.status.textContent,/Share link copied/);
 });

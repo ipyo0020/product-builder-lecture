@@ -22,7 +22,9 @@ const output=localPreview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
 const optionalAnalytics=preview?'':template.match(/<template id="optional-analytics">[\s\S]*?<\/template>/)?.[0]??'';
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+// Kakao's JavaScript key is public client configuration scoped to the registered origin.
 const kakaoKey=process.env.KAKAO_JAVASCRIPT_KEY?.trim();
+if(pagesCardPreview) console.log(`Preview Kakao JavaScript key configured: ${Boolean(kakaoKey)}`);
 const kakaoMeta=kakaoKey?`<meta name="kakao-javascript-key" content="${escape(kakaoKey)}">`:'';
 const officialUrl=path=>new URL(path,origin).href;
 const favicon='<link rel="icon" type="image/png" sizes="192x192" href="/pwa/icon-192.png">';

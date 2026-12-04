@@ -11,14 +11,14 @@ test('generated public pages expose localized metadata, discoverable content and
   const sources=['app','pwa','scripts','words','word-index.js','index.html','package.json',
     'dream-sky.webp','mongmongi-mascot.webp','ads.txt'];
   await Promise.all(sources.map(file=>cp(file,join(cwd,file),{recursive:true})));
-  const publicTestKey='0'.repeat(32);
+  const testKey='0'.repeat(32);
   const verification='<meta name="naver-site-verification" content="0425330e3c5b379f4ce9b7815bf184bff7c3c645" />';
   function verifyNaver(html){
     assert.ok(html.split('</head>')[0].includes(verification));
     assert.equal(html.split('name="naver-site-verification"').length,2);
   }
-  const env={...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey,CF_PAGES:'',CF_PAGES_BRANCH:''};
-  execFileSync(process.execPath,['scripts/build.mjs'],{cwd,stdio:'inherit',env});
+  const env={...process.env,KAKAO_JAVASCRIPT_KEY:'',CF_PAGES:'',CF_PAGES_BRANCH:''};
+  execFileSync(process.execPath,['scripts/build.mjs'],{cwd,stdio:'inherit',env:{...env,KAKAO_JAVASCRIPT_KEY:testKey}});
   const read=path=>readFile(join(cwd,'dist',path),'utf8');
   assert.equal(await read('ads.txt'),'google.com, pub-4765606211957897, DIRECT, f08c47fec0942fa0\n');
   const origin='https://mongmongai.com';
@@ -83,7 +83,7 @@ test('generated public pages expose localized metadata, discoverable content and
     for(const page of [home,article]){
       assert.match(page,/name="twitter:card" content="summary_large_image"/);
       assert.match(page,/property="og:image" content="https:\/\/mongmongai\.com\/pwa\/social-preview\.png"/);
-      assert.ok(page.includes('name="kakao-javascript-key" content="'+publicTestKey+'"'));
+      assert.ok(page.includes('name="kakao-javascript-key" content="'+testKey+'"'));
     }
     assert.ok(home.includes(`id="footer-service">${heading}</h2>`));
     verifyNaver(home);
@@ -100,7 +100,16 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.match(html,/<html[^>]+data-live-preview[ >]/);
     assert.match(html,/<meta name="robots" content="noindex"/);
     assert.doesNotMatch(html,/name="naver-site-verification"/);
+    assert.doesNotMatch(html,/name="kakao-javascript-key"/);
   }
   await assert.rejects(read('ads.txt'),{code:'ENOENT'});
   assert.match(await read('_headers'),/X-Robots-Tag: noindex/);
+  execFileSync(process.execPath,['scripts/build.mjs'],{
+    cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'preview-share-card',KAKAO_JAVASCRIPT_KEY:testKey}
+  });
+  for (const path of ['index.html','ko/index.html','en/index.html','ko/dictionary/dog/index.html']){
+    const html=await read(path);
+    assert.ok(html.includes('name="kakao-javascript-key" content="'+testKey+'"'));
+  }
+
 });

@@ -70,8 +70,8 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
 ### 카카오톡
 
 1. Kakao Developers에서 운영 앱을 준비하고 **앱 → 플랫폼 키 → JavaScript 키 → JavaScript SDK 도메인**에 `https://mongmongai.com`을 등록합니다. **앱 → 제품 링크 → 웹 도메인**에도 공식 도메인을 등록합니다.
-2. Cloudflare Pages의 Production **빌드 환경 변수**에 공개 클라이언트용 JavaScript 키를 `KAKAO_JAVASCRIPT_KEY`로 설정합니다. 이 키는 빌드된 HTML에 포함됩니다. REST API 키, 관리자 키, 클라이언트 Secret은 사용하지 않습니다.
-3. 키를 제공하지 않으면 카카오톡 버튼은 시스템 공유 메뉴 또는 링크 복사로 동작합니다. 키를 설정하면 공식 SDK는 카카오톡 버튼을 처음 누를 때 로드됩니다. [Kakao JavaScript SDK 설정](https://developers.kakao.com/docs/en/app-setting/app) · [KakaoTalk Sharing](https://developers.kakao.com/docs/en/kakaotalk-share/js-link)
+2. 운영 빌드는 등록된 몽몽이 앱의 공개 JavaScript 키를 기본으로 사용합니다. 키를 교체할 때는 Cloudflare Pages의 Production **빌드 환경 변수** `KAKAO_JAVASCRIPT_KEY`를 설정할 수 있습니다. REST API 키, 관리자 키, 클라이언트 Secret은 사용하지 않습니다.
+3. 공식 SDK는 카카오톡 버튼을 처음 누를 때 로드됩니다. 키가 없거나 SDK 호출에 실패하면 링크를 복사하며, 복사가 제한된 브라우저에서는 직접 복사할 수 있도록 주소를 표시합니다. [Kakao JavaScript SDK 설정](https://developers.kakao.com/docs/en/app-setting/app) · [KakaoTalk Sharing](https://developers.kakao.com/docs/en/kakaotalk-share/js-link)
 
 ### 기존 분석 도구
 
@@ -103,7 +103,7 @@ Node.js와 Python 3가 설치된 터미널에서 `npm run preview`를 실행하�
 
 실제 해몽 테스트에는 Preview 전용 `HALL_DB`와 적용된 마이그레이션, `DREAM_AI_ENABLED=true`, `OPENAI_API_KEY`, 별도 `MONGMONG_SESSION_SECRET`, Preview용 `TURNSTILE_SITE_KEY` 및 `TURNSTILE_SECRET_KEY`가 필요합니다. 위젯에서 실제 Preview 호스트를 허용하고, `TURNSTILE_HOSTNAME`을 따로 지정했다면 Preview 호스트와 일치하는지 확인합니다. `/api/context`의 `dreamReports: true`를 확인한 뒤 예시 꿈을 제출해 결과 하단의 **공유 카드 만들기**를 선택합니다. PC와 휴대폰에서 테마 6종, 이미지 비율 3종, PNG 저장과 공유 메뉴를 확인합니다.
 
-카카오톡 공유를 확인하려면 Pages의 **Preview 빌드 변수**에 공개 `KAKAO_JAVASCRIPT_KEY`를 설정하고, Kakao Developers의 JavaScript SDK 도메인에 실제 Preview HTTPS 주소를 등록한 뒤 Preview를 다시 빌드합니다. 카드의 SNS 링크 대상은 공식 주소이므로 제품 링크에는 `https://mongmongai.com`이 필요합니다.
+카카오톡 공유를 확인하려면 Pages의 **Preview 빌드 변수**에 공개 `KAKAO_JAVASCRIPT_KEY`를 설정하고, Kakao Developers의 JavaScript SDK 도메인에 실제 Preview HTTPS 주소를 등록한 뒤 Preview를 다시 빌드합니다. 빌드 로그에서는 키가 전달됐는지만 `true` 또는 `false`로 표시합니다. 카드의 SNS 링크 대상은 공식 주소이므로 제품 링크에는 `https://mongmongai.com`이 필요합니다.
 
 ### 실제 해몽 API Preview
 

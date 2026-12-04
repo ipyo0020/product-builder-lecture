@@ -172,28 +172,29 @@ function loadKakao(key) {
 
 async function shareKakao(block,data,text,surface) {
   const key=document.querySelector('meta[name="kakao-javascript-key"]')?.content;
-  if (!key) {
-    await nativeShare(block,data,text,surface,'kakao');
-    return;
-  }
+  const dictionary=surface==='dictionary';
+  const url=dictionary?data.url:siteOrigin;
+  const fallback=()=>copyLink(block,url,text,surface,'kakao');
+  if (!key) return fallback();
+
   try {
     const kakao=await loadKakao(key);
     if (navigator.userActivation && !navigator.userActivation.isActive) {
       showStatus(block,text.kakaoReady);
       return;
     }
-    const link={mobileWebUrl:data.url,webUrl:data.url};
+    const link={mobileWebUrl:url,webUrl:url};
     await kakao.Share.sendDefault({
       objectType:'feed',
-      content:{title:data.title,description:data.message,imageUrl:previewImage,imageWidth:1200,imageHeight:630,link},
-      buttons:[{title:text.openSite,link}]
+      content:{
+        title:dictionary?data.title:'몽몽이 무료 AI 꿈 해몽',
+        description:dictionary?data.message:'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?',
+        imageUrl:previewImage,imageWidth:1200,imageHeight:630,link
+      },
+      buttons:[{title:dictionary?text.openSite:'무료 꿈 해몽 받기',link}]
     });
   } catch {
-    if (navigator.userActivation && !navigator.userActivation.isActive) {
-      await copyLink(block,data.url,text,surface,'kakao');
-    } else {
-      await nativeShare(block,data,text,surface,'kakao');
-    }
+    await fallback();
   }
 }
 
