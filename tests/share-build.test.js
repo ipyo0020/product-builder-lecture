@@ -17,9 +17,8 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.ok(html.split('</head>')[0].includes(verification));
     assert.equal(html.split('name="naver-site-verification"').length,2);
   }
-  execFileSync(process.execPath,['scripts/build.mjs'],{
-    cwd,stdio:'inherit',env:{...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey}
-  });
+  const env={...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey,CF_PAGES:'',CF_PAGES_BRANCH:''};
+  execFileSync(process.execPath,['scripts/build.mjs'],{cwd,stdio:'inherit',env});
   const read=path=>readFile(join(cwd,'dist',path),'utf8');
   assert.equal(await read('ads.txt'),'google.com, pub-4765606211957897, DIRECT, f08c47fec0942fa0\n');
   const origin='https://mongmongai.com';
@@ -93,4 +92,15 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.match(article,/data-share-block="dictionary"/);
     assert.ok(article.includes('rel="canonical" href="https://mongmongai.com/'+language+'/dictionary/dog/"'));
   }
+  execFileSync(process.execPath,['scripts/build.mjs'],{
+    cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'preview-share-card'}
+  });
+  for (const path of ['index.html','ko/index.html','en/index.html']){
+    const html=await read(path);
+    assert.match(html,/<html[^>]+data-live-preview[ >]/);
+    assert.match(html,/<meta name="robots" content="noindex"/);
+    assert.doesNotMatch(html,/name="naver-site-verification"/);
+  }
+  await assert.rejects(read('ads.txt'),{code:'ENOENT'});
+  assert.match(await read('_headers'),/X-Robots-Tag: noindex/);
 });
