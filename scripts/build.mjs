@@ -82,8 +82,6 @@ ${translated?`<meta property="og:locale:alternate" content="${otherLocale}">`:''
 <meta name="twitter:image:alt" content="${escape(imageAlt)}">`;
 };
 const urls=['/'];
-const publisher=preview ? '' : process.env.ADSENSE_PUBLISHER_ID;
-if(publisher && !/^pub-[0-9]{16}$/.test(publisher)) throw new Error('Invalid ADSENSE_PUBLISHER_ID');
 await rm(output,{force:true,recursive:true});
 await mkdir(output);
 for(const relative of ['dream-sky.webp','mongmongi-mascot.webp','app','words','word-index.js']) await cp(relative,output+'/'+relative,{recursive:true});
@@ -237,5 +235,5 @@ await writeFile(`${output}/_headers`,`/sw.js
 /en/
   Cache-Control: no-cache
 `);
-if(publisher) await writeFile(`${output}/ads.txt`,`google.com, ${publisher}, DIRECT, f08c47fec0942fa0\n`);
+if(!preview) await cp('ads.txt',output+'/ads.txt');
 await writeFile(`${output}/_routes.json`,JSON.stringify({version:1,include:['/api/*'],exclude:[]}));

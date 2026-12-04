@@ -9,7 +9,7 @@ test('generated public pages expose localized metadata, discoverable content and
   const cwd=await mkdtemp(join(tmpdir(),'mongmong-social-build-'));
   t.after(()=>rm(cwd,{recursive:true,force:true}));
   const sources=['app','pwa','scripts','words','word-index.js','index.html','package.json',
-    'dream-sky.webp','mongmongi-mascot.webp'];
+    'dream-sky.webp','mongmongi-mascot.webp','ads.txt'];
   await Promise.all(sources.map(file=>cp(file,join(cwd,file),{recursive:true})));
   const publicTestKey='0'.repeat(32);
   const verification='<meta name="naver-site-verification" content="0425330e3c5b379f4ce9b7815bf184bff7c3c645" />';
@@ -18,9 +18,10 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.equal(html.split('name="naver-site-verification"').length,2);
   }
   execFileSync(process.execPath,['scripts/build.mjs'],{
-    cwd,stdio:'inherit',env:{...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey,ADSENSE_PUBLISHER_ID:''}
+    cwd,stdio:'inherit',env:{...process.env,KAKAO_JAVASCRIPT_KEY:publicTestKey}
   });
   const read=path=>readFile(join(cwd,'dist',path),'utf8');
+  assert.equal(await read('ads.txt'),'google.com, pub-4765606211957897, DIRECT, f08c47fec0942fa0\n');
   const origin='https://mongmongai.com';
   const sitemap=await read('sitemap.xml');
   const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
