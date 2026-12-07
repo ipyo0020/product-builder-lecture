@@ -1,7 +1,7 @@
 import {getSettings,readJson,settingsFields,utcToday} from '../../server/security.js';
 
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
-async function authorized(request,env) {
+export async function authorized(request,env) {
   if (!env.HALL_DB || !env.SECURITY_ADMIN_SECRET) return false;
   const header=request.headers.get('Authorization')??'';
   const [expected,actual]=await Promise.all(

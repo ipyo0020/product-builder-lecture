@@ -8,8 +8,8 @@ export function newYorkProvider(dataset, combined) {
     url.searchParams.set('$limit','21');
     const first = game.rules[0].since;
     url.searchParams.set('$where',before ? `draw_date >= '${first}T00:00:00' AND draw_date < '${before}T00:00:00'` : `draw_date >= '${first}T00:00:00'`);
-    const response = await fetcher(url,{signal:AbortSignal.timeout(6000),headers:{Accept:'application/json'}});
-    if (!response.ok) throw Error('upstream');
+    const response = await fetcher(url,{signal:AbortSignal.timeout(6000),cache:'no-store',headers:{Accept:'application/json'}});
+    if (!response.ok) throw Error('NY Open Data HTTP '+response.status);
     const rows = await response.json();
     if (!Array.isArray(rows) || (!before && rows.length === 0)) throw Error('upstream');
     return rows.map(row => {

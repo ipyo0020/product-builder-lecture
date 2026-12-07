@@ -145,8 +145,8 @@ export async function recordEntry(env,{receipt,target,dream,initial,consent,publ
   return result[0].meta.changes===1 ? {management,round:target.round} : null;
 }
 
-export async function syncKorea(db,now=new Date(),fetcher=fetch) {
-  const latest = await lotto645.load({id:'lotto645',fetcher});
+export async function syncKorea(db,now=new Date(),fetcher=fetch,latestDraws) {
+  const latest = latestDraws ?? await lotto645.load({id:'lotto645',fetcher});
   const draws = new Map();
   for (const draw of latest) draws.set(Number(draw.id),draw);
   const pending = await db.prepare(`SELECT DISTINCT e.round FROM hall_entries e
@@ -164,8 +164,8 @@ export async function syncKorea(db,now=new Date(),fetcher=fetch) {
     }
   }
   const published = [...draws.values()].filter(draw=>iso(now)>=draw.date+'T11:35:00.000Z');
-  if (!published.length) throw Error('No confirmed draws');
-  await db.batch(published.map(draw=>db.prepare(`INSERT INTO hall_draws (game,round,date,cutoff,numbers,bonus,observed_at)
+  if (!published.length && latestDraws === undefined) throw Error('No confirmed draws');
+  if (published.length) await db.batch(published.map(draw=>db.prepare(`INSERT INTO hall_draws (game,round,date,cutoff,numbers,bonus,observed_at)
       VALUES ('lotto645',?,?,?,?,?,?) ON CONFLICT(game,round) DO NOTHING`)
       .bind(Number(draw.id),draw.date,cutoff(draw.date),JSON.stringify(draw.numbers),draw.special,iso(now))));
   const entries = await db.prepare(`SELECT e.*, d.date, d.numbers AS winning, d.bonus
@@ -184,6 +184,7 @@ export async function syncKorea(db,now=new Date(),fetcher=fetch) {
     statements.push(db.prepare('INSERT OR IGNORE INTO hall_outcomes SELECT id FROM hall_entries WHERE id=?').bind(entry.id));
   }
   for (let index=0;index<statements.length;index+=40) await db.batch(statements.slice(index,index+40));
+  if (!published.length) return;
   await db.prepare(`INSERT INTO hall_sync VALUES ('lotto645',?)
     ON CONFLICT(game) DO UPDATE SET synced_at=MAX(synced_at,excluded.synced_at)`).bind(iso(now)).run();
 }

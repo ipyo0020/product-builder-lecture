@@ -145,17 +145,25 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     }
   });
 
-  async function load(before) {
+  const loadingDraws = new Set();
+  window.setInterval(()=>{
+    if (live && document.visibilityState==='visible' && root.querySelector('#global-lottery')) {
+      void load(undefined,true);
+    }
+  },300_000);
+
+  async function load(before,quiet=false) {
     const id = lotteryId;
     if (!enabled(id)) return;
     const view = draws.get(id);
-    if (view?.status === 'loading') return;
-    draws.set(id,{...view,status:'loading'});
+    if (loadingDraws.has(id)) return;
+    loadingDraws.add(id);
+    if (!quiet) draws.set(id,{...view,status:'loading'});
     const redraw = () => {
       const box = root.querySelector('#global-lottery');
       if (box) box.innerHTML = lotteryBody();
     };
-    redraw();
+    if (!quiet) redraw();
     try {
       if (!live) throw Error('Live API disabled');
       const params = new URLSearchParams({game:id});
@@ -163,9 +171,16 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       const response = await fetch('/api/lottery?'+params,{signal:AbortSignal.timeout(8500)});
       const data = await response.json();
       if (data.kind !== 'official') throw Error('Unknown feed');
-      draws.set(id,before ? {...view,status:data.status,draws:[...(view?.draws ?? []),...(data.draws ?? [])],before:data.draws ? data.before : before} : data);
+      if (quiet && data.draws && data.updatedAt===view?.updatedAt && data.status===view?.status) return;
+      if (!data.draws && view?.draws?.length) {
+        draws.set(id,{...view,status:'stale'});
+      } else {
+        draws.set(id,before ? {...view,status:data.status,draws:[...(view?.draws ?? []),...(data.draws ?? [])],before:data.draws ? data.before : before} : data);
+      }
     } catch {
       draws.set(id,{...view,status:view?.draws?.length?'stale':'unavailable'});
+    } finally {
+      loadingDraws.delete(id);
     }
     if (lotteryId===id) redraw();
   }

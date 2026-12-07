@@ -27,7 +27,7 @@
    ```
 
 2. 프로젝트 루트에서 `npx wrangler d1 migrations apply mongmong-hall --remote`를 실행한다. 로컬 검증에는 `--local`을 사용한다. 개발용 또는 미리보기 환경의 DB와 비밀값은 운영과 분리한다.
-3. `workers/wrangler.hall-sync.example.jsonc`를 같은 디렉터리의 `wrangler.hall-sync.jsonc`로 복사하고 같은 D1의 ID를 넣는다. `npx wrangler deploy --config workers/wrangler.hall-sync.jsonc`로 동기화 Worker를 배포한다. 예약은 UTC 매시 10분과 40분이다. 로그에서 동행복권 요청 성공과 최신 회차 저장을 확인한다.
+3. `workers/wrangler.hall-sync.example.jsonc`를 같은 디렉터리의 `wrangler.hall-sync.jsonc`로 복사하고 같은 D1의 ID를 넣는다. `npx wrangler deploy --config workers/wrangler.hall-sync.jsonc`로 동기화 Worker를 배포한다. 예약은 UTC 5분 간격(`*/5 * * * *`)이다. 기존 Worker를 갱신할 때는 동일한 이름과 D1 바인딩을 사용한다. 로그에서 동행복권 요청 성공과 최신 회차 저장을 확인한다.
 4. Pages 환경에 `HALL_ENABLED=true`, `HALL_SESSION_SECRET`, `HALL_REWARD_SECRET`, `HALL_REVIEW_SECRET`을 구성한다. 세 Secret에는 각각 독립적인 고엔트로피 값을 사용한다. 공식 조회 UI는 기존 `LOTTERY_LIVE=true` 및 `LOTTERY_KR_LIVE=true` 설정을 사용한다. AI는 기존 `DREAM_AI_ENABLED`와 `OPENAI_API_KEY`를 사용한다.
 5. 광고 정책 적합성 및 공급사의 서버측 검증을 확인한 뒤에만 광고 어댑터와 `DREAM_LUCKY_ENABLED=true`를 활성화한다. 동기화가 성공한 적이 없거나 마지막 성공 후 48시간이 지나면 신규 보상 처리가 중단된다. 이미 검증한 기록은 조회할 수 있다. 무료 해몽은 계속 가능하다.
 
@@ -68,3 +68,14 @@ npx wrangler d1 migrations apply mongmong-production --env production --remote
 ```
 
 마이그레이션은 기존 운영 데이터나 테이블을 삭제하지 않습니다. Pages 또는 Worker 코드를 롤백할 때도 신규 통계 테이블을 남겨 기존 집계 기록을 보존할 수 있습니다.
+
+
+## 공식 당첨 결과 자동 갱신
+
+Pages와 예약 Worker에 동일한 운영 `HALL_DB`를 연결하고, Worker 배포 전에 `0007_lottery_sync.sql`을 운영 D1에 적용한다. Pages의 공식 결과 표시에는 기존 `LOTTERY_LIVE=true`, 한국 결과에는 `LOTTERY_KR_LIVE=true`를 사용한다. Cron이 적용된 Worker는 방문 여부와 관계없이 실행된다.
+
+- Lotto 6/45는 서울 시간 토요일 20:45부터 조회한다. Powerball은 뉴욕 시간 월·수·토 22:59 이후 첫 Cron부터, Mega Millions는 화·금 23:00부터 조회한다.
+- 예상 회차가 없으면 2시간 동안 5분 간격으로 확인하고 이후 30분 간격으로 다시 확인한다. 인증된 운영자는 기존 보안 관리자 화면에서 최근 조회·갱신 시각을 확인하거나 즉시 조회할 수 있다.
+- `lottery_sync`에 저장된 최근 공식 결과는 공급처 오류에도 보존된다. Pages는 최초 조회와 화면이 열린 동안 5분 간격으로 공유 저장소에서 읽고, 기존 기록과 통계는 명예의 전당 집계 경로에서 대조한다.
+
+배포 후 Workers 대시보드에서 예약 실행 및 로그를 확인하고, D1의 `lottery_sync`와 운영 `/api/lottery?game=lotto645`의 최신 날짜·번호를 동행복권 결과와 비교한다. Powerball과 Mega Millions도 각각 `game=powerball`, `game=mega`로 확인한다.

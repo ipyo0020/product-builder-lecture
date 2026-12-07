@@ -7,6 +7,9 @@ export function securityAdmin(copy,panel) {
   return panel(copy('securityAdmin'),`<form id="security-admin" class="global-admin">
     <label>${copy('securitySecret')} <input name="secret" type="password" autocomplete="off" required></label>
     <button class="secondary" type="submit" value="load">${copy('securityLoad')}</button>
+    <button class="secondary" type="submit" value="lottery-status">${copy('lotterySyncStatus')}</button>
+    <button class="secondary" type="submit" value="lottery-refresh">${copy('lotterySyncRefresh')}</button>
+    <ul id="lottery-sync-status" aria-live="polite"></ul>
     <fieldset disabled>
       ${Object.entries(fields).map(([field,max])=>`<label>${copy('security_'+field)} <input
         name="${field}" type="number" min="0" max="${field==='daily_microusd'?max/1000000:max}" step="${field==='daily_microusd'?0.000001:1}" required></label>`).join('')}
@@ -20,11 +23,32 @@ export async function updateSecurityAdmin(event,copy) {
   const secret=form.elements.secret.value;
   const status=form.querySelector('[role="status"]');
   const fieldset=form.querySelector('fieldset');
-  const saving=event.submitter?.value==='save';
+  const action=event.submitter?.value;
+  const saving=action==='save';
   const settings=Object.fromEntries(Object.keys(fields).map(key=>[key,key==='daily_microusd'?Math.round(form.elements[key].valueAsNumber*1000000):form.elements[key].valueAsNumber]));
   const button=event.submitter;
   if (button) button.disabled=true;
   try {
+    if (action==='lottery-status' || action==='lottery-refresh') {
+      const response=await fetch('/api/security/lottery',{
+        method:action==='lottery-refresh'?'POST':'GET',
+        headers:{Authorization:'Bearer '+secret},signal:AbortSignal.timeout(15_000)
+      });
+      if (!response.ok) throw Error('unavailable');
+      const result=await response.json();
+      const items=result.status.map(row=>{
+        const item=document.createElement('li');
+        const current=row.latest===row.target;
+        const type=row.error==='provider_unavailable'?'unavailable':current?'official':'delayed';
+        item.textContent=[row.game,copy(type),row.latest,row.checkedAt &&
+          copy('lotterySyncChecked')+' '+new Date(row.checkedAt).toLocaleString(),row.updatedAt &&
+          copy('updated')+' '+new Date(row.updatedAt).toLocaleString()].filter(Boolean).join(' · ');
+        return item;
+      });
+      form.querySelector('#lottery-sync-status').replaceChildren(...items);
+      status.textContent='';
+      return;
+    }
     const response=await fetch('/api/security',{
       method:saving?'PUT':'GET',
       headers:{Authorization:'Bearer '+secret,...(saving?{'Content-Type':'application/json'}:{})},
