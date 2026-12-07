@@ -82,11 +82,17 @@ jobs:
             echo "::error::Cloudflare Pages project lookup failed (HTTP $status; API error codes: ${codes:-unknown}). Verify the Account ID, project name, and token access."
             exit 1
           fi
-          jq -e '.result.production_branch == "main" and
-            (.result.source == null or .result.source.config.production_deployments_enabled == false)' "$project_response" >/dev/null || {
-              echo "::error::Confirm the existing Pages project uses main and disable its native production Git builds before Actions deploys."
-              exit 1
-            }
+          if ! jq -e '.result.production_branch == "main"' "$project_response" >/dev/null; then
+            branch=$(jq -r '.result.production_branch // "(unknown)"' "$project_response")
+            printf 'Cloudflare Pages production branch: %s\n' "$branch"
+            echo "::error::Cloudflare Pages production branch does not match main."
+            exit 1
+          fi
+          if ! jq -e '.result.source == null or .result.source.config.production_deployments_enabled == false' "$project_response" >/dev/null; then
+            jq -r '.result.source.config | "Native production deployments enabled: \(.production_deployments_enabled); Git deployments enabled: \(.deployments_enabled)"' "$project_response"
+            echo "::error::Disable native Pages production Git builds before deploying from Actions."
+            exit 1
+          fi
           curl --fail --silent --show-error --retry 3 \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mongmong-hall-sync/settings" |
