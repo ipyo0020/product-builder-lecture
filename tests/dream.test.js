@@ -121,9 +121,13 @@ test('incomplete, refused, invalid and rate-limited replies are handled',async()
 test('lucky numbers use a separate authorized request and validate each number group',async()=>{
   const {env,sqlite}=hallEnvironment();
   sqlite.exec('UPDATE security_settings SET dream_session_minute=30');
+  for(const migration of ['0006_service_hall','0008_hall_retention']){
+    sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
+  }
+  env.HALL_RETENTION_CAPTURE='true';
   const {receipt,cookie:ownerCookie,response:reward}=await rewardDream(env,input.dream,sample,'provider-event');
   assert.equal(reward.status,200);
-  const luckyInput={...input,receipt,request_type:'lucky_numbers',previous_interpretation:{symbols:sample.symbols}};
+  const luckyInput={consent_report:sample,...input,receipt,request_type:'lucky_numbers',previous_interpretation:{symbols:sample.symbols}};
   const never=()=>assert.fail('unexpected upstream call');
   const request=()=>context(luckyInput,host,env,ownerCookie);
   const disabled=await dreamResponse(context(luckyInput,host,{...env,DREAM_LUCKY_ENABLED:'false'},ownerCookie),never);
@@ -146,7 +150,12 @@ test('lucky numbers use a separate authorized request and validate each number g
     return Response.json(envelope(luckySample));
   });
   assert.equal(response.status,200);
-  const {report}=await response.json();
+  const {report,record}=await response.json();
+  assert.ok(record.management);
+  const retained=sqlite.prepare('SELECT dream,report,reasons FROM hall_private_payloads').get();
+  assert.equal(retained.dream,input.dream);
+  assert.deepEqual(JSON.parse(retained.report),sample);
+  assert.equal(JSON.parse(retained.reasons).length,6);
   assert.deepEqual(report.lucky_numbers.main_numbers,[5,12,17,25,30]);
   assert.deepEqual(report.lucky_numbers.special_numbers,[5]);
   const replay=await dreamResponse(context({...luckyInput,game:'mega'},host,env,ownerCookie),never);
@@ -384,4 +393,106 @@ test('unavailable reading totals do not affect results or the duplicate guard',a
   assert.equal(warning.mock.callCount(),1);
   const duplicate=await securedDreamResponse(request(),async()=>assert.fail('Duplicate request reached OpenAI'),turnstile);
   assert.equal(duplicate.status,409);
+});
+
+test('the integrated rollout archives and compares rewarded entries for all three games without publication consent',async t=>{
+  const {sqlite,env}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  t.mock.method(console,'log',()=>{});
+  for(const migration of ['0005_service_readings','0006_service_hall','0007_lottery_sync','0008_hall_retention','0009_hall_anonymous_publication']){
+    sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
+  }
+  Object.assign(env,{HALL_RETENTION_CAPTURE:'true',HALL_ANONYMOUS_PUBLICATION:'true'});
+  const {sign,syncKorea}=await import('../server/hall.js');
+  const {onRequestPost:prepareAd}=await import('../functions/api/hall/ad.js');
+  const {onRequestPost:acceptReward}=await import('../functions/api/hall/reward.js');
+  const {onRequestGet:viewHall}=await import('../functions/api/hall.js');
+  const {readHallStats,syncServiceHallDraws}=await import('../server/stats-hall.js');
+  const {comparePrivateIssuances,hallRetentionStatus}=await import('../server/hall-retention.js');
+  const {publishAnonymous}=await import('../server/hall-anonymous.js');
+  const combinations={
+    lotto645:{numbers:[6,12,16,20,32,41],special:[]},
+    powerball:{numbers:[5,12,17,25,30],special:[5]},
+    mega:{numbers:[5,12,17,25,30],special:[8]}
+  };
+
+  for (const [game,{numbers,special}] of Object.entries(combinations)) {
+    const {cookie}=await browser(env);
+    const initial=await dreamResponse(context({...input,game,hall_notice:'anonymous-hall-v1'},host,env,cookie),
+      async()=>Response.json(envelope(sample)));
+    assert.equal(initial.status,200);
+    const {hall,report}=await initial.json();
+    const prepared=await prepareAd({env,request:new Request(host+'/api/hall/ad',{
+      method:'POST',headers:{Origin:host,Cookie:cookie},body:JSON.stringify({receipt:hall.receipt})
+    })});
+    assert.equal(prepared.status,200);
+    const {permitId}=await prepared.json();
+    const token=await sign(env.HALL_REWARD_SECRET,{kind:'reward',receipt:hall.receipt,eventId:'rollout-'+game,permitId});
+    const rewarded=await acceptReward({env,request:new Request(host+'/api/hall/reward',{
+      method:'POST',headers:{'X-Hall-Reward':token}
+    })});
+    assert.equal(rewarded.status,200);
+    const explanations=[...numbers.map(number=>({number,group:'main'})),...special.map(number=>({number,group:'special'}))]
+      .map(item=>({...luckySample.lucky_numbers.explanations[0],...item}));
+    const lucky={...luckySample,lucky_numbers:{...luckySample.lucky_numbers,game,
+      main_numbers:numbers,special_numbers:special,explanations}};
+    const issued=await dreamResponse(context({...input,game,request_type:'lucky_numbers',
+      receipt:hall.receipt,consent_report:report,public_consent:false},host,env,cookie),
+    async()=>Response.json(envelope(lucky)));
+    assert.equal(issued.status,200);
+    assert.ok((await issued.json()).record.management);
+
+    const stored=sqlite.prepare(`SELECT p.dream,p.report,p.reasons,e.round,e.cutoff,e.numbers
+      FROM hall_private_payloads p JOIN (
+        SELECT id,round,cutoff,numbers FROM hall_entries UNION ALL
+        SELECT id,round,cutoff,numbers FROM service_hall_us_issuances
+      ) e ON e.id=p.id WHERE p.game=?`).get(game);
+    assert.equal(stored.dream,input.dream);
+    assert.deepEqual(JSON.parse(stored.report),sample);
+    assert.deepEqual(JSON.parse(stored.numbers),numbers);
+    assert.equal(JSON.parse(stored.reasons).length,6);
+    assert.ok(stored.round>0 && Number.isFinite(Date.parse(stored.cutoff)));
+  }
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_stories').get().total,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_anonymous_publications').get().total,3);
+
+  const kr=sqlite.prepare('SELECT round,cutoff FROM hall_entries').get();
+  const koreanDate=kr.cutoff.slice(0,10);
+  const korean={ltEpsd:kr.round,ltRflYmd:koreanDate.replaceAll('-',''),bnsWnNo:18,
+    ...Object.fromEntries(combinations.lotto645.numbers.map((number,index)=>['tm'+(index+1)+'WnNo',number]))};
+  const comparisonTime=new Date(Date.now()+8*86_400_000);
+  const official=async url=>{
+    if (url.hostname==='www.dhlottery.co.kr') return Response.json({data:{list:[korean]}});
+    const game=url.pathname.includes('d6yy-54nr')?'powerball':'mega';
+    const {round}=sqlite.prepare('SELECT round FROM service_hall_us_issuances WHERE game=?').get(game);
+    const ymd=String(round);
+    const date=ymd.slice(0,4)+'-'+ymd.slice(4,6)+'-'+ymd.slice(6);
+    const {numbers,special}=combinations[game];
+    return Response.json([{draw_date:date+'T00:00:00',
+      winning_numbers:(game==='powerball'?[...numbers,...special]:numbers).join(' '),mega_ball:String(special[0])}]);
+  };
+  await syncKorea(env.HALL_DB,comparisonTime,official);
+  await syncServiceHallDraws(env.HALL_DB,comparisonTime,official);
+  await comparePrivateIssuances(env.HALL_DB,comparisonTime);
+  const stats=await readHallStats(env.HALL_DB);
+  assert.equal(stats.matches,3);
+  for (const game of Object.keys(combinations)) assert.equal(stats.byGame[game].byTier[1],1);
+
+  // Exercise accepted and withheld publication decisions without calling a production model.
+  const decisions=['water',null,'calm'];
+  for (const theme of decisions) await publishAnonymous(env,comparisonTime,async()=>theme);
+  for (const game of Object.keys(combinations)) {
+    const response=await viewHall({env,request:new Request(host+'/api/hall?game='+game+'&lang=en')});
+    assert.equal(response.status,200);
+    const page=await response.json();
+    assert.equal(page.stats.matches,1);
+    assert.equal(page.records[0].tier,1);
+    assert.deepEqual(page.records[0].numbers,combinations[game].numbers);
+    for (const key of ['dream','report','reasons','owner_key','revealed_at']) assert.ok(!(key in page.records[0]));
+  }
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM hall_anonymous_publications WHERE state='published'").get().total,2);
+  const preview=await hallRetentionStatus(env.HALL_DB,comparisonTime);
+  assert.equal(preview.queue.reduce((total,row)=>total+row.scheduled,0),3);
+  assert.equal(preview.log.length,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_private_payloads').get().total,3);
 });

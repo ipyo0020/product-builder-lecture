@@ -8,7 +8,7 @@ import {context, development, flags, read, settings, write} from './config.js';
 import {compare, games, ruleFor, scheduledDraw, validNumbers} from './lottery.js';
 import {turnstileToken} from './turnstile.js';
 import {securityAdmin,updateSecurityAdmin} from './security-admin.js';
-import {hallView,fullStory} from './hall.js';
+import {hallView} from './hall.js';
 import {hallStats} from './service-stats.js';
 import {clearStatsVisitor} from './stats-visitor.js';
 import {mockDream, testAd} from './mock.js';
@@ -21,7 +21,6 @@ let country, live = false, liveReports = false, lotteryId;
 const draws = new Map();
 const filters = {game:'lotto645',tier:'',sort:'latest',page:0};
 const hallCache = new Map();
-const hallKey = () => new URLSearchParams(filters).toString();
 const hiddenExamples = new Set();
 const demoDraws = {
   lotto645:{numbers:[1,8,13,22,31,44],special:45},
@@ -95,6 +94,8 @@ export function metadata(language) {
 
 export function installGlobal({getLanguage, changeLanguage, root, renderChrome, render, state, esc, panel, modal, notice, navigate, interpret, followup}) {
   const copy = key => locales[getLanguage()][key];
+  const hallLoading=new Map();
+  const hallKey = () => new URLSearchParams({...filters,lang:getLanguage()}).toString();
   const counts = {initialReadings:0,followups:0,adRequests:0,adRewards:0};
   const generated = {};
   let demoGame;
@@ -103,6 +104,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const shareLucky=session=>flags.lucky && session?.source==='live' && state.active===session
     ? cardReveals.get(session) : undefined;
   let turnstileSiteKey;
+  let retentionCapture=false;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
   const options = (selected, placeholder='select') => `<option value="">${copy(placeholder)}</option>`+
@@ -126,6 +128,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
 
   context().then(info => {
     country = info.country;
+    retentionCapture=info.retentionCapture===true;
     turnstileSiteKey=info.turnstileSiteKey;
     live = info.liveLottery === true;
     if (live && !development) flags.lottery = true;
@@ -145,17 +148,28 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     }
   });
 
-  async function load(before) {
+  const loadingDraws = new Set();
+  window.setInterval?.(()=>{
+    if (live && document.visibilityState==='visible' && root.querySelector('#global-lottery')) {
+      void load(undefined,true);
+    }
+    if (document.visibilityState==='visible' && ['#hall','#lottery'].includes(location.hash)) {
+      void loadHall(true);
+    }
+  },300_000);
+
+  async function load(before,quiet=false) {
     const id = lotteryId;
     if (!enabled(id)) return;
     const view = draws.get(id);
-    if (view?.status === 'loading') return;
-    draws.set(id,{...view,status:'loading'});
+    if (loadingDraws.has(id)) return;
+    loadingDraws.add(id);
+    if (!quiet) draws.set(id,{...view,status:'loading'});
     const redraw = () => {
       const box = root.querySelector('#global-lottery');
       if (box) box.innerHTML = lotteryBody();
     };
-    redraw();
+    if (!quiet) redraw();
     try {
       if (!live) throw Error('Live API disabled');
       const params = new URLSearchParams({game:id});
@@ -163,9 +177,16 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       const response = await fetch('/api/lottery?'+params,{signal:AbortSignal.timeout(8500)});
       const data = await response.json();
       if (data.kind !== 'official') throw Error('Unknown feed');
-      draws.set(id,before ? {...view,status:data.status,draws:[...(view?.draws ?? []),...(data.draws ?? [])],before:data.draws ? data.before : before} : data);
+      if (quiet && data.draws && data.updatedAt===view?.updatedAt && data.status===view?.status) return;
+      if (!data.draws && view?.draws?.length) {
+        draws.set(id,{...view,status:'stale'});
+      } else {
+        draws.set(id,before ? {...view,status:data.status,draws:[...(view?.draws ?? []),...(data.draws ?? [])],before:data.draws ? data.before : before} : data);
+      }
     } catch {
       draws.set(id,{...view,status:view?.draws?.length?'stale':'unavailable'});
+    } finally {
+      loadingDraws.delete(id);
     }
     if (lotteryId===id) redraw();
   }
@@ -216,17 +237,23 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     return `<p>${copy('mock')}</p>${balls(draw,[],false,games[id])}<p>${copy('stats')} · 1</p><p>${copy('matches')} · ${tiers.map((_,index)=>`${index+1}: ${match?.tier===index+1?1:0}`).join(' / ')}</p>
       <p>${copy('lotteryNote')}</p>${flags.hall?`<a href="#hall">${copy('hall')}</a>`:''}`;
   }
-  async function loadHall() {
+  async function loadHall(refresh=false) {
     const key=hallKey();
-    if (hallCache.has(key)) return;
-    hallCache.set(key,null);
+    if ((!refresh && hallCache.has(key)) || hallLoading.has(key)) return;
+    const token=Symbol();
+    hallLoading.set(key,token);
+    if (!hallCache.has(key)) hallCache.set(key,null);
+    let result;
     try {
-      const response=await fetch('/api/hall?'+key,{signal:AbortSignal.timeout(8500)});
+      const response=await fetch('/api/hall?'+key,{cache:'no-store',signal:AbortSignal.timeout(8500)});
       if (!response.ok && response.status!==404) throw Error('unavailable');
-      hallCache.set(key,response.status===404?{stats:{},records:[]}:await response.json());
+      result=response.status===404?{stats:{},records:[]}:await response.json();
     } catch {
-      hallCache.set(key,{error:true});
+      result={error:true};
     }
+    if (hallLoading.get(key)!==token) return;
+    hallLoading.delete(key);
+    hallCache.set(key,result);
     if (hallKey()===key && ['#hall','#lottery'].includes(location.hash)) render();
   }
   function hall() {
@@ -274,15 +301,11 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       const select=`<select id="global-game" aria-label="${copy('game')}"${disabled}>${options(lotteryId)}</select>`;
       const recordControls=session.management ? button('hallCopyCode','hall-copy-code'):'';
       const enabled=Boolean(session.hall && typeof globalThis.mongmongReward?.show==='function');
-      const consent=!session.entry && (!lotteryId || lotteryId==='lotto645') ?
-        `<p>${copy('hallPolicy')}</p>${enabled ? `<label for="hall-consent">${copy('hallPublication')}
-          <select id="hall-consent"${disabled}>${['none','summary','full'].map(scope=>
-            `<option value="${scope}"${(session.hallConsent??'none')===scope?' selected':''}>${copy('hallScope_'+scope)}</option>`).join('')}
-          </select></label><p>${copy('hallConsent')}</p>` : ''}`:'';
-      const controls=session.entry ? recordControls : select+consent+
+      const controls=session.entry ? recordControls : select+
+        (enabled && retentionCapture ? `<p>${copy('hallRetentionNotice')}</p>`:'')+
         (enabled?button(pending?'loading':'generateLucky','generate-lucky',disabled):
           `<p>${copy('hallRewardUnavailable')}</p>`);
-      const luckyTitle=getLanguage()==='ko'?'꿈속에 숨겨진 행운의 숫자':'Lucky numbers hidden in your dream';
+      const luckyTitle=getLanguage()==='ko'?copy('lucky'):'Lucky numbers hidden in your dream';
       const luckyPanel=content=>panel(luckyTitle,content).replace('result-panel','result-panel lucky-panel');
       if (!session.entry) return luckyPanel(controls);
       const {entry}=session;
@@ -437,7 +460,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       render();
       root.querySelector('#'+id)?.focus();
     }
-    if (id==='hall-consent' && state.active) state.active.hallConsent=value;
     if (id==='dream-consent' && state.active) state.active.consent=checked;
   });
   document.addEventListener('input',event=>{
@@ -516,11 +538,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       filters.page=Math.max(0,filters.page+(action==='hall-next'?1:-1));
       return render();
     }
-    if (action==='hall-full') {
-      const record=hallCache.get(hallKey())?.records?.find(item=>item.id===target.dataset.id);
-      if (record?.report) modal(esc(record.summary?.title || copy('hallAnonymous')),fullStory(record,copy,esc));
-      return;
-    }
     if (action==='hall-copy-code' && session?.management) {
       try {await navigator.clipboard.writeText(session.management);notice(copy('copied'));}
       catch {notice(copy('copyError'));}
@@ -551,6 +568,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
           Object.assign(state,{active:null,dream:'',moods:[],answers:[],selectedWord:''});
           recoveredEntry=undefined;
         }
+        hallLoading.clear();
         hallCache.clear();
         dialog.close();
         render();
@@ -586,8 +604,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     }
     if (action==='generate-lucky' && session?.source==='live' && session.hall && flags.lucky && !session.luckyPending) {
       const game=enabled(lotteryId)?lotteryId:'lotto645';
-      const scope=game==='lotto645' ? session.hallConsent : 'none';
-      const consent=scope==='summary' || scope==='full';
       session.luckyPending=true;
       render();
       try {
@@ -615,7 +631,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         const {report,record}=await requestDream({
           request_type:'lucky_numbers',locale:session.report.locale,dream_text:session.input.text,
           moods:session.input.moods,game,previous_interpretation:{symbols:session.report.symbols},
-          receipt:session.hall.receipt,public_consent:consent,public_scope:consent?scope:undefined,consent_report:consent?session.report:undefined
+          receipt:session.hall.receipt,consent_report:retentionCapture?session.report:undefined
         });
         if (record?.management) write('hallManagement',record.management);
         const lucky=report.lucky_numbers;
@@ -694,7 +710,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       const game=flags.lucky&&enabled(preference)?preference:flags.lucky&&enabled(lotteryId)?lotteryId:null;
       if (liveReports) {
         const {report,hall}=await requestDream({
-          request_type:'initial',dream_text:input.text,moods:input.moods,locale:getLanguage()
+          request_type:'initial',hall_notice:'anonymous-hall-v1',dream_text:input.text,moods:input.moods,locale:getLanguage()
         });
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,

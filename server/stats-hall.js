@@ -1,5 +1,6 @@
 import {games, localClock, scheduledDraw, ruleFor, validNumbers} from '../app/lottery.js';
 import {providers} from './providers/index.js';
+import {lotteryState} from './lottery-sync.js';
 
 const dayMs = 86_400_000;
 
@@ -87,7 +88,9 @@ async function refreshDraw(db, candidate, checkedAt, fetcher) {
   const before = new Date(Date.parse(date + 'T00:00:00Z') + dayMs).toISOString().slice(0, 10);
   let verified;
   try {
-    const draws = await providers[game.provider].load({game, id, before, fetcher});
+    const saved = await lotteryState(db,id);
+    const recent = saved?.draws ? JSON.parse(saved.draws).filter(draw=>draw.date===date) : [];
+    const draws = recent.length ? recent : await providers[game.provider].load({game, id, before, fetcher});
     const rules = ruleFor(game, date);
     verified = draws.find(draw => draw.date === date && (id !== 'lotto645' || Number(draw.id) === round) &&
       rules && validNumbers(draw.numbers, rules.count, rules.max) && validNumbers([draw.special], 1, rules.specialMax));

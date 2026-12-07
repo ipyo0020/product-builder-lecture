@@ -121,3 +121,47 @@ test('verified display results contain valid balls for all three games',async()=
     assert.ok(validNumbers([draw.special],1,rule.specialMax));
   }
 });
+
+test('scheduled refresh persists official draw 1253 and keeps the last result on a later failure', async()=>{
+  const {readFileSync} = await import('node:fs');
+  const {hallEnvironment} = await import('./hall-fixture.js');
+  const {refreshLottery,lotteryTarget} = await import('../server/lottery-sync.js');
+  const {sqlite,env} = hallEnvironment();
+  sqlite.exec(readFileSync(new URL('../migrations/0007_lottery_sync.sql', import.meta.url),'utf8'));
+  Object.assign(env,{LOTTERY_LIVE:'true',LOTTERY_KR_LIVE:'true'});
+  const providerRow={ltEpsd:1253,ltRflYmd:'20261205',tm1WnNo:6,tm2WnNo:12,tm3WnNo:16,
+    tm4WnNo:20,tm5WnNo:32,tm6WnNo:41,bnsWnNo:18};
+  let calls=0;
+  const fetcher=async()=>{
+    calls++;
+    return calls===1 ? new Response(null,{status:503}) : Response.json({data:{list:[providerRow]}});
+  };
+  const sync = value=>refreshLottery(env.HALL_DB,'lotto645',{now:new Date(value),fetcher});
+  const page = async value=>(await lotteryResponse({...request('game=lotto645'),env},{
+    now:new Date(value),fetcher:()=>assert.fail('The latest result must come from shared storage')
+  })).json();
+  assert.equal(lotteryTarget('lotto645',new Date('2026-12-05T11:44:00Z')).date,'2026-11-28');
+  assert.equal(lotteryTarget('powerball',new Date('2026-07-07T02:59:00Z')).date,'2026-07-06');
+  assert.equal(lotteryTarget('mega',new Date('2026-12-09T04:00:00Z')).date,'2026-12-08');
+  await sync('2026-12-05T11:45:00Z');
+  assert.equal(await sync('2026-12-05T11:49:00Z'),null);
+  await sync('2026-12-05T11:50:00Z');
+  const page1253=await page('2026-12-05T11:50:00Z');
+  assert.equal(page1253.status,'ok');
+  assert.deepEqual(page1253.draws[0],{game:'lotto645',id:'1253',date:'2026-12-05',
+    numbers:[6,12,16,20,32,41],special:18});
+  assert.equal(await sync('2026-12-05T11:55:00Z'),null);
+  assert.equal(calls,2);
+  const failing=async()=>{calls++; return new Response(null,{status:503});};
+  await refreshLottery(env.HALL_DB,'lotto645',{now:new Date('2026-12-12T13:50:00Z'),fetcher:failing});
+  assert.equal(await refreshLottery(env.HALL_DB,'lotto645',{
+    now:new Date('2026-12-12T13:55:00Z'),fetcher:failing
+  }),null);
+  await refreshLottery(env.HALL_DB,'lotto645',{now:new Date('2026-12-12T14:20:00Z'),fetcher:failing});
+  assert.equal(calls,4);
+  const stale=await page('2026-12-12T14:20:00Z');
+  assert.equal(stale.status,'stale');
+  assert.equal(stale.updatedAt,page1253.updatedAt);
+  assert.deepEqual(stale.draws,page1253.draws);
+  sqlite.close();
+});

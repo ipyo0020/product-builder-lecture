@@ -89,3 +89,33 @@ test('Hall counts eligible official comparisons, winner tiers, corrections, and 
   assert.equal(updated.byGame.powerball.byTier[9], 0);
   assert.equal(updated.byGame.lotto645.matches, 0);
 });
+
+test('US private data expires only after a valid comparison and a full seven days', async()=>{
+  const {sqlite,env}=setup();
+  sqlite.exec(readFileSync(new URL('../migrations/0008_hall_retention.sql',import.meta.url),'utf8'));
+  const {cleanupHall,comparePrivateIssuances}=await import('../server/hall-retention.js');
+  const drawCutoff='2026-07-07T02:59:00.000Z';
+  sqlite.prepare('INSERT INTO service_hall_us_issuances VALUES (?,?,?,?,?,?,?)')
+    .run('entry','powerball',20260706,drawCutoff,'[1,2,3,4,5]',6,'2026-07-06T20:00:00.000Z');
+  sqlite.prepare('INSERT INTO hall_private_payloads VALUES (?,?,?,?,?,?)')
+    .run('entry','receipt','powerball','private dream','{}','[]');
+  const old=new Date('2026-07-15T00:00:00Z');
+  await comparePrivateIssuances(env.HALL_DB,old);
+  await cleanupHall(env.HALL_DB,old);
+  assert.ok(sqlite.prepare('SELECT id FROM hall_private_payloads').get());
+  sqlite.prepare('INSERT INTO service_hall_verified_draws VALUES (?,?,?,?,?,?)')
+    .run('powerball',20260706,drawCutoff,'[1,2,3,4,5]',6,'2026-07-07T03:15:00.000Z');
+  await cleanupHall(env.HALL_DB,old);
+  assert.ok(sqlite.prepare('SELECT id FROM hall_private_payloads').get());
+  const compared=new Date('2026-07-07T03:20:00Z');
+  await comparePrivateIssuances(env.HALL_DB,compared);
+  assert.equal(sqlite.prepare('SELECT tier FROM hall_retention_us_outcomes').get().tier,1);
+  await cleanupHall(env.HALL_DB,new Date('2026-07-14T03:19:59Z'));
+  assert.ok(sqlite.prepare('SELECT id FROM hall_private_payloads').get());
+  await cleanupHall(env.HALL_DB,old);
+  assert.equal(sqlite.prepare('SELECT id FROM hall_private_payloads').get(),undefined);
+  const stats=await readHallStats(env.HALL_DB);
+  assert.equal(stats.issued,1);
+  assert.equal(stats.byGame.powerball.byTier[1],1);
+  sqlite.close();
+});

@@ -1,7 +1,8 @@
 import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
-import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal} from '../../server/hall.js';
+import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,matchesInitial,sign} from '../../server/hall.js';
 import {allowRate,claimJob,finishJob,getSession,maxOutputTokens,readJson,reserveBudget,securityConfigured,settleBudget,verifyTurnstile} from '../../server/security.js';
+import {hallNoticeVersion} from '../../server/hall-anonymous.js';
 import {games, ruleFor} from '../../app/lottery.js';
 
 export function dreamEnabled(env) {
@@ -167,18 +168,24 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       return json({report});
     }
     if (type==='initial') {
-      const hall=lotteryEnabled ? await dreamReceipt(env,dream,report,new Date(),session).catch(()=>null) : null;
+      const hall=lotteryEnabled ? await dreamReceipt(env,dream,report,new Date(),session,input.hall_notice).catch(()=>null) : null;
       const result=json({report,hall});
       completed=true;
       countReading=new URL(request.url).origin===siteOrigin;
       return result;
     }
+    const initial=input.consent_report;
+    const capture=env.HALL_RETENTION_CAPTURE==='true';
+    const archive=capture && await matchesInitial(receipt,dream,initial);
+    const anonymous=archive && receipt.notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true';
     if (!target) {
-      completed=await recordOtherGame(env,receipt,requestedGame,report.lucky_numbers);
-      return completed ? json({report}) : json({error:'already_revealed'},409);
+      completed=await recordOtherGame(env,receipt,requestedGame,report.lucky_numbers,new Date(),
+        archive ? {dream,initial,anonymous} : undefined);
+      const record=completed && archive ? {management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id})} : undefined;
+      return completed ? json({report,record}) : json({error:'already_revealed'},409);
     }
-    const record=await recordEntry(env,{receipt,target,dream,initial:input.consent_report,
-      consent:input.public_consent===true,publicationScope:input.public_scope,report,generatedAt:new Date().toISOString(),now:new Date()});
+    const record=await recordEntry(env,{receipt,target,dream,initial,archive,anonymous,
+      consent:!anonymous && input.public_consent===true,publicationScope:input.public_scope,report,generatedAt:new Date().toISOString(),now:new Date()});
     completed=Boolean(record);
     return record ? json({report,record}) : json({error:'record_rejected'},409);
   } catch {

@@ -1,12 +1,48 @@
 import {configured,ready} from '../../server/hall.js';
+import {readHallStats} from '../../server/stats-hall.js';
+import {games} from '../../app/lottery.js';
+import {anonymousSummary} from '../../app/hall-anonymous-copy.js';
 
 const orders = {
-  latest:'d.round DESC,e.revealed_at DESC,e.id',
-  tier:'m.tier,d.round DESC,e.revealed_at DESC,e.id',
-  round:'d.round DESC,m.tier,e.revealed_at DESC,e.id'
+  latest:'round DESC, revealed_at DESC, id',
+  tier:'tier, round DESC, revealed_at DESC, id',
+  round:'round DESC, tier, revealed_at DESC, id'
 };
 const empty = {generated:0,unique:0,matches:0,t1:0,t2:0,t3:0,t4:0,t5:0};
 const json = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+
+async function published(db,rows,language) {
+  if (!rows.length) return new Map();
+  try {
+    const {results}=await db.prepare(`SELECT entry_id,public_id,theme FROM hall_anonymous_publications
+      WHERE state='published' AND entry_id IN (${rows.map(()=>'?').join(',')})`)
+      .bind(...rows.map(row=>row.id)).all();
+    return new Map(results.map(row=>[row.entry_id,{reference:row.public_id,summary:anonymousSummary(row.theme,language)}]));
+  } catch (error) {
+    if (String(error).includes('no such table: hall_anonymous_publications')) return new Map();
+    throw error;
+  }
+}
+
+const korea = `SELECT e.id,e.round,e.numbers,e.revealed_at,NULL AS special,
+  d.numbers AS winning,d.bonus,d.date,m.tier,m.matched,m.bonus_matched
+  FROM hall_matches m JOIN hall_entries e ON e.id=m.entry_id
+  JOIN hall_draws d ON d.game=e.game AND d.round=e.round AND d.cutoff=e.cutoff
+  WHERE e.game=?`;
+
+function us(game) {
+  const tiers=games[game].rules.at(-1).tiers.map(([count,extra],index)=>
+    `WHEN json_array_length(matched)=${count} AND bonus_matched=${Number(extra)} THEN ${index+1}`).join(' ');
+  return `SELECT *,CASE ${tiers} ELSE 0 END AS tier FROM (
+    SELECT i.id,i.round,i.numbers,i.special,i.revealed_at,d.numbers AS winning,d.bonus,
+      substr(i.round,1,4)||'-'||substr(i.round,5,2)||'-'||substr(i.round,7,2) AS date,
+      (SELECT json_group_array(value) FROM json_each(i.numbers)
+        WHERE value IN (SELECT value FROM json_each(d.numbers))) AS matched,
+      i.special=d.bonus AS bonus_matched
+    FROM service_hall_us_issuances i JOIN service_hall_verified_draws d
+      ON i.game=d.game AND i.round=d.round AND i.cutoff=d.cutoff
+    WHERE i.game=? AND i.revealed_at<i.cutoff AND d.numbers IS NOT NULL)`;
+}
 
 export async function onRequestGet({request,env}) {
   const query = new URL(request.url).searchParams;
@@ -14,40 +50,47 @@ export async function onRequestGet({request,env}) {
   const tier = query.get('tier') || '';
   const sort = query.get('sort') || 'latest';
   const page = Number(query.get('page') || '0');
-  if (!Object.hasOwn(orders,sort) || !['','1','2','3','4','5'].includes(tier) ||
-      !['lotto645','powerball','mega'].includes(game) ||
+  if (!Object.hasOwn(orders,sort) || !Object.hasOwn(games,game) ||
+      (tier && !games[game].rules.at(-1).tiers.some((_,index)=>String(index+1)===tier)) ||
       !Number.isSafeInteger(page) || page<0 || page>1000000) return json({error:'invalid'},400);
-  if (game!=='lotto645' || !configured(env)) return json({game,active:false,stats:empty,records:[],latest:null});
+  if (!configured(env)) return json({game,active:false,stats:empty,records:[],latest:null});
   const db = env.HALL_DB;
+  const isKorea=game==='lotto645';
   try {
-    const [totals,draw,rows] = await db.batch([
-      db.prepare(`SELECT COUNT(*) AS generated,COUNT(DISTINCT e.numbers) AS "unique",COUNT(m.tier) AS matches,
-        COUNT(CASE WHEN m.tier=1 THEN 1 END) AS t1,COUNT(CASE WHEN m.tier=2 THEN 1 END) AS t2,
-        COUNT(CASE WHEN m.tier=3 THEN 1 END) AS t3,COUNT(CASE WHEN m.tier=4 THEN 1 END) AS t4,
-        COUNT(CASE WHEN m.tier=5 THEN 1 END) AS t5
-        FROM hall_entries e LEFT JOIN hall_matches m ON e.id=m.entry_id WHERE e.game=?`).bind(game),
-      db.prepare('SELECT * FROM hall_draws WHERE game=? ORDER BY round DESC LIMIT 1').bind(game),
-      db.prepare(`SELECT e.id,e.round,e.numbers,
-        d.numbers AS winning,d.bonus,d.date,m.tier,m.matched,m.bonus_matched,
-        s.public_summary,
-        CASE WHEN s.publication_scope='full' THEN s.dream END AS dream,
-        CASE WHEN s.publication_scope='full' THEN s.report END AS report,
-        CASE WHEN s.publication_scope='full' THEN s.reasons END AS reasons
-        FROM hall_matches m JOIN hall_entries e ON e.id=m.entry_id
-        JOIN hall_draws d ON e.game=d.game AND e.round=d.round
-        LEFT JOIN hall_stories s ON s.entry_id=e.id AND s.approved_at IS NOT NULL AND s.public_summary IS NOT NULL
-        WHERE e.game=? AND (?='' OR m.tier=CAST(? AS INTEGER))
-        ORDER BY ${orders[sort]} LIMIT 21 OFFSET ?`).bind(game,tier,tier,page*20)
-    ]);
-    const latest = draw.results[0];
-    return json({game,active:Boolean(await ready(env)),stats:totals.results[0],hasMore:rows.results.length>20,
+    const rows=await db.prepare(`SELECT * FROM (${isKorea?korea:us(game)})
+      WHERE tier>0 AND (?='' OR tier=CAST(? AS INTEGER)) ORDER BY ${orders[sort]} LIMIT 21 OFFSET ?`)
+      .bind(game,tier,tier,page*20).all();
+    let latest=null;
+    let stats;
+    if (isKorea) {
+      const [totals,draw]=await db.batch([
+        db.prepare(`SELECT COUNT(*) AS generated,COUNT(DISTINCT e.numbers) AS "unique",COUNT(m.tier) AS matches,
+          COUNT(CASE WHEN m.tier=1 THEN 1 END) AS t1,COUNT(CASE WHEN m.tier=2 THEN 1 END) AS t2,
+          COUNT(CASE WHEN m.tier=3 THEN 1 END) AS t3,COUNT(CASE WHEN m.tier=4 THEN 1 END) AS t4,
+          COUNT(CASE WHEN m.tier=5 THEN 1 END) AS t5
+          FROM hall_entries e LEFT JOIN hall_matches m ON e.id=m.entry_id WHERE e.game=?`).bind(game),
+        db.prepare('SELECT * FROM hall_draws WHERE game=? ORDER BY round DESC LIMIT 1').bind(game)
+      ]);
+      stats=totals.results[0];
+      latest=draw.results[0];
+    } else {
+      const data=(await readHallStats(db)).byGame[game];
+      stats={generated:data.issued,compared:data.compared,matches:data.matches,
+        ...Object.fromEntries(Object.entries(data.byTier).map(([key,value])=>['t'+key,value]))};
+    }
+    const results=rows.results.slice(0,20);
+    const summaries=env.HALL_ANONYMOUS_PUBLICATION==='true' ? await published(db,results,query.get('lang')) : new Map();
+    return json({game,active:Boolean(await ready(env)),stats,hasMore:rows.results.length>20,
       latest:latest ? {...latest,numbers:JSON.parse(latest.numbers)} : null,
-      records:rows.results.slice(0,20).map(({public_summary,...row})=>({
-        summary:public_summary ? JSON.parse(public_summary) : null,
-        ...row,numbers:JSON.parse(row.numbers),winning:JSON.parse(row.winning),matched:JSON.parse(row.matched),
-        report:row.report ? JSON.parse(row.report) : null,reasons:row.reasons ? JSON.parse(row.reasons) : null
+      records:results.map(row=>({
+        round:row.round,tier:row.tier,date:row.date,special:row.special,bonus:row.bonus,bonus_matched:row.bonus_matched,
+        numbers:JSON.parse(row.numbers),winning:JSON.parse(row.winning),matched:JSON.parse(row.matched),
+        summary:null,...summaries.get(row.id)
       }))});
-  } catch {
+  } catch (error) {
+    if (!isKorea && String(error).includes('no such table: service_hall_')) {
+      return json({game,active:false,stats:empty,records:[],latest:null});
+    }
     return json({error:'unavailable'},503);
   }
 }

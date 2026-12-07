@@ -16,8 +16,8 @@ export const lotto645 = {
       url.searchParams.set('srchDir','center');
       url.searchParams.set('srchLtEpsd',String(round));
     }
-    const response = await fetcher(url,{signal:AbortSignal.timeout(6000),headers:{Accept:'application/json'}});
-    if (!response.ok) throw Error('Upstream request failed');
+    const response = await fetcher(url,{signal:AbortSignal.timeout(6000),cache:'no-store',headers:{Accept:'application/json'}});
+    if (!response.ok) throw Error('Donghaeng HTTP '+response.status);
     const rows = (await response.json()).data?.list;
     if (!Array.isArray(rows) || !rows.length) throw Error('No draw data');
     const draws = new Map();
