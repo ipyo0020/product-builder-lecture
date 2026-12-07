@@ -305,7 +305,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         (enabled && retentionCapture ? `<p>${copy('hallRetentionNotice')}</p>`:'')+
         (enabled?button(pending?'loading':'generateLucky','generate-lucky',disabled):
           `<p>${copy('hallRewardUnavailable')}</p>`);
-      const luckyTitle=getLanguage()==='ko'?'꿈속에 숨겨진 행운의 숫자':'Lucky numbers hidden in your dream';
+      const luckyTitle=getLanguage()==='ko'?copy('lucky'):'Lucky numbers hidden in your dream';
       const luckyPanel=content=>panel(luckyTitle,content).replace('result-panel','result-panel lucky-panel');
       if (!session.entry) return luckyPanel(controls);
       const {entry}=session;

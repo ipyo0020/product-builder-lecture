@@ -16,7 +16,7 @@ export function serviceIntroduction(t){
    "꿈속 장면과 감정을 종합해 재물, 일, 인간관계 등 다양한 관점에서 해석합니다.",
    "AI considers the scenes and emotions in your dream from several angles, including finances, work, and relationships.")],
   ["🎲",t("꿈속 행운의 숫자","Dream-inspired lucky numbers"),t(
-   "광고 보상이 확인되는 경우 꿈의 상징에서 떠올린 오락용 행운 번호와 선정 근거를 볼 수 있어요.",
+   "광고 보상이 확인되는 경우 내 꿈에 맞는 행운번호와 선정 이유를 볼 수 있어요.",
    "When an ad reward can be verified, you can see your dream-inspired numbers for entertainment and why they were chosen.")],
   ["🏆",t("명예의 전당","Hall of Fame"),t(
    "몽몽이가 제공한 번호와 공식 당첨번호의 일치 기록을 확인할 수 있어요.",
