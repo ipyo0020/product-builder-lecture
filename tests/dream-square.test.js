@@ -33,6 +33,8 @@ test('moderation gates anonymous posts and card attachments, preserves locale bo
   const initial=await post('post',{...message,image:samplePng});
   assert.equal(initial.status,201);
   const own=await initial.json();
+  assert.equal(own.status,'pending');
+  assert.equal(own.item,undefined);
   assert.equal((await (await read('lang=ko')).json()).items.length,0);
   assert.equal((await read('image='+own.id)).status,404);
   assert.equal((await action(own.id,'approve','bad')).status,403);
@@ -57,7 +59,8 @@ test('moderation gates anonymous posts and card attachments, preserves locale bo
   const replyResult=await post('post',{...message,body:'답글',token:'fixture-reply',parent:own.id},other);
   assert.equal(replyResult.status,201);
   const reply=await replyResult.json();
-  assert.equal((await action(reply.id,'approve')).status,200);
+  assert.equal(reply.status,'public');
+  assert.equal(reply.item.body,'답글');
   assert.equal((await (await read('lang=ko&parent='+own.id)).json()).items.length,1);
   assert.equal((await post('delete',{id:own.id},other)).status,404);
   assert.equal((await action(own.id,'hide')).status,200);
@@ -79,4 +82,31 @@ test('public pagination returns ten rows and popular order gives the highest rea
   assert.equal((await read('sort=latest')).hasMore,true);
   assert.equal((await read('sort=latest&page=1')).items[0].id,'id-1');
   assert.equal((await read('sort=popular')).items[0].id,'id-1');
+});
+
+
+test('publish clean text immediately, queue suspicious or repeated text, and reject personal details',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  sqlite.exec(readFileSync(new URL('../migrations/0010_dream_square.sql',import.meta.url),'utf8'));
+  const {cookie}=await browser(env);
+  let sequence=0;
+  const publish=(body,nickname='Moonlit Fox')=>squareWrite({env,request:new Request(origin+'/api/dream-square?action=post',{
+    method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
+    body:JSON.stringify({lang:'en',nickname,avatar:'fox',body,consent:true,token:'story-'+sequence++})
+  })},siteverify);
+  const publicPost=await (await publish('I dreamed of a quiet beach.')).json();
+  assert.equal(publicPost.status,'public');
+  assert.equal(publicPost.item.body,'I dreamed of a quiet beach.');
+  assert.ok(!('deleteCode' in publicPost.item));
+  for(const [message,nickname] of [
+    ['I dreamed of a quiet beach.','Moonlit Fox'],['Free money at https://example.test','Moonlit Fox'],
+    ['죽어 버려','Moonlit Fox'],['Normal text','Click here']
+  ]){
+    const held=await (await publish(message,nickname)).json();
+    assert.equal(held.status,'pending');
+    assert.equal(held.item,undefined);
+  }
+  const read=await (await feed({env,request:new Request(origin+'/api/dream-square?lang=en')})).json();
+  assert.deepEqual(read.items.map(item=>item.body),['I dreamed of a quiet beach.']);
 });

@@ -1,5 +1,5 @@
 import {allowSquareRate,getSession,readJson,securityConfigured,verifyTurnstile} from '../../server/security.js';
-import {avatars,clean,deletedPostSql,idPattern,pageSize,pngResponse,squareKey,cleanCard,visible} from '../../server/dream-square.js';
+import {avatars,clean,deletedPostSql,idPattern,pageSize,pngResponse,squareKey,cleanCard,needsSquareReview,visible} from '../../server/dream-square.js';
 
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const reasons=new Set(['privacy','abuse','spam','other']);
@@ -69,12 +69,26 @@ export async function squareWrite({request,env},turnstileFetcher=fetch) {
       const deleteCode=crypto.randomUUID();
       const digest=await squareKey(env.MONGMONG_SESSION_SECRET,deleteCode);
       const parent=input.parent??null;
-      const result=await db.prepare(`INSERT INTO dream_square_posts
-        (id,lang,parent,author_key,delete_key,nickname,avatar,body,image_png,created_at)
-        SELECT ?,?,?,?,?,?,?,?,?,? WHERE ? IS NULL OR EXISTS
-        (SELECT 1 FROM dream_square_posts WHERE id=? AND lang=? AND parent IS NULL AND status='public')`)
-        .bind(id,input.lang,parent,actor,digest,nickname,input.avatar,body,image,now,parent,parent,input.lang).run();
-      return result.meta.changes ? json({id,deleteCode,status:'pending'},201) : json({error:'missing'},404);
+      const review=Number(needsSquareReview(nickname,body,image));
+      const recent=new Date(Date.parse(now)-10*60_000).toISOString();
+      const saved=await db.prepare(`INSERT INTO dream_square_posts
+        (id,lang,parent,author_key,delete_key,nickname,avatar,body,image_png,created_at,status)
+        SELECT ?,?,?,?,?,?,?,?,?,?,
+          CASE WHEN ? OR EXISTS (
+            SELECT 1 FROM dream_square_posts
+            WHERE lang=? AND parent IS ? AND status IN ('pending','public') AND created_at>=?
+              AND author_key=? AND body=?
+          ) THEN 'pending' ELSE 'public' END
+        WHERE ? IS NULL OR EXISTS
+        (SELECT 1 FROM dream_square_posts WHERE id=? AND lang=? AND parent IS NULL AND status='public')
+        RETURNING status`)
+        .bind(id,input.lang,parent,actor,digest,nickname,input.avatar,body,image,now,
+          review,input.lang,parent,recent,actor,body,parent,parent,input.lang).first();
+      if(!saved)return json({error:'missing'},404);
+      const item=saved.status==='public'?{
+        id,nickname,avatar:input.avatar,body,created_at:now.slice(0,10),likes:0,mine:1,image:0,liked:0,replies:0
+      }:undefined;
+      return json({id,deleteCode,status:saved.status,item},201);
     }
     if(!validId(input.id))return json({error:'invalid'},400);
     if(action==='delete'){

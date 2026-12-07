@@ -5,13 +5,13 @@ const copy={
   ko:{
     title:'몽몽이의 꿈 광장',intro:'어젯밤의 꿈, 오늘의 작은 행운을 나눠 보세요.',
     latest:'최신순',popular:'인기순',nickname:'닉네임',message:'꿈 광장에 남길 이야기',
-    consent:'닉네임, 댓글과 첨부 카드가 검수 후 누구에게나 공개되는 데 동의합니다.',
+    consent:'닉네임, 댓글과 첨부 카드가 누구에게나 공개되는 데 동의합니다.',
     privacy:'연락처, 실명, 주소 등 식별 정보는 남기지 마세요. 붙인 꿈 카드의 내용도 확인해 주세요.',
-    submit:'검수 요청',pending:'검수 요청을 보냈어요. 승인된 댓글만 공개됩니다.',empty:'아직 공개된 이야기가 없어요.',
+    submit:'이야기 남기기',published:'이야기를 남겼어요.',pending:'이 이야기는 공개 전에 확인이 필요해요.',empty:'아직 공개된 이야기가 없어요.',
     more:'더보기',replies:'답글',reply:'답글 쓰기',cancel:'답글 취소',like:'행운 공감',report:'신고',reason:'신고 이유',
     privacyReason:'개인정보',abuse:'유해 콘텐츠',spam:'스팸',other:'기타',reported:'신고를 접수했어요.',
     remove:'삭제',removed:'댓글을 삭제했어요.',confirm:'이 댓글을 삭제할까요?',manage:'이 기기에서 작성한 댓글 관리',
-    attachment:'첨부한 꿈 카드',removeImage:'카드 첨부 취소',filtered:'개인정보, 링크 또는 유해 표현을 확인해 주세요.',
+    attachment:'첨부한 꿈 카드',removeImage:'카드 첨부 취소',filtered:'식별 정보가 없는 닉네임과 내용을 입력해 주세요.',
     rate:'요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',error:'요청을 완료하지 못했어요. 다시 시도해 주세요.',
     turnstile:'보안 확인을 완료해 주세요.',unavailable:'지금은 댓글을 작성할 수 없어요.',
     nouns:['여우','고양이','토끼','부엉이','곰','사슴'],prefixes:['달빛','별가루','새벽','구름','은하','보랏빛']
@@ -19,13 +19,13 @@ const copy={
   en:{
     title:'Mongmong Dream Square',intro:'Share a dream from last night or a little luck from today.',
     latest:'Latest',popular:'Popular',nickname:'Nickname',message:'Your message for Dream Square',
-    consent:'I agree that my nickname, comment, and attached card will be public after review.',
+    consent:'I agree that my nickname, comment, and attached card may be publicly visible.',
     privacy:'Leave out names, contact details, and anything that could identify someone. Check the contents of your card too.',
-    submit:'Submit for review',pending:'Sent for review. Only approved comments appear in the Square.',empty:'No public stories yet.',
+    submit:'Post your story',published:'Your story is published.',pending:'This story needs a check before it appears.',empty:'No public stories yet.',
     more:'Load more',replies:'Replies',reply:'Write a reply',cancel:'Cancel reply',like:'Send a little luck',report:'Report',reason:'Report reason',
     privacyReason:'Personal information',abuse:'Harmful content',spam:'Spam',other:'Other',reported:'Report received.',
     remove:'Delete',removed:'Comment deleted.',confirm:'Delete this comment?',manage:'Manage comments from this device',
-    attachment:'Attached dream card',removeImage:'Remove card',filtered:'Check for personal information, links, or harmful language.',
+    attachment:'Attached dream card',removeImage:'Remove card',filtered:'Enter a nickname and message without personal information.',
     rate:'Too many requests. Try again shortly.',error:'Could not complete the request. Try again.',
     turnstile:'Complete the security check.',unavailable:'Posting is currently unavailable.',
     nouns:['Fox','Cat','Rabbit','Owl','Bear','Deer'],prefixes:['Moonlit','Stardust','Dawn','Cloud','Galaxy','Lilac']
@@ -217,7 +217,26 @@ if(root){
       if(current!==generation)return;
       form.elements.body.value='';
       form.elements.consent.checked=false;
-      setReply(null);setImage(null);drawOwned();say(text.pending);
+      setReply(null);setImage(null);drawOwned();
+      if(result.status==='public' && result.item){
+        if(input.parent){
+          const thread=threadPages.get(input.parent);
+          threadPages.set(input.parent,{page:thread?.page??0,items:[result.item,...(thread?.items??[])],hasMore:thread?.hasMore??false});
+          const item=posts.find(item=>item.id===input.parent);
+          if(item)item.replies++;
+          drawPosts();
+          void loadThread(input.parent,false).catch(()=>{});
+        }else{
+          sort='latest';
+          for(const item of root.querySelectorAll('.square-sorts button')) {
+            item.setAttribute('aria-pressed',String(item.dataset.squareAction===sort));
+          }
+          posts=[result.item,...posts.filter(item=>item.id!==result.id)].slice(0,10);
+          drawPosts();
+          void loadPosts();
+        }
+        say(text.published);
+      }else say(text.pending);
     }catch(error){if(current===generation)say(errorText(error));}
     finally{
       if(current===generation){busy=false;query('.square-submit').disabled=!sitekey;}
