@@ -19,6 +19,8 @@ const localPreview=localLivePreview || process.argv.includes('--preview');
 const pagesCardPreview=process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH==='preview-share-card';
 const livePreview=localLivePreview || pagesCardPreview;
 const preview=localPreview || pagesCardPreview;
+// Pages publishes all Git builds through dist. Keep its SEO mode independent of UI preview flags.
+const noindex=preview || (process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH!=='main');
 const output=localPreview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
 const optionalAnalytics=preview?'':template.match(/<template id="optional-analytics">[\s\S]*?<\/template>/)?.[0]??'';
@@ -59,7 +61,7 @@ function articleName(slug,code){
 }
 const alternate=path=>Object.keys(languages).map(code=>
   `<link rel="alternate" hreflang="${code}" href="${officialUrl('/'+code+'/'+path)}">`).join('\n');
-const head=(code,path,title,description,{translated=true,root=false,indexable=true}={})=>{
+const head=(code,path,title,description,{translated=true,root=false}={})=>{
   const url=officialUrl(root?'/':`/${code}/${path}`);
   const locale=code==='ko'?'ko_KR':'en_US';
   const otherLocale=code==='ko'?'en_US':'ko_KR';
@@ -68,7 +70,7 @@ const head=(code,path,title,description,{translated=true,root=false,indexable=tr
   const previewImage=officialUrl('/pwa/social-preview.png');
   return `<title>${escape(title)}</title>
 <meta name="description" content="${escape(description)}">
-${preview||!indexable?'<meta name="robots" content="noindex">':''}
+${noindex?'<meta name="robots" content="noindex">':''}
 <link rel="canonical" href="${url}">
 ${favicon}
 ${translated?`${alternate(path)}
@@ -154,12 +156,10 @@ for(const [code,locale] of Object.entries(languages)){
     const path=key+'/';
     const title=locale[key];
     const description=locale[key+'Body'];
-    // Contact currently contains a launch placeholder rather than contact information.
-    const indexable=key!=='contact';
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,
-      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description,{indexable})}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1><p>${escape(locale.legalDraft)}</p><p>${escape(description)}</p>${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}</article></main></body></html>`);
-    if(indexable) urls.push(`/${code}/${path}`);
+      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1><p>${escape(locale.legalDraft)}</p><p>${escape(description)}</p>${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}</article></main></body></html>`);
+    urls.push(`/${code}/${path}`);
   }
   const entries=entryMaps[code];
   const categories=new Map();
@@ -230,16 +230,21 @@ for(const code of Object.keys(languages)){
   await writeFile(`${output}/${code}/404.html`,page);
   if(ko) await writeFile(`${output}/404.html`,page);
 }
-await writeFile(`${output}/sitemap.xml`,`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url=>`<url><loc>${officialUrl(url)}</loc></url>`).join('')}</urlset>`);
-await writeFile(`${output}/robots.txt`,preview?'User-agent: *\nDisallow: /\n':`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+if(!noindex) await writeFile(`${output}/sitemap.xml`,`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url=>`<url><loc>${officialUrl(url)}</loc></url>`).join('')}</urlset>`);
+await writeFile(`${output}/robots.txt`,noindex?'User-agent: *\nDisallow: /\n':`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 await writeFile(`${output}/_headers`,`/sw.js
   Cache-Control: no-cache
 /manifest-ko.webmanifest
   Cache-Control: no-cache
 /manifest-en.webmanifest
   Cache-Control: no-cache
-/${preview?'*':''}
-  ${preview?'X-Robots-Tag: noindex':'Cache-Control: no-cache'}
+/
+  Cache-Control: no-cache
+/robots.txt
+  Cache-Control: no-cache
+/sitemap.xml
+  Cache-Control: no-cache
+${noindex?'/*\n  X-Robots-Tag: noindex':''}
 /ko/
   Cache-Control: no-cache
 /en/

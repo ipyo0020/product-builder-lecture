@@ -27,7 +27,7 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.ok(urls.length>300);
   assert.equal(new Set(urls).size,urls.length);
   assert.ok(urls.includes(origin+'/'));
-  assert.ok(!urls.some(url=>/\/(?:contact|api)\//.test(url)));
+  assert.ok(!urls.some(url=>/\/api\//.test(url)));
   const pages=new Map(await Promise.all(urls.map(async url=>{
     const parsed=new URL(url);
     assert.equal(parsed.origin,origin);
@@ -60,7 +60,15 @@ test('generated public pages expose localized metadata, discoverable content and
   verifyNaver(root);
   assert.match(root,/"@type":"WebSite"/);
   assert.match(await read('404.html'),/name="robots" content="noindex"/);
-  assert.match(await read('ko/contact/index.html'),/name="robots" content="noindex"/);
+  for(const language of ['ko','en']){
+    const contact=pages.get(`${origin}/${language}/contact/`);
+    assert.ok(contact);
+    assert.ok(contact.includes(`<html lang="${language}">`));
+    for(const alternate of ['ko','en']){
+      assert.ok(contact.includes(`hreflang="${alternate}" href="${origin}/${alternate}/contact/"`));
+    }
+  }
+  assert.doesNotMatch(await read('_headers'),/X-Robots-Tag/i);
   assert.ok((await read('robots.txt')).includes('Sitemap: '+origin+'/sitemap.xml'));
   const art=await stat(join(cwd,'dist/app/mongmong-sleeping.webp'));
   assert.ok(art.size<200000);
@@ -113,6 +121,14 @@ test('generated public pages expose localized metadata, discoverable content and
   }
   await assert.rejects(read('ads.txt'),{code:'ENOENT'});
   assert.match(await read('_headers'),/X-Robots-Tag: noindex/);
+  await assert.rejects(read('sitemap.xml'),{code:'ENOENT'});
+  execFileSync(process.execPath,['scripts/build.mjs'],{
+    cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'seo-review'}
+  });
+  assert.match(await read('en/contact/index.html'),/<meta name="robots" content="noindex"/);
+  assert.match(await read('_headers'),/X-Robots-Tag: noindex/);
+  assert.match(await read('robots.txt'),/Disallow: \//);
+  await assert.rejects(read('sitemap.xml'),{code:'ENOENT'});
   execFileSync(process.execPath,['scripts/build.mjs'],{
     cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'main'}
   });
