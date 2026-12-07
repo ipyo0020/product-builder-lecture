@@ -146,7 +146,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   });
 
   const loadingDraws = new Set();
-  window.setInterval(()=>{
+  window.setInterval?.(()=>{
     if (live && document.visibilityState==='visible' && root.querySelector('#global-lottery')) {
       void load(undefined,true);
     }
