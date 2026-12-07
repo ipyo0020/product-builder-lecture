@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {cleanupHall,hallRetentionStatus} from '../server/hall-retention.js';
 import {hallEnvironment,rewardDream} from './hall-fixture.js';
 import {koreaTarget,recordEntry,syncKorea,verify} from '../server/hall.js';
 import {onRequestGet as hall} from '../functions/api/hall.js';
@@ -31,6 +33,9 @@ test('Korean assignment moves to the next round at the Saturday 20:00 KST cutoff
 
 test('official reconciliation, privacy review, withdrawal, and duplicate protection use D1 schema',async()=>{
   const {env,sqlite}=hallEnvironment();
+  for(const migration of ['0005_service_readings','0006_service_hall','0008_hall_retention']){
+    sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
+  }
   const now=new Date();
   const target=koreaTarget(now);
   const makeEntry = async (dream,consent,eventId,result=report,publicationScope) => {
@@ -38,7 +43,7 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
     assert.equal(rewarded.response.status,200);
     assert.equal((await rewarded.callback(rewarded.event)).status,200);
     const receipt=await verify(env.HALL_SESSION_SECRET,rewarded.receipt);
-    const input={receipt,target,dream,initial:story,consent,publicationScope,report:result,generatedAt:now.toISOString(),now:new Date()};
+    const input={receipt,target,dream,initial:story,archive:true,consent,publicationScope,report:result,generatedAt:now.toISOString(),now:new Date()};
     const record=await recordEntry(env,input);
     assert.ok(record?.management);
     assert.equal(await recordEntry(env,input),null);
@@ -63,6 +68,9 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   const published=new Date(target.date+'T12:00:00Z');
   await assert.rejects(syncKorea(env.HALL_DB,published,async()=>new Response(null,{status:503})));
   assert.equal((await query(env)).stats.matches,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_private_payloads').get().n,3);
+  await cleanupHall(env.HALL_DB,new Date('2099-01-01'));
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_private_payloads').get().n,3);
   const officialRow={ltEpsd:target.round,ltRflYmd:target.date.replaceAll('-',''),bnsWnNo:7};
   numbers.forEach((number,index)=>officialRow['tm'+(index+1)+'WnNo']=number);
   const provider=async url=>{
@@ -75,7 +83,7 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   const found=await query(env,'?tier=1&sort=tier');
   assert.equal(found.stats.generated,4);
   assert.equal(found.stats.unique,2);
-  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM hall_stories').get().count,2);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM hall_stories').get().count,3);
   assert.equal(found.stats.t1,3);
   assert.equal(found.records.length,3);
   assert.ok(found.records.every(item=>item.dream===null && item.report===null));
@@ -102,6 +110,17 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   assert.equal(publicSummary.reasons,null);
   assert.equal(publicRecords.find(item=>item.id===fullId).dream,'검토한 전체 꿈');
   assert.ok(publicRecords.every(item=>!('revealed_at' in item) && !('session_id' in item)));
+  const compared=Date.parse(sqlite.prepare('SELECT MAX(compared_at) AS at FROM hall_retention_comparisons').get().at);
+  const due=new Date(compared+7*86_400_000);
+  await cleanupHall(env.HALL_DB,new Date(compared+6*86_400_000));
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_private_payloads').get().n,3);
+  assert.equal((await hallRetentionStatus(env.HALL_DB,due)).queue.reduce((total,row)=>total+row.due,0),4);
+  await Promise.all([cleanupHall(env.HALL_DB,due),cleanupHall(env.HALL_DB,due)]);
+  const retained=await hallRetentionStatus(env.HALL_DB,due);
+  assert.equal(retained.log.reduce((total,row)=>total+row.deleted,0),4);
+  assert.equal(retained.stories.private,0);
+  assert.equal(retained.issues[0].issued,4);
+  assert.equal((await query(env)).records.find(item=>item.id===fullId).dream,'검토한 전체 꿈');
   assert.equal((await change(approved.management,'withdraw')).status,200);
   assert.equal((await query(env)).records.find(item=>item.id===id).summary,null);
   assert.equal((await change(privateEntry.management,'delete')).status,200);

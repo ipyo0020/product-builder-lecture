@@ -121,9 +121,13 @@ test('incomplete, refused, invalid and rate-limited replies are handled',async()
 test('lucky numbers use a separate authorized request and validate each number group',async()=>{
   const {env,sqlite}=hallEnvironment();
   sqlite.exec('UPDATE security_settings SET dream_session_minute=30');
+  for(const migration of ['0006_service_hall','0008_hall_retention']){
+    sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
+  }
+  env.HALL_RETENTION_CAPTURE='true';
   const {receipt,cookie:ownerCookie,response:reward}=await rewardDream(env,input.dream,sample,'provider-event');
   assert.equal(reward.status,200);
-  const luckyInput={...input,receipt,request_type:'lucky_numbers',previous_interpretation:{symbols:sample.symbols}};
+  const luckyInput={consent_report:sample,...input,receipt,request_type:'lucky_numbers',previous_interpretation:{symbols:sample.symbols}};
   const never=()=>assert.fail('unexpected upstream call');
   const request=()=>context(luckyInput,host,env,ownerCookie);
   const disabled=await dreamResponse(context(luckyInput,host,{...env,DREAM_LUCKY_ENABLED:'false'},ownerCookie),never);
@@ -146,7 +150,12 @@ test('lucky numbers use a separate authorized request and validate each number g
     return Response.json(envelope(luckySample));
   });
   assert.equal(response.status,200);
-  const {report}=await response.json();
+  const {report,record}=await response.json();
+  assert.ok(record.management);
+  const retained=sqlite.prepare('SELECT dream,report,reasons FROM hall_private_payloads').get();
+  assert.equal(retained.dream,input.dream);
+  assert.deepEqual(JSON.parse(retained.report),sample);
+  assert.equal(JSON.parse(retained.reasons).length,6);
   assert.deepEqual(report.lucky_numbers.main_numbers,[5,12,17,25,30]);
   assert.deepEqual(report.lucky_numbers.special_numbers,[5]);
   const replay=await dreamResponse(context({...luckyInput,game:'mega'},host,env,ownerCookie),never);

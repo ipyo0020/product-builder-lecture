@@ -1,6 +1,6 @@
 import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
-import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal} from '../../server/hall.js';
+import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,matchesInitial,sign} from '../../server/hall.js';
 import {allowRate,claimJob,finishJob,getSession,maxOutputTokens,readJson,reserveBudget,securityConfigured,settleBudget,verifyTurnstile} from '../../server/security.js';
 import {games, ruleFor} from '../../app/lottery.js';
 
@@ -173,11 +173,16 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       countReading=new URL(request.url).origin===siteOrigin;
       return result;
     }
+    const initial=input.consent_report;
+    const capture=env.HALL_RETENTION_CAPTURE==='true';
+    const archive=capture && await matchesInitial(receipt,dream,initial);
     if (!target) {
-      completed=await recordOtherGame(env,receipt,requestedGame,report.lucky_numbers);
-      return completed ? json({report}) : json({error:'already_revealed'},409);
+      completed=await recordOtherGame(env,receipt,requestedGame,report.lucky_numbers,new Date(),
+        archive ? {dream,initial} : undefined);
+      const record=completed && archive ? {management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id})} : undefined;
+      return completed ? json({report,record}) : json({error:'already_revealed'},409);
     }
-    const record=await recordEntry(env,{receipt,target,dream,initial:input.consent_report,
+    const record=await recordEntry(env,{receipt,target,dream,initial,archive,
       consent:input.public_consent===true,publicationScope:input.public_scope,report,generatedAt:new Date().toISOString(),now:new Date()});
     completed=Boolean(record);
     return record ? json({report,record}) : json({error:'record_rejected'},409);

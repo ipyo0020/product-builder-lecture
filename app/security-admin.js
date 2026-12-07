@@ -10,6 +10,8 @@ export function securityAdmin(copy,panel) {
     <button class="secondary" type="submit" value="lottery-status">${copy('lotterySyncStatus')}</button>
     <button class="secondary" type="submit" value="lottery-refresh">${copy('lotterySyncRefresh')}</button>
     <ul id="lottery-sync-status" aria-live="polite"></ul>
+    <button class="secondary" type="submit" value="retention">${copy('hallRetentionPreview')}</button>
+    <ul id="hall-retention-status" aria-live="polite"></ul>
     <fieldset disabled>
       ${Object.entries(fields).map(([field,max])=>`<label>${copy('security_'+field)} <input
         name="${field}" type="number" min="0" max="${field==='daily_microusd'?max/1000000:max}" step="${field==='daily_microusd'?0.000001:1}" required></label>`).join('')}
@@ -29,6 +31,30 @@ export async function updateSecurityAdmin(event,copy) {
   const button=event.submitter;
   if (button) button.disabled=true;
   try {
+    if (action==='retention') {
+      const result=await fetch('/api/security/retention',{
+        headers:{Authorization:'Bearer '+secret},signal:AbortSignal.timeout(8500)
+      });
+      if (!result.ok) throw Error('unavailable');
+      const data=await result.json();
+      const time=value=>new Date(value).toLocaleString();
+      const kind=value=>copy(value==='private'?'hallRetentionPrivate':'hallRetentionUnmatched');
+      const lines=[
+        copy('hallRetentionDb')+' · '+(data.sizeBytes==null?'—':data.sizeBytes.toLocaleString()+' B'),
+        copy('hallRetentionQueue')+' · '+data.queue.reduce((total,row)=>total+row.scheduled,0),
+        ...data.queue.map(row=>[kind(row.kind),copy('hallRetentionDue')+' '+row.due,time(row.nextDeletionAt)].join(' · ')),
+        copy('hallRetentionLog')+' · '+(data.log.length || '—'),
+        ...data.log.map(row=>[time(row.ran_at),kind(row.kind),row.deleted].join(' · '))
+      ];
+      const items=lines.map(value=>{
+        const item=document.createElement('li');
+        item.textContent=value;
+        return item;
+      });
+      form.querySelector('#hall-retention-status').replaceChildren(...items);
+      status.textContent='';
+      return;
+    }
     if (action==='lottery-status' || action==='lottery-refresh') {
       const response=await fetch('/api/security/lottery',{
         method:action==='lottery-refresh'?'POST':'GET',
