@@ -100,3 +100,12 @@ Pages와 예약 Worker에 동일한 운영 `HALL_DB`를 연결하고, Worker 배
 - 사용자는 발급 시 받은 관리 코드로 게시를 내리거나 개인 자료를 삭제할 수 있다. 운영자는 보안 관리자 화면에서 공개 참조 번호로 해당 꿈 콘텐츠를 비공개 처리할 수 있다. 두 처리 모두 번호 기록과 통계를 유지한다.
 
 기존 D1에 `0009_hall_anonymous_publication.sql`을 적용한 후 Pages와 Worker를 갱신한다. 안내 및 비공개 보관 경로 배포 후 Pages와 Worker에 `HALL_RETENTION_CAPTURE=true`, `HALL_ANONYMOUS_PUBLICATION=true`를 설정한다. Worker에는 기존 모델에 접근 가능한 `OPENAI_API_KEY`를 Secret으로 연결한다. Worker는 Cron마다 최대 한 건을 분류하며 분류 실패는 공개를 허용하지 않는다. 정리는 기존 삭제 미리보기 절차와 설정을 사용한다.
+
+### 운영 통합 배포 순서
+
+1. 네트워크가 연결된 터미널에서 `npx wrangler login --device`를 실행하고 브라우저에서 승인한다. `npx wrangler whoami`로 운영 계정을 확인한다. 인증 코드나 토큰은 저장소와 채팅에 기록하지 않는다.
+2. Cloudflare Pages Production과 기존 `mongmong-hall-sync` Worker의 `HALL_DB`가 같은 `mongmong-production`에 연결되어 있는지 확인한다. 현재 Pages/Worker 배포 버전, Worker Cron, D1 Time Travel 복구 지점을 기록한다.
+3. 통합 릴리스 작업본에서 `npx wrangler d1 migrations list mongmong-production --env production --remote`로 적용 이력을 확인하고, 기존 DB에 `0007`부터 `0009`까지 미적용 마이그레이션만 적용한다. 마이그레이션에 기존 발급 내용 삭제나 초기화는 포함되지 않는다.
+4. 기존 Worker 이름·운영 D1 바인딩·설정을 유지한 채 Worker와 Cron(`*/5 * * * *`)을 갱신한다. Pages 운영 빌드는 같은 릴리스로 배포한다. 세 복권의 결과를 제공하려면 Production의 `LOTTERY_LIVE`와 `LOTTERY_KR_LIVE`가 `true`여야 한다. 보관과 익명 게시 설정은 안내문이 포함된 릴리스가 배포된 후 활성화한다. `HALL_RETENTION_CLEANUP`은 계속 끈다.
+5. Cloudflare 배포 상태와 Worker 예약 실행 로그에서 새 버전이 실제 실행됐는지 확인한다. 운영 D1의 `lottery_sync`에서 복권별 대상 날짜·최근 조회·실제 최신 결과를 비교하고, `hall_sync` 및 명예의 전당 통계를 확인한다. 운영 `/api/lottery`와 `/api/hall`을 세 복권 각각 조회해 공식 제공처와 대조한다. 발급 테스트는 격리된 테스트 DB에서만 실행한다.
+6. 인증된 운영 관리자 화면에서 삭제 예정·가능 건수와 최근 삭제 기록을 확인한다. 비교 미완료 자료나 공개 동의 자료가 잘못 포함되지 않았는지 검증이 끝난 후에만 Worker의 `HALL_RETENTION_CLEANUP=true`를 적용하고 다음 실행 로그와 원장 건수를 대조한다.
