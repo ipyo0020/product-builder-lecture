@@ -11,7 +11,7 @@ const copy={
     more:'더보기',replies:'답글',reply:'답글 쓰기',cancel:'답글 취소',like:'행운 공감',report:'신고',reason:'신고 이유',
     privacyReason:'개인정보',abuse:'유해 콘텐츠',spam:'스팸',other:'기타',reported:'신고를 접수했어요.',
     remove:'삭제',removed:'댓글을 삭제했어요.',confirm:'이 댓글을 삭제할까요?',manage:'이 기기에서 작성한 댓글 관리',
-    attachment:'첨부한 꿈 카드',removeImage:'카드 첨부 취소',filtered:'식별 정보가 없는 닉네임과 내용을 입력해 주세요.',
+    attachment:'첨부한 꿈 카드',cardReview:'이 꿈에 대한 짧은 후기를 남겨 보세요.',removeImage:'카드 첨부 취소',filtered:'식별 정보가 없는 닉네임과 내용을 입력해 주세요.',
     rate:'요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',error:'요청을 완료하지 못했어요. 다시 시도해 주세요.',
     turnstile:'보안 확인을 완료해 주세요.',unavailable:'지금은 댓글을 작성할 수 없어요.',
     nouns:['여우','고양이','토끼','부엉이','곰','사슴'],prefixes:['달빛','별가루','새벽','구름','은하','보랏빛']
@@ -25,7 +25,7 @@ const copy={
     more:'Load more',replies:'Replies',reply:'Write a reply',cancel:'Cancel reply',like:'Send a little luck',report:'Report',reason:'Report reason',
     privacyReason:'Personal information',abuse:'Harmful content',spam:'Spam',other:'Other',reported:'Report received.',
     remove:'Delete',removed:'Comment deleted.',confirm:'Delete this comment?',manage:'Manage comments from this device',
-    attachment:'Attached dream card',removeImage:'Remove card',filtered:'Enter a nickname and message without personal information.',
+    attachment:'Attached dream card',cardReview:'Write a short note about this dream.',removeImage:'Remove card',filtered:'Enter a nickname and message without personal information.',
     rate:'Too many requests. Try again shortly.',error:'Could not complete the request. Try again.',
     turnstile:'Complete the security check.',unavailable:'Posting is currently unavailable.',
     nouns:['Fox','Cat','Rabbit','Owl','Bear','Deer'],prefixes:['Moonlit','Stardust','Dawn','Cloud','Galaxy','Lilac']
@@ -183,6 +183,7 @@ function setImage(value){
   image=value;
   const element=query('.square-attachment');
   element.hidden=!value;
+  query('textarea').placeholder=value?text.cardReview:'';
   if(value)element.querySelector('img').src='data:image/png;base64,'+value;
   else element.querySelector('img').removeAttribute('src');
 }
@@ -193,9 +194,15 @@ if(root){
   document.addEventListener('mongmong:square-card',event=>{
     const value=event.detail?.image;
     if(typeof value!=='string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length>360000)return;
+    event.preventDefault();
     setImage(value);
-    root.scrollIntoView({block:'start'});
-    query('textarea').focus({preventScroll:true});
+    const composer=query('.square-composer');
+    composer.elements.consent.checked=false;
+    requestAnimationFrame(()=>{
+      if(!composer.isConnected)return;
+      composer.scrollIntoView({block:'start'});
+      composer.elements.body.focus({preventScroll:true});
+    });
   });
   root.addEventListener('submit',async event=>{
     event.preventDefault();

@@ -42,7 +42,7 @@ function mockCanvas(){
   return {canvas,dimensions,gradients,draws:()=>text,clear(){text=[];}};
 }
 
-function mockStudio(t,{files=true,exposeLuckyToggle=false}={}){
+function mockStudio(t,{files=true,exposeLuckyToggle=false,square=false}={}){
   const art=mockCanvas();
   const names=['document','navigator','Image'];
   const previous=Object.fromEntries(names.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
@@ -57,6 +57,8 @@ function mockStudio(t,{files=true,exposeLuckyToggle=false}={}){
     '[data-card-kakao-fallback]','[data-card-kakao-preview]','[data-card-summary-toggle]',
     '[data-share-block]','[data-card-more]','.share-card-more','[data-card-spec]'].map(name=>[name,new Control()]));
   controls['.share-card-more'].hidden=true;
+  controls['[data-card-native]']=controls['.share-card-share'];
+  if(square)controls['[data-card-square]']=new Control();
   controls.canvas=art.canvas;
   const groups=Object.fromEntries([
     ['cardTheme',Object.keys(cardThemes)],['cardRatio',['square','feed','story']],['cardLanguage',['ko','en']]
@@ -67,14 +69,20 @@ function mockStudio(t,{files=true,exposeLuckyToggle=false}={}){
     querySelectorAll:selector=>Object.values(groups[{
       '[data-card-theme]':'cardTheme','[data-card-ratio]':'cardRatio','[data-card-language]':'cardLanguage'
     }[selector]]),
-    showModal(){this.open=true;},remove(){this.open=false;}
+    showModal(){this.open=true;},close(){this.open=false;this.trigger('close');},remove(){this.open=false;}
   });
   const downloads=[];
   const shares=[];
+  const squareEvents=[];
+  const copiedCanvases=[];
   const globals={
     document:{
-      querySelector:()=>dialog.open?dialog:null,
-      createElement:tag=>tag==='dialog'?dialog:{click(){downloads.push(this.download);},remove(){}},
+      querySelector:selector=>selector==='#dream-square' ? (square?{}:null) : dialog.open?dialog:null,
+      createElement:tag=>tag==='dialog'?dialog:tag==='canvas'?{
+        getContext:()=>({drawImage:(...args)=>copiedCanvases.push(args)}),
+        toDataURL:()=> 'data:image/png;base64,Y2FyZA=='
+      }:{click(){downloads.push(this.download);},remove(){}},
+      dispatchEvent(event){squareEvents.push(event);if(square)event.preventDefault();return !event.defaultPrevented;},
       body:{append(){}}
     },
     navigator:{canShare:()=>files,share:async data=>{shares.push(data);}},
@@ -86,7 +94,7 @@ function mockStudio(t,{files=true,exposeLuckyToggle=false}={}){
   };
   for(const name of names)Object.defineProperty(globalThis,name,{value:globals[name],configurable:true});
   return {
-    ...art,dialog,controls,groups,downloads,shares,
+    ...art,dialog,controls,groups,downloads,shares,squareEvents,copiedCanvases,
     click(group,key){dialog.trigger('click',{target:{closest:()=>groups[group][key]}});}
   };
 }
@@ -282,4 +290,26 @@ test('the number option is absent without a reveal or when the numbers are inval
     assert.doesNotMatch(ui.dialog.innerHTML,/data-card-lucky-toggle/);
     ui.dialog.trigger('close');
   }
+});
+
+
+test('Dream Square has a visible bilingual action that hands off the current canvas without a download',async t=>{
+  const ui=mockStudio(t,{square:true});
+  const result={title:'A dream under the moon',summary:'A quiet dream'};
+  for(const [language,label] of [['ko','꿈 광장에 공유하기'],['en','Share to Dream Square']]){
+    openShareCard({language,result});
+    await pause(125);
+    const html=ui.dialog.innerHTML;
+    assert.ok(html.includes(label));
+    assert.ok(html.indexOf('data-card-square')<html.indexOf('id="card-more-actions"'));
+    const renders=ui.dimensions.length;
+    await ui.controls['[data-card-square]'].trigger('click');
+    assert.equal(ui.copiedCanvases.at(-1)[0],ui.canvas);
+    assert.equal(ui.dimensions.length,renders);
+    assert.equal(ui.squareEvents.at(-1).type,'mongmong:square-card');
+    assert.equal(ui.squareEvents.at(-1).detail.image,'Y2FyZA==');
+    assert.equal(ui.dialog.open,false);
+  }
+  assert.deepEqual(ui.downloads,[]);
+  assert.deepEqual(ui.shares,[]);
 });

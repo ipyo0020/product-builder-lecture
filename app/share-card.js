@@ -17,7 +17,7 @@ const copy = {
     edits:'카드 문구 수정', title:'공유용 제목', editSummary:'공유용 요약',
     privacy:'공유 전 제목과 요약을 확인하세요. 링크에는 개인 해몽이 포함되지 않습니다.',
     original:'카드의 언어 설정은 레이블과 날짜에 적용됩니다. 제목과 요약은 필요하면 직접 번역해 주세요.',
-    saved:'PNG 저장을 시작했어요.', squareAttach:'꿈 광장에 카드 첨부',
+    saved:'PNG 저장을 시작했어요.', squareAttach:'꿈 광장에 공유하기', squareUnavailable:'꿈 광장 작성창을 열지 못했어요. 잠시 후 다시 시도해 주세요.',
     manualShare:'이미지를 저장한 뒤 앱에서 직접 업로드하거나 전송해 주세요.',
     shareHint:'아래 공유 버튼을 누르고 공유 메뉴에서 원하는 앱을 선택하세요.',
     kakaoPreview:'카카오톡 이미지 미리보기 준비',
@@ -38,7 +38,7 @@ const copy = {
     edits:'Edit the card text', title:'Share title', editSummary:'Share summary',
     privacy:'Review the title and summary before sharing. Links contain no personal reading.',
     original:'Card language changes labels and the date. You can translate the title and summary yourself.',
-    saved:'PNG download started.', squareAttach:'Attach card to Dream Square',
+    saved:'PNG download started.', squareAttach:'Share to Dream Square', squareUnavailable:'Could not open the Dream Square composer. Try again in a moment.',
     manualShare:'Save the image and upload or send it from the app.',
     shareHint:'Tap a share button below, then choose an app from the share sheet.',
     kakaoPreview:'Prepare KakaoTalk image preview',
@@ -165,14 +165,14 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
           </details>
           <section class="share-card-section share-card-actions" data-share-block="result">
             <button type="button" class="share-card-save" disabled>${shareIcon('image')}<span>${text.save}</span></button>
+            ${squareAvailable?`<button type="button" class="share-card-share" data-card-square disabled><span aria-hidden="true">✦</span><span>${text.squareAttach}</span></button>`:''}
             <div class="share-card-social">
               ${['instagram','threads','kakao'].map(channel=>`<button type="button" data-card-${channel} disabled>${shareIcon(channel)}<span>${text[channel]}</span></button>`).join('')}
               <button type="button" data-card-more aria-controls="card-more-actions" aria-expanded="false">${text.more}</button>
             </div>
             <div class="share-card-more" id="card-more-actions" hidden>
               ${socialLink('facebook',text.facebook)}${socialLink('x',text.x)}${socialLink('copy',text.link)}
-              <button type="button" class="share-card-share">${shareIcon('native')}<span>${text.share}</span></button>
-              ${squareAvailable?`<button type="button" data-card-square>${text.squareAttach}</button>`:''}
+              <button type="button" class="share-card-share" data-card-native>${shareIcon('native')}<span>${text.share}</span></button>
             </div>
             <div data-card-kakao-fallback hidden>
               <p class="share-card-privacy">${text.kakaoPreviewNotice}</p>
@@ -193,7 +193,7 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
   const summary=query('[data-card-summary]');
   const status=query('[data-share-status]');
   const save=query('.share-card-save');
-  const native=query('.share-card-share');
+  const native=query('[data-card-native]');
   const fileButtons=Object.fromEntries(['instagram','threads','kakao'].map(channel=>[channel,query(`[data-card-${channel}]`)]));
   const kakaoFallback=query('[data-card-kakao-fallback]');
   const kakaoPreview=query('[data-card-kakao-preview]');
@@ -344,7 +344,7 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
     announce(text.saved);
     onSave(aspect);
   });
-  squareButton?.addEventListener('click',async()=>{
+  squareButton?.addEventListener('click',()=>{
     if(!file)return;
     const current=file;
     squareButton.disabled=true;
@@ -360,8 +360,11 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
       }
       if(!image)throw Error('attachment');
       if(current!==file || !dialog.open)return;
-      dialog.close();
-      document.dispatchEvent(new CustomEvent('mongmong:square-card',{detail:{image}}));
+      const accepted=!document.dispatchEvent(new CustomEvent('mongmong:square-card',{
+        cancelable:true,detail:{image}
+      }));
+      if(accepted)dialog.close();
+      else announce(text.squareUnavailable);
     }catch{
       announce(text.error);
     }finally{
