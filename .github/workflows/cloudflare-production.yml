@@ -161,6 +161,14 @@ jobs:
               --output /dev/null "https://mongmongai.com$path"
           done
 
+      - name: Verify the public Dream Square reads
+        run: |
+          for lang in ko en; do
+            curl --fail --silent --show-error --retry 3 --max-time 15 \
+              "https://mongmongai.com/api/dream-square?lang=$lang" |
+              jq -e '(.items | type == "array" and length <= 10) and (.hasMore | type == "boolean")' >/dev/null
+          done
+
       - name: Read the live dream and reward feature status
         run: |
           curl --fail --silent --show-error --retry 3 --max-time 15 https://mongmongai.com/api/context |

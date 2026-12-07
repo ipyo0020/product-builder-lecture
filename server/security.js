@@ -191,3 +191,18 @@ export async function readJson(request,maxBodyBytes) {
   }
 }
 
+
+export async function allowSquareRate(request,env,session,write,now=time()) {
+  const bucket=Math.floor(now/60);
+  const kind=write?'square-write':'square-interaction';
+  const ip=request.headers.get('CF-Connecting-IP') || 'unknown';
+  const peer=await digest(env.MONGMONG_SESSION_SECRET,kind+':'+utcDay(now)+':'+ip);
+  const attempt=(scope,subject,limit)=>env.HALL_DB.prepare(`INSERT INTO security_rate VALUES (?,?,?,?,1)
+    ON CONFLICT(scope,subject,bucket) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits`)
+    .bind(scope,subject,bucket,(bucket+1)*60,limit);
+  const [network,actor]=await env.HALL_DB.batch([
+    attempt(kind+':ip',peer,write?30:120),
+    attempt(kind+':session',session.id,write?5:20)
+  ]);
+  return network.results.length===1 && actor.results.length===1;
+}

@@ -1,0 +1,57 @@
+export const avatars={fox:'🦊',cat:'🐱',rabbit:'🐰',owl:'🦉',bear:'🐻',deer:'🦌'};
+export const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const pageSize=10;
+const privatePattern=/(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s().-]*){6,}|\b(?:my name is|my address|kill yourself|fuck|kys)\b|주민등록번호|내 전화번호|죽어버려|씨발)/iu;
+
+export const visible = `status='public' AND (parent IS NULL OR EXISTS(
+  SELECT 1 FROM dream_square_posts root WHERE root.id=p.parent AND root.status='public'))`;
+
+export function clean(value,max) {
+  if(typeof value!=='string' || value.length>max*2)return null;
+  const text=value.normalize('NFKC').trim();
+  if(!text || text.length>max || /[\p{Cf}\p{Cs}\u0000-\u0008\u000b-\u001f]/u.test(text) || privatePattern.test(text))return null;
+  return text;
+}
+
+export async function squareKey(secret,value) {
+  const encoder=new TextEncoder();
+  const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode('square:'+value)));
+  return Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
+}
+
+export function cleanCard(value) {
+  if(typeof value!=='string' || value.length>360_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value))return null;
+  try {
+    const png=atob(value);
+    if(png.slice(0,16)!=='\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR')return null;
+    const size=offset=>png.charCodeAt(offset)*0x1000000+png.charCodeAt(offset+1)*0x10000+
+      png.charCodeAt(offset+2)*0x100+png.charCodeAt(offset+3);
+    if(png.length<45 || !size(16) || size(16)>540 || !size(20) || size(20)>960)return null;
+    const safeChunks=new Set(['IHDR','PLTE','IDAT','IEND','tRNS']);
+    let output=png.slice(0,8);
+    let hasPixels=false;
+    for(let offset=8;offset+12<=png.length;){
+      const length=size(offset);
+      const end=offset+length+12;
+      if(end>png.length)return null;
+      const chunk=png.slice(offset+4,offset+8);
+      if(chunk==='IHDR' && offset!==8)return null;
+      if(chunk==='IDAT')hasPixels=true;
+      if(safeChunks.has(chunk))output+=png.slice(offset,end);
+      else if(/^[A-Z]/.test(chunk))return null;
+      if(chunk==='IEND')return end===png.length && length===0 && hasPixels ? btoa(output) : null;
+      offset=end;
+    }
+    return null;
+  }catch{return null;}
+}
+
+export const deletedPostSql=`UPDATE dream_square_posts SET status='deleted',body='',nickname='',image_png=NULL,
+  author_key=NULL,delete_key=NULL WHERE status<>'deleted'`;
+
+export function pngResponse(value) {
+  return new Response(Uint8Array.from(atob(value),char=>char.charCodeAt(0)),{
+    headers:{'Content-Type':'image/png','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}
+  });
+}

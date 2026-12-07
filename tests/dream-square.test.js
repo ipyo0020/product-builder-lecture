@@ -1,0 +1,82 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {browser,hallEnvironment} from './hall-fixture.js';
+import {onRequestGet as feed,squareWrite} from '../functions/api/dream-square.js';
+import {onRequestGet as review,onRequestPost as moderate} from '../functions/api/security/dream-square.js';
+
+const origin='https://example.test';
+const samplePng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jq2kAAAAASUVORK5CYII=';
+const siteverify=async(_url,{body})=>{
+  assert.ok(JSON.parse(body).response);
+  return Response.json({success:true,action:'dream_square_post',hostname:'example.test'});
+};
+
+test('moderation gates anonymous posts and card attachments, preserves locale boundaries, and honors owner deletion',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  sqlite.exec(readFileSync(new URL('../migrations/0010_dream_square.sql',import.meta.url),'utf8'));
+  const writer=(await browser(env)).cookie;
+  const other=(await browser(env)).cookie;
+  const read=(params='',cookie=writer)=>feed({env,request:new Request(origin+'/api/dream-square?'+params,
+    {headers:{Cookie:cookie}})});
+  const post=(action,body,cookie=writer,expectedOrigin=origin)=>squareWrite({env,request:new Request(
+    origin+'/api/dream-square?action='+action,{method:'POST',headers:{Cookie:cookie,Origin:expectedOrigin,'Content-Type':'application/json'},
+      body:JSON.stringify(body)})},siteverify);
+  const action=(id,command,secret=env.SECURITY_ADMIN_SECRET)=>moderate({env,request:new Request(origin+'/api/security/dream-square',{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+secret},
+    body:JSON.stringify({id,action:command})})});
+  const message={lang:'ko',nickname:'달빛 여우',avatar:'fox',body:'달이 밝은 꿈',consent:true,token:'fixture-post-token'};
+  assert.equal((await post('post',message,writer,'https://elsewhere.invalid')).status,403);
+  assert.equal((await post('post',{...message,consent:false})).status,400);
+  assert.equal((await post('post',{...message,body:'name@example.test'})).status,400);
+  const initial=await post('post',{...message,image:samplePng});
+  assert.equal(initial.status,201);
+  const own=await initial.json();
+  assert.equal((await (await read('lang=ko')).json()).items.length,0);
+  assert.equal((await read('image='+own.id)).status,404);
+  assert.equal((await action(own.id,'approve','bad')).status,403);
+  const queue=await (await review({env,request:new Request(origin+'/api/security/dream-square',{
+    headers:{Authorization:'Bearer '+env.SECURITY_ADMIN_SECRET}
+  })})).json();
+  assert.equal(queue.items[0].status,'pending');
+  assert.equal((await action(own.id,'approve')).status,200);
+  assert.equal((await read('image='+own.id)).headers.get('content-type'),'image/png');
+  assert.equal((await (await read('lang=en')).json()).items.length,0);
+  const publicItem=(await (await read('lang=ko')).json()).items[0];
+  assert.equal(publicItem.body,message.body);
+  assert.equal(publicItem.mine,1);
+  assert.ok(!('author_key' in publicItem) && !('delete_key' in publicItem));
+  assert.match(publicItem.created_at,/^\d{4}-\d{2}-\d{2}$/);
+  for(let attempt=0;attempt<2;attempt++){
+    assert.equal((await (await post('like',{id:own.id,set:true},other)).json()).likes,1);
+  }
+  assert.equal((await post('report',{id:own.id,reason:'privacy'},other)).status,200);
+  assert.equal((await post('report',{id:own.id,reason:'spam'},other)).status,200);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM dream_square_reports').get().n,1);
+  const replyResult=await post('post',{...message,body:'답글',token:'fixture-reply',parent:own.id},other);
+  assert.equal(replyResult.status,201);
+  const reply=await replyResult.json();
+  assert.equal((await action(reply.id,'approve')).status,200);
+  assert.equal((await (await read('lang=ko&parent='+own.id)).json()).items.length,1);
+  assert.equal((await post('delete',{id:own.id},other)).status,404);
+  assert.equal((await action(own.id,'hide')).status,200);
+  assert.equal((await (await read('lang=ko&parent='+own.id)).json()).items.length,0);
+  const renewed=(await browser(env)).cookie;
+  assert.equal((await post('delete',{id:own.id,code:own.deleteCode},renewed)).status,200);
+  assert.deepEqual({...sqlite.prepare('SELECT status,body,image_png FROM dream_square_posts WHERE id=?').get(own.id)},
+    {status:'deleted',body:'',image_png:null});
+});
+
+test('public pagination returns ten rows and popular order gives the highest reaction count first',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  sqlite.exec(readFileSync(new URL('../migrations/0010_dream_square.sql',import.meta.url),'utf8'));
+  const insert=sqlite.prepare("INSERT INTO dream_square_posts (id,lang,nickname,avatar,body,status,created_at,likes) VALUES (?,'en','Dreamer','owl','Moon','public',?,?)");
+  for(let n=1;n<=11;n++)insert.run('id-'+n,new Date(n*86400000).toISOString(),n===1?7:0);
+  const read=async params=>(await feed({env,request:new Request(origin+'/api/dream-square?lang=en&'+params)})).json();
+  assert.equal((await read('sort=latest')).items.length,10);
+  assert.equal((await read('sort=latest')).hasMore,true);
+  assert.equal((await read('sort=latest&page=1')).items[0].id,'id-1');
+  assert.equal((await read('sort=popular')).items[0].id,'id-1');
+});

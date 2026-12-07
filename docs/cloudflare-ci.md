@@ -10,7 +10,7 @@ GitHub Actions는 `main` 대상 PR과 `main` 업데이트에서 빌드와 테스
 
 ## DB 승인과 배포
 
-자동 배포는 기존 `mongmong-production`의 `d1_migrations`를 읽어 저장소의 마이그레이션 파일이 모두 적용됐는지 확인합니다. 미적용 파일이 있으면 Worker와 Pages 배포 전에 실패합니다. 운영 DB 변경 승인과 복구 지점 확인 후 승인된 마이그레이션을 별도로 적용합니다. 이 릴리스는 **Actions → Approved Cloudflare D1 migrations → Run workflow → main**에서 `APPLY mongmong-production`을 입력해 0007~0009만 적용할 수 있습니다. 작업은 D1 Time Travel 복구 북마크를 먼저 실행 요약에 기록합니다. 이후 **Cloudflare production** 작업을 다시 실행합니다.
+자동 배포는 기존 `mongmong-production`의 `d1_migrations`를 읽어 저장소의 마이그레이션 파일이 모두 적용됐는지 확인합니다. 미적용 파일이 있으면 Worker와 Pages 배포 전에 실패합니다. 운영 DB 변경 승인과 복구 지점 확인 후 승인된 마이그레이션을 별도로 적용합니다. 이 릴리스는 **Actions → Approved Cloudflare D1 migrations → Run workflow → main**에서 `APPLY mongmong-production`을 입력해 0007~0010만 적용할 수 있습니다. 작업은 D1 Time Travel 복구 북마크를 먼저 실행 요약에 기록합니다. 이후 **Cloudflare production** 작업을 다시 실행합니다.
 
 자동 배포는 삭제 작업 및 삭제 기능 플래그를 변경하지 않습니다. 자동 삭제는 기존 미리보기와 검증 및 별도 운영 승인을 마친 후 Worker 설정에서만 활성화합니다. [보관 정책과 배포 절차](hall-of-fame.md#보관과-삭제)를 참고하세요.
 

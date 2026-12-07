@@ -143,6 +143,7 @@ for(const [code,locale] of Object.entries(languages)){
         </section>
       </div>
       ${serviceIntroduction(t)}`)
+    .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
     .replace('<!-- site-footer -->',()=>siteFooter(code));
   await writeFile(`${output}/${code}/index.html`,landing);
   if(code==='ko') await writeFile(`${output}/index.html`,

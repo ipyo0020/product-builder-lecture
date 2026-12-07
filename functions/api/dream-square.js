@@ -1,0 +1,99 @@
+import {allowSquareRate,getSession,readJson,securityConfigured,verifyTurnstile} from '../../server/security.js';
+import {avatars,clean,deletedPostSql,idPattern,pageSize,pngResponse,squareKey,cleanCard,visible} from '../../server/dream-square.js';
+
+const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const reasons=new Set(['privacy','abuse','spam','other']);
+const validId=id=>typeof id==='string' && idPattern.test(id);
+
+export async function onRequestGet({request,env}) {
+  if (!env.HALL_DB) return json({error:'unavailable'},503);
+  const query=new URL(request.url).searchParams;
+  const image=query.get('image');
+  const db=env.HALL_DB;
+  try {
+    if(image){
+      if(!validId(image))return json({error:'invalid'},400);
+      const item=await db.prepare(`SELECT image_png FROM dream_square_posts p WHERE id=? AND ${visible}`).bind(image).first();
+      return item?.image_png ? pngResponse(item.image_png) : json({error:'missing'},404);
+    }
+    const lang=query.get('lang');
+    const sort=query.get('sort')??'latest';
+    const parent=query.get('parent')||null;
+    const page=Number(query.get('page')??'0');
+    if(!['ko','en'].includes(lang) || !['latest','popular'].includes(sort) ||
+       (parent && !validId(parent)) || !Number.isInteger(page) || page<0 || page>1000) return json({error:'invalid'},400);
+    const session=await getSession(request,env);
+    const actor=session ? await squareKey(env.MONGMONG_SESSION_SECRET,session.id) : '';
+    const order=sort==='popular'?'likes DESC, p.created_at DESC, p.id DESC':'p.created_at DESC, p.id DESC';
+    const {results}=await db.prepare(`SELECT id,nickname,avatar,body,substr(created_at,1,10) AS created_at,likes,
+      author_key=? AS mine, image_png IS NOT NULL AS image,
+      EXISTS(SELECT 1 FROM dream_square_likes l WHERE l.post=p.id AND l.actor=?) AS liked,
+      (SELECT COUNT(*) FROM dream_square_posts r WHERE r.parent=p.id AND r.status='public') AS replies
+      FROM dream_square_posts p WHERE lang=? AND parent IS ? AND ${visible}
+      ORDER BY ${order} LIMIT ? OFFSET ?`)
+      .bind(actor,actor,lang,parent,pageSize+1,page*pageSize).all();
+    const canWrite=securityConfigured(env);
+    return json({items:results.slice(0,pageSize),hasMore:results.length>pageSize,
+      sitekey:canWrite?env.TURNSTILE_SITE_KEY:null});
+  }catch{return json({error:'unavailable'},503);}
+}
+
+export async function onRequestPost(context) {
+  return squareWrite(context);
+}
+
+export async function squareWrite({request,env},turnstileFetcher=fetch) {
+  if(!securityConfigured(env))return json({error:'unavailable'},503);
+  if(request.headers.get('Origin')!==new URL(request.url).origin)return json({error:'origin'},403);
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')??''))return json({error:'invalid'},415);
+  const session=await getSession(request,env);
+  if(!session)return json({error:'session'},403);
+  const action=new URL(request.url).searchParams.get('action');
+  if(!['post','like','report','delete'].includes(action))return json({error:'invalid'},400);
+  const db=env.HALL_DB;
+  try{
+    if(!await allowSquareRate(request,env,session,action==='post'))return json({error:'rate'},429);
+    const input=await readJson(request,action==='post'?367_000:2048).catch(()=>null);
+    if(!input)return json({error:'invalid'},400);
+    const actor=await squareKey(env.MONGMONG_SESSION_SECRET,session.id);
+    const now=new Date().toISOString();
+    if(action==='post'){
+      const nickname=clean(input.nickname,24);
+      const body=clean(input.body,500);
+      const image=input.image?cleanCard(input.image):null;
+      if(input.consent!==true || !['ko','en'].includes(input.lang) || !Object.hasOwn(avatars,input.avatar) ||
+         (input.parent!=null && !validId(input.parent)) || (input.image && !image))return json({error:'invalid'},400);
+      if(!nickname || !body || nickname.includes('\n'))return json({error:'filtered'},400);
+      if(!await verifyTurnstile(request,env,input.token,'dream_square_post',turnstileFetcher))return json({error:'turnstile'},403);
+      const id=crypto.randomUUID();
+      const deleteCode=crypto.randomUUID();
+      const digest=await squareKey(env.MONGMONG_SESSION_SECRET,deleteCode);
+      const parent=input.parent??null;
+      const result=await db.prepare(`INSERT INTO dream_square_posts
+        (id,lang,parent,author_key,delete_key,nickname,avatar,body,image_png,created_at)
+        SELECT ?,?,?,?,?,?,?,?,?,? WHERE ? IS NULL OR EXISTS
+        (SELECT 1 FROM dream_square_posts WHERE id=? AND lang=? AND parent IS NULL AND status='public')`)
+        .bind(id,input.lang,parent,actor,digest,nickname,input.avatar,body,image,now,parent,parent,input.lang).run();
+      return result.meta.changes ? json({id,deleteCode,status:'pending'},201) : json({error:'missing'},404);
+    }
+    if(!validId(input.id))return json({error:'invalid'},400);
+    if(action==='delete'){
+      const digest=validId(input.code)?await squareKey(env.MONGMONG_SESSION_SECRET,input.code):'';
+      const result=await db.prepare(deletedPostSql+' AND id=? AND (author_key=? OR delete_key=?)').bind(input.id,actor,digest).run();
+      return result.meta.changes ? json({ok:true}) : json({error:'missing'},404);
+    }
+    if(action==='like'){
+      if(typeof input.set!=='boolean')return json({error:'invalid'},400);
+      const change=input.set
+        ? db.prepare(`INSERT OR IGNORE INTO dream_square_likes SELECT id,? FROM dream_square_posts p WHERE id=? AND ${visible}`).bind(actor,input.id)
+        : db.prepare('DELETE FROM dream_square_likes WHERE post=? AND actor=?').bind(input.id,actor);
+      const [,state]=await db.batch([change,db.prepare(`SELECT likes, EXISTS(SELECT 1 FROM dream_square_likes
+        WHERE post=p.id AND actor=?) AS liked FROM dream_square_posts p WHERE id=? AND ${visible}`).bind(actor,input.id)]);
+      return state.results.length ? json(state.results[0]) : json({error:'missing'},404);
+    }
+    if(!reasons.has(input.reason))return json({error:'invalid'},400);
+    await db.prepare(`INSERT OR IGNORE INTO dream_square_reports
+      SELECT id,?,?,? FROM dream_square_posts p WHERE id=? AND ${visible}`).bind(actor,input.reason,now,input.id).run();
+    return json({ok:true});
+  }catch{return json({error:'unavailable'},503);}
+}

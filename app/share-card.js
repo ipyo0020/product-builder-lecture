@@ -17,7 +17,7 @@ const copy = {
     edits:'카드 문구 수정', title:'공유용 제목', editSummary:'공유용 요약',
     privacy:'공유 전 제목과 요약을 확인하세요. 링크에는 개인 해몽이 포함되지 않습니다.',
     original:'카드의 언어 설정은 레이블과 날짜에 적용됩니다. 제목과 요약은 필요하면 직접 번역해 주세요.',
-    saved:'PNG 저장을 시작했어요.',
+    saved:'PNG 저장을 시작했어요.', squareAttach:'꿈 광장에 카드 첨부',
     manualShare:'이미지를 저장한 뒤 앱에서 직접 업로드하거나 전송해 주세요.',
     shareHint:'아래 공유 버튼을 누르고 공유 메뉴에서 원하는 앱을 선택하세요.',
     kakaoPreview:'카카오톡 이미지 미리보기 준비',
@@ -38,7 +38,7 @@ const copy = {
     edits:'Edit the card text', title:'Share title', editSummary:'Share summary',
     privacy:'Review the title and summary before sharing. Links contain no personal reading.',
     original:'Card language changes labels and the date. You can translate the title and summary yourself.',
-    saved:'PNG download started.',
+    saved:'PNG download started.', squareAttach:'Attach card to Dream Square',
     manualShare:'Save the image and upload or send it from the app.',
     shareHint:'Tap a share button below, then choose an app from the share sheet.',
     kakaoPreview:'Prepare KakaoTalk image preview',
@@ -111,6 +111,7 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
   dialog.className='share-card-dialog';
   dialog.setAttribute('aria-labelledby','card-editor-title');
   dialog.setAttribute('data-clarity-mask','true');
+  const squareAvailable=Boolean(document.querySelector('#dream-square'));
   const socialLink=(platform,label)=>`<button type="button" data-share-action="${platform}">${shareIcon(platform)}<span>${label}</span></button>`;
   dialog.innerHTML=`
     <header class="share-card-topbar"><div class="share-card-top-inner">
@@ -171,6 +172,7 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
             <div class="share-card-more" id="card-more-actions" hidden>
               ${socialLink('facebook',text.facebook)}${socialLink('x',text.x)}${socialLink('copy',text.link)}
               <button type="button" class="share-card-share">${shareIcon('native')}<span>${text.share}</span></button>
+              ${squareAvailable?`<button type="button" data-card-square>${text.squareAttach}</button>`:''}
             </div>
             <div data-card-kakao-fallback hidden>
               <p class="share-card-privacy">${text.kakaoPreviewNotice}</p>
@@ -195,6 +197,7 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
   const fileButtons=Object.fromEntries(['instagram','threads','kakao'].map(channel=>[channel,query(`[data-card-${channel}]`)]));
   const kakaoFallback=query('[data-card-kakao-fallback]');
   const kakaoPreview=query('[data-card-kakao-preview]');
+  const squareButton=query('[data-card-square]');
   const toggle=query('[data-card-summary-toggle]');
   const luckyToggle=query('[data-card-lucky-toggle]');
   const actions=query('[data-share-block]');
@@ -218,6 +221,7 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
     clearTimeout(timer);
     file=undefined;
     save.disabled=true;
+    if(squareButton)squareButton.disabled=true;
     native.disabled=true;
     for(const button of Object.values(fileButtons)) button.disabled=true;
     sendKakao=undefined;
@@ -258,6 +262,7 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
       if(!blob){announce(text.error);return;}
       file=new File([blob],`mongmong-${aspect}.png`,{type:'image/png'});
       save.disabled=false;
+      if(squareButton)squareButton.disabled=false;
       native.disabled=false;
       for(const button of Object.values(fileButtons)) button.disabled=false;
       if(showShareHint){
@@ -338,6 +343,30 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
     download(file);
     announce(text.saved);
     onSave(aspect);
+  });
+  squareButton?.addEventListener('click',async()=>{
+    if(!file)return;
+    const current=file;
+    squareButton.disabled=true;
+    try {
+      const preview=document.createElement('canvas');
+      let image;
+      for(const width of [480,360,270]){
+        preview.width=width;
+        preview.height=Math.round(canvas.height*width/canvas.width);
+        preview.getContext('2d').drawImage(canvas,0,0,preview.width,preview.height);
+        const data=preview.toDataURL('image/png').split(',')[1];
+        if(data && data.length<=360000){image=data;break;}
+      }
+      if(!image)throw Error('attachment');
+      if(current!==file || !dialog.open)return;
+      dialog.close();
+      document.dispatchEvent(new CustomEvent('mongmong:square-card',{detail:{image}}));
+    }catch{
+      announce(text.error);
+    }finally{
+      if(current===file)squareButton.disabled=false;
+    }
   });
   native.addEventListener('click',()=>shareImage('native'));
   for(const [channel,button] of Object.entries(fileButtons)) button.addEventListener('click',()=>shareImage(channel));

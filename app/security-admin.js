@@ -1,3 +1,5 @@
+import {reviewSquare,squareReviewLabel} from './dream-square-admin.js';
+
 const fields={
   daily_requests:1000000,daily_microusd:1000000000,dream_session_minute:120,dream_ip_minute:3000,
   ad_session_ten_minutes:60,ad_ip_ten_minutes:2000
@@ -18,7 +20,9 @@ export function securityAdmin(copy,panel) {
       ${Object.entries(fields).map(([field,max])=>`<label>${copy('security_'+field)} <input
         name="${field}" type="number" min="0" max="${field==='daily_microusd'?max/1000000:max}" step="${field==='daily_microusd'?0.000001:1}" required></label>`).join('')}
       <button class="primary" type="submit" value="save">${copy('securitySave')}</button>
-    </fieldset><p role="status"></p></form>`);
+    </fieldset><p role="status"></p>
+    <button class="secondary" type="submit" value="square-review">${squareReviewLabel()}</button>
+    <div data-square-review></div></form>`);
 }
 
 export async function updateSecurityAdmin(event,copy) {
@@ -33,6 +37,11 @@ export async function updateSecurityAdmin(event,copy) {
   const button=event.submitter;
   if (button) button.disabled=true;
   try {
+    if (action==='square-review') {
+      await reviewSquare(form.querySelector('[data-square-review]'),secret,copy('securityUnavailable'));
+      status.textContent='';
+      return;
+    }
     if (action==='hall-hide') {
       const response=await fetch('/api/security/hall-publication',{
         method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},

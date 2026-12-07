@@ -24,9 +24,8 @@ function loadTurnstile() {
   return loading;
 }
 
-export async function turnstileToken(sitekey,action) {
+export async function turnstileToken(sitekey,action,host=document.querySelector('#turnstile-host')) {
   await loadTurnstile();
-  const host=document.querySelector('#turnstile-host');
   const widget=document.createElement('div');
   host.append(widget);
   host.hidden=false;
