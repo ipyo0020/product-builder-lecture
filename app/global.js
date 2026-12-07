@@ -103,6 +103,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const shareLucky=session=>flags.lucky && session?.source==='live' && state.active===session
     ? cardReveals.get(session) : undefined;
   let turnstileSiteKey;
+  let retentionCapture=false;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
   const options = (selected, placeholder='select') => `<option value="">${copy(placeholder)}</option>`+
@@ -126,6 +127,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
 
   context().then(info => {
     country = info.country;
+    retentionCapture=info.retentionCapture===true;
     turnstileSiteKey=info.turnstileSiteKey;
     live = info.liveLottery === true;
     if (live && !development) flags.lottery = true;
@@ -295,6 +297,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
             `<option value="${scope}"${(session.hallConsent??'none')===scope?' selected':''}>${copy('hallScope_'+scope)}</option>`).join('')}
           </select></label><p>${copy('hallConsent')}</p>` : ''}`:'';
       const controls=session.entry ? recordControls : select+consent+
+        (enabled && retentionCapture ? `<p>${copy('hallRetentionNotice')}</p>`:'')+
         (enabled?button(pending?'loading':'generateLucky','generate-lucky',disabled):
           `<p>${copy('hallRewardUnavailable')}</p>`);
       const luckyTitle=getLanguage()==='ko'?'꿈속에 숨겨진 행운의 숫자':'Lucky numbers hidden in your dream';
@@ -630,7 +633,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         const {report,record}=await requestDream({
           request_type:'lucky_numbers',locale:session.report.locale,dream_text:session.input.text,
           moods:session.input.moods,game,previous_interpretation:{symbols:session.report.symbols},
-          receipt:session.hall.receipt,public_consent:consent,public_scope:consent?scope:undefined,consent_report:consent?session.report:undefined
+          receipt:session.hall.receipt,public_consent:consent,public_scope:consent?scope:undefined,consent_report:consent||retentionCapture?session.report:undefined
         });
         if (record?.management) write('hallManagement',record.management);
         const lucky=report.lucky_numbers;

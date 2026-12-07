@@ -27,6 +27,7 @@ export async function onRequestGet({request,env}) {
   }
   return Response.json({country:/^[A-Z]{2}$/.test(country ?? '') ? country : null,
     liveLottery:env.LOTTERY_LIVE==='true',dreamReports,
+    retentionCapture:env.HALL_RETENTION_CAPTURE==='true',
     dreamLucky:env.DREAM_LUCKY_ENABLED==='true',turnstileSiteKey:secured?env.TURNSTILE_SITE_KEY:null},
     {headers});
 }

@@ -11,8 +11,16 @@ export async function onRequestPost({request,env}) {
   const token = await verify(env.HALL_SESSION_SECRET,body?.code);
   if (token?.kind!=='management' || !['withdraw','delete'].includes(action)) return json({error:'invalid'},400);
   const db = env.HALL_DB;
+  try {
+    await db.prepare('DELETE FROM hall_private_payloads WHERE receipt_id=?').bind(token.id).run();
+  } catch (error) {
+    if (!String(error).includes('no such table: hall_private_payloads')) throw error;
+  }
   const entry = await db.prepare('SELECT id FROM hall_entries WHERE session_id=?').bind(token.id).first();
-  if (!entry) return json({ok:true},200);
+  if (!entry) {
+    if (action==='delete') await db.prepare('DELETE FROM hall_reveals WHERE session_id=?').bind(token.id).run();
+    return json({ok:true},200);
+  }
   const detached='anonymous:'+crypto.randomUUID();
   const at=new Date().toISOString();
   await db.batch([
