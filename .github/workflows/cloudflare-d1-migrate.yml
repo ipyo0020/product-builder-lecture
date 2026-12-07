@@ -39,6 +39,10 @@ jobs:
             echo "::error::Run the migration on the latest main commit."
             exit 1
           fi
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[[:xdigit:]]{32}$ ]]; then
+            echo "::error::Check the production Cloudflare token and 32-character Account ID before migrating D1."
+            exit 1
+          fi
           npx --no-install wrangler d1 execute mongmong-production --env production --remote --json \
             --command 'SELECT name FROM d1_migrations' > "$RUNNER_TEMP/mongmong-migrations-before.json"
           pending=$(node --input-type=module <<'JS'

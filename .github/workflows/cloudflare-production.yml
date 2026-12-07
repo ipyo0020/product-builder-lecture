@@ -69,14 +69,24 @@ jobs:
             echo "::error::Set the Cloudflare API token secret and account ID variable in the production environment."
             exit 1
           fi
-          curl --fail --silent --show-error --retry 3 \
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[[:xdigit:]]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be the 32-character hexadecimal Cloudflare Account ID for the existing Pages project."
+            exit 1
+          fi
+          project_response="$RUNNER_TEMP/mongmong-pages-project.json"
+          status=$(curl --silent --show-error --retry 3 --output "$project_response" --write-out '%{http_code}' \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/product-builder-lecture" |
-            jq -e '.success == true and .result.production_branch == "main" and
-              (.result.source == null or .result.source.config.production_deployments_enabled == false)' >/dev/null || {
-                echo "::error::Confirm the existing Pages project uses main and disable its native production Git builds before Actions deploys."
-                exit 1
-              }
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/product-builder-lecture")
+          if [[ "$status" != 200 ]] || ! jq -e '.success == true' "$project_response" >/dev/null; then
+            codes=$(jq -r '[.errors[]?.code | numbers] | join(", ")' "$project_response" 2>/dev/null || true)
+            echo "::error::Cloudflare Pages project lookup failed (HTTP $status; API error codes: ${codes:-unknown}). Verify the Account ID, project name, and token access."
+            exit 1
+          fi
+          jq -e '.result.production_branch == "main" and
+            (.result.source == null or .result.source.config.production_deployments_enabled == false)' "$project_response" >/dev/null || {
+              echo "::error::Confirm the existing Pages project uses main and disable its native production Git builds before Actions deploys."
+              exit 1
+            }
           curl --fail --silent --show-error --retry 3 \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mongmong-hall-sync/settings" |
