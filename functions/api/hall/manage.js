@@ -1,4 +1,5 @@
 import {isReport} from '../../../server/dream/report.js';
+import {hideAnonymousByOwner} from '../../../server/hall-anonymous.js';
 import {configured,verify} from '../../../server/hall.js';
 
 const json = (data,status) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -11,19 +12,24 @@ export async function onRequestPost({request,env}) {
   const token = await verify(env.HALL_SESSION_SECRET,body?.code);
   if (token?.kind!=='management' || !['withdraw','delete'].includes(action)) return json({error:'invalid'},400);
   const db = env.HALL_DB;
-  try {
-    await db.prepare('DELETE FROM hall_private_payloads WHERE receipt_id=?').bind(token.id).run();
-  } catch (error) {
-    if (!String(error).includes('no such table: hall_private_payloads')) throw error;
+  const schema=await db.prepare(`SELECT name FROM sqlite_master
+    WHERE type='table' AND name IN ('hall_private_payloads','hall_anonymous_publications')`).all();
+  const tables=new Set(schema.results.map(row=>row.name));
+  const privacy=[];
+  if (tables.has('hall_anonymous_publications')) privacy.push(await hideAnonymousByOwner(db,token.id));
+  if (tables.has('hall_private_payloads')) {
+    privacy.push(db.prepare('DELETE FROM hall_private_payloads WHERE receipt_id=?').bind(token.id));
   }
   const entry = await db.prepare('SELECT id FROM hall_entries WHERE session_id=?').bind(token.id).first();
   if (!entry) {
-    if (action==='delete') await db.prepare('DELETE FROM hall_reveals WHERE session_id=?').bind(token.id).run();
+    if (action==='delete') privacy.push(db.prepare('DELETE FROM hall_reveals WHERE session_id=?').bind(token.id));
+    if (privacy.length) await db.batch(privacy);
     return json({ok:true},200);
   }
   const detached='anonymous:'+crypto.randomUUID();
   const at=new Date().toISOString();
   await db.batch([
+    ...privacy,
     db.prepare('DELETE FROM hall_stories WHERE entry_id=?').bind(entry.id),
     db.prepare('INSERT OR IGNORE INTO hall_consent_events VALUES (?,?,?)').bind(entry.id,action,at),
     ...(action==='delete' ? [

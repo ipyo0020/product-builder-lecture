@@ -4,24 +4,23 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
   const tierText = tier => copy('hallTier').replace('{tier}',tier);
   const gameTabs = Object.entries(games).map(([id,item])=>
     `<button type="button" class="chip" data-global="hall-game" data-game="${id}" aria-pressed="${id===game}">${esc(item.name)}</button>`).join('');
-  const tiers = ['',1,2,3,4,5].map(tier=>
+  const tiers = ['',...games[game].rules.at(-1).tiers.map((_,index)=>index+1)].map(tier=>
     `<option value="${tier}" ${String(tier)===filters.tier?'selected':''}>${tier?tierText(tier):copy('all')}</option>`).join('');
   const sorts = ['latest','tier','round'].map(sort=>
     `<option value="${sort}" ${sort===filters.sort?'selected':''}>${copy('hallSort_'+sort)}</option>`).join('');
   const secondary = (label,text)=>`<p><strong>${label}</strong> ${esc(text)}</p>`;
-  const numbers = (item,fiction=false)=>`<p>${copy('hallProvided')}</p>${balls({numbers:item.numbers},
-    item.bonus_matched?[...item.matched,item.bonus]:item.matched,false,games[game])}
-    <p>${copy(fiction?'hallExample':'official')} · ${copy('bonus')} ${esc(item.bonus)}</p>${balls({numbers:item.winning,special:item.bonus},item.matched,Boolean(item.bonus_matched),games[game])}
+  const numbers = (item,fiction=false)=>`<p>${copy('hallProvided')}</p>${balls({numbers:item.numbers,special:item.special},
+    game==='lotto645' && item.bonus_matched?[...item.matched,item.bonus]:item.matched,game!=='lotto645' && Boolean(item.bonus_matched),games[game])}
+    <p>${copy(fiction?'hallExample':'official')} · ${game==='lotto645'?copy('bonus'):game==='powerball'?'Powerball':'Mega Ball'} ${esc(item.bonus)}</p>${balls({numbers:item.winning,special:item.bonus},item.matched,Boolean(item.bonus_matched),games[game])}
     <p>${copy('hallMatchCount').replace('{count}',item.matched.length)}${item.bonus_matched?' · '+copy('hallBonusMatch'):''}</p>`;
   const card = item=>`<article class="global-example hall-card">
     <h3>${tierText(item.tier)} · ${esc(item.summary?.title || copy('hallAnonymous'))}</h3>
     <p>${esc(games[game].name)} · ${copy('hallRound')} ${esc(item.round)}</p>
     ${numbers(item)}
     ${item.summary ? [
-      item.summary.question ? secondary(copy('hallQuestion'),item.summary.question) : '',
       secondary(copy('hallDream'),item.summary.content),
       secondary(copy('hallSummary'),item.summary.interpretation),
-      item.report ? button('hallFull','hall-full',`data-id="${esc(item.id)}"`) : ''
+      item.reference ? secondary(copy('hallPublicationReference'),item.reference) : ''
     ].join('') : `<p>${copy('hallPrivate')}</p>`}
     </article>`;
   const fixtures = [
@@ -50,18 +49,3 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
     <p>${copy('hallPolicy')}</p><p>${copy('hallNotice')}</p>`)}`;
 }
 
-export function fullStory(item,copy,esc) {
-  const report = item.report;
-  const section = (label,content) => content ? `<h3>${esc(label)}</h3><p class="preserve">${esc(content)}</p>`:'';
-  const list = (label,items) => Array.isArray(items) ? items.map(([heading,body])=>section(heading||label,body)).join(''):'';
-  return section(copy('hallDream'),item.dream)+section(copy('hallSummary'),report.summary)+
-    section(copy('hallInterpretation'),report.interpretation)+section(copy('hallTraditional'),report.traditional_interpretation)+
-    list(copy('hallInterpretation'),(report.scenario_interpretations??[]).map(item=>[item.scenario,item.interpretation]))+
-    list(copy('symbols'),(report.symbols??[]).map(item=>[item.name,[item.context,item.meaning].filter(Boolean).join(' ')]))+
-    section(copy('hallPsychological'),report.psychological_interpretation)+
-    list(copy('hallInterpretation'),(report.life_areas??[]).map(item=>[item.category,item.interpretation]))+
-    section(copy('hallAdvice'),report.daily_message)+section(copy('hallNoticeTitle'),report.disclaimer)+
-    section(copy('hallNoticeTitle'),report.notice)+
-    (Array.isArray(item.reasons)&&item.reasons.length ? `<h3>${copy('luckyReason')}</h3><ul>${item.reasons.map(reason=>
-      `<li>${esc(reason.number)} · ${esc(reason.reason)}${reason.source_title?' · '+esc(reason.source_title):''}</li>`).join('')}</ul>`:'');
-}
