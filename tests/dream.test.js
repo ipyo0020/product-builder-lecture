@@ -130,6 +130,12 @@ test('lucky numbers use a separate authorized request and validate each number g
   const luckyInput={consent_report:sample,...input,receipt,request_type:'lucky_numbers',previous_interpretation:{symbols:sample.symbols}};
   const never=()=>assert.fail('unexpected upstream call');
   const request=()=>context(luckyInput,host,env,ownerCookie);
+  const [flagOff,callbackOff]=await Promise.all([
+    dreamResponse(context(luckyInput,host,{...env,HALL_REWARDED_ADS_ENABLED:'false'},ownerCookie),never),
+    readContext({env:{...env,HALL_REWARDED_ADS_ENABLED:'false'},request:new Request(host+'/api/context')})
+  ]);
+  assert.equal(flagOff.status,403);
+  assert.equal((await callbackOff.json()).dreamLucky,false);
   const disabled=await dreamResponse(context(luckyInput,host,{...env,DREAM_LUCKY_ENABLED:'false'},ownerCookie),never);
   assert.equal(disabled.status,403);
   assert.equal((await disabled.json()).lucky_numbers.status,'disabled');
@@ -144,7 +150,10 @@ test('lucky numbers use a separate authorized request and validate each number g
     const payload=JSON.parse(body.input);
     assert.equal(body.instructions,instructions);
     assert.equal(payload.request_type,'lucky_numbers');
-    assert.deepEqual(payload.previous_interpretation,luckyInput.previous_interpretation);
+    assert.deepEqual(payload.previous_interpretation,{
+      symbols:sample.symbols,interpretation:sample.interpretation,
+      traditional_interpretation:sample.traditional_interpretation
+    });
     assert.deepEqual(payload.verified_number_candidates,[]);
     assert.equal(payload.lottery_rules.special_max,26);
     return Response.json(envelope(luckySample));

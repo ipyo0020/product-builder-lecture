@@ -161,6 +161,11 @@ jobs:
               --output /dev/null "https://mongmongai.com$path"
           done
 
+      - name: Read the live dream and reward feature status
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 15 https://mongmongai.com/api/context |
+            jq -e 'select((.dreamReports | type) == "boolean" and (.dreamLucky | type) == "boolean") | {dreamReports, dreamLucky}'
+
       - name: Verify AdSense ownership and crawler access
         run: |
           for crawler in Mediapartners-Google Google-Display-Ads-Bot; do

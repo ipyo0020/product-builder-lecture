@@ -47,6 +47,11 @@ export function configured(env) {
   return Boolean(env.HALL_DB && env.HALL_ENABLED==='true');
 }
 
+export function rewardedAdsConfigured(env) {
+  return env.DREAM_LUCKY_ENABLED==='true' && env.HALL_REWARDED_ADS_ENABLED==='true' &&
+    Boolean(env.HALL_SESSION_SECRET && env.HALL_REWARD_SECRET);
+}
+
 export async function ready(env,now=new Date()) {
   if (!configured(env)) return false;
   try {
@@ -97,16 +102,16 @@ export async function matchesInitial(receipt,dream,initial) {
 
 export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),archive) {
   const db=env.HALL_DB;
-  const claim=db.prepare(`INSERT OR IGNORE INTO hall_reveals SELECT session_id,?,?,?,?
-    FROM hall_rewards WHERE session_id=? AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)`)
-    .bind(game,JSON.stringify(lucky.main_numbers),lucky.special_numbers[0]??null,receipt.expires,receipt.id,receipt.id);
-  const spend=db.prepare(`INSERT OR IGNORE INTO hall_consumed SELECT session_id FROM hall_reveals WHERE session_id=?`).bind(receipt.id);
   const target=usHallTarget(game,now);
-  if (!target) {
-    const [result]=await db.batch([claim,spend]);
-    return result.meta.changes===1;
-  }
-  const id=crypto.randomUUID();
+  if (!target) return false;
+  const claim=db.prepare(`INSERT OR IGNORE INTO hall_reveals SELECT session_id,?,?,?,?
+    FROM hall_rewards WHERE session_id=? AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)
+    AND ? > strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
+    .bind(game,JSON.stringify(lucky.main_numbers),lucky.special_numbers[0]??null,receipt.expires,
+      receipt.id,receipt.id,target.cutoff);
+  const spend=db.prepare(`INSERT OR IGNORE INTO hall_consumed SELECT session_id FROM hall_reveals WHERE session_id=?`).bind(receipt.id);
+  // The US issuance ID is a stable, pseudonymous reference to the signed reading.
+  const id=await fingerprint(['us-issuance',receipt.id]);
   const audit=db.prepare(`INSERT INTO service_hall_us_issuances (id,game,round,cutoff,numbers,special,revealed_at)
     SELECT ?,r.game,?,?,r.numbers,r.special,? FROM hall_reveals r
     WHERE r.session_id=? AND r.game=? AND ? > strftime('%Y-%m-%dT%H:%M:%fZ','now')

@@ -246,7 +246,7 @@ export function drawCard(canvas,height,wording,locale,mascot,theme) {
     })+15;
   }
   const footerY=bottom-31;
-  const luckyTop=footerY-121;
+  const luckyTop=footerY-163;
   const summaryEnd=wording.lucky?luckyTop-14:footerY-23;
   if (wording.summary && y+31<summaryEnd) {
     const maxLines=Math.min(7,Math.max(1,Math.floor((summaryEnd-y)/38)));
@@ -255,7 +255,12 @@ export function drawCard(canvas,height,wording,locale,mascot,theme) {
     });
   }
 
-  if (wording.lucky) drawLuckyBalls(ctx,wording.lucky,locale.lucky,luckyTop);
+  if (wording.lucky) {
+    drawLuckyBalls(ctx,wording.lucky,locale.lucky,luckyTop);
+    textBlock(ctx,locale.luckyDisclaimer,center,luckyTop+109,{
+      maxWidth:890,size:22,minSize:17,maxLines:2,color:theme.muted
+    });
+  }
 
   ctx.fillStyle=theme.accent;
   ctx.globalAlpha=.62;

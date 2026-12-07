@@ -402,12 +402,12 @@ function render(){
    ${scenarios?.length?panel(globalUi.copy("scenarios"),details(scenarios.map(item=>[item.scenario,item.interpretation]))):""}
    ${r.areas.length?panel(legacy("text41"),details(r.areas)):""}
    ${a.report?.notice?`<p>${esc(a.report.notice)}</p>`:""}
-   ${globalUi.lucky(a)}
    ${globalUi.question(a)}
   </div>
   <div class="result-next">
    ${r.message?panel(advice,`<p class="message">${esc(r.message)}</p>`):""}
    ${live?`<p class="reading-disclaimer">${esc(globalUi.copy("reportNotice"))}</p>`:""}
+   ${globalUi.lucky(a)}
    ${shareControls(language,{result:true})}
    <div class="result-next-actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>
   </div>

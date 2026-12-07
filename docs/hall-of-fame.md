@@ -29,15 +29,16 @@
 2. 프로젝트 루트에서 `npx wrangler d1 migrations apply mongmong-hall --remote`를 실행한다. 로컬 검증에는 `--local`을 사용한다. 개발용 또는 미리보기 환경의 DB와 비밀값은 운영과 분리한다.
 3. `workers/wrangler.hall-sync.example.jsonc`를 같은 디렉터리의 `wrangler.hall-sync.jsonc`로 복사하고 같은 D1의 ID를 넣는다. `npx wrangler deploy --config workers/wrangler.hall-sync.jsonc`로 동기화 Worker를 배포한다. 예약은 UTC 5분 간격(`*/5 * * * *`)이다. 기존 Worker를 갱신할 때는 동일한 이름과 D1 바인딩을 사용한다. 로그에서 동행복권 요청 성공과 최신 회차 저장을 확인한다.
 4. Pages 환경에 `HALL_ENABLED=true`, `HALL_SESSION_SECRET`, `HALL_REWARD_SECRET`, `HALL_REVIEW_SECRET`을 구성한다. 세 Secret에는 각각 독립적인 고엔트로피 값을 사용한다. 공식 조회 UI는 기존 `LOTTERY_LIVE=true` 및 `LOTTERY_KR_LIVE=true` 설정을 사용한다. AI는 기존 `DREAM_AI_ENABLED`와 `OPENAI_API_KEY`를 사용한다.
-5. 광고 정책 적합성 및 공급사의 서버측 검증을 확인한 뒤에만 광고 어댑터와 `DREAM_LUCKY_ENABLED=true`를 활성화한다. 동기화가 성공한 적이 없거나 마지막 성공 후 48시간이 지나면 신규 보상 처리가 중단된다. 이미 검증한 기록은 조회할 수 있다. 무료 해몽은 계속 가능하다.
+5. 광고 정책 적합성 및 공급사의 서버측 검증을 확인한 뒤에만 광고 어댑터를 연결하고 `HALL_REWARDED_ADS_ENABLED=true`와 `DREAM_LUCKY_ENABLED=true`를 모두 활성화한다. 검증 전에는 두 설정을 활성화하지 않는다. 일반 AdSense 배너와 보상 승인 경로는 별개다. 동기화가 성공한 적이 없거나 마지막 성공 후 48시간이 지나면 신규 보상 처리가 중단된다. 이미 검증한 기록은 조회할 수 있다. 무료 해몽은 계속 가능하다.
 
 ## 광고 어댑터 연결
 
-공급사 SDK의 보상형 광고를 표시하는 후속 배포 코드에서 `window.mongmongReward.show({sessionId, receipt, permitId})`를 제공한다. 함수는 사용자가 선택한 행운 번호 버튼에서만 호출된다. 세션 ID와 서버가 발급한 15분 유효 광고 허가 ID `permitId`를 광고 공급사의 검증 가능한 메타데이터와 연결한다. 공급사 서버의 공식 검증을 완료한 후 신뢰된 서버 어댑터가 다음 내용을 전송한다.
+공급사 SDK의 보상형 광고를 표시하는 후속 배포 코드에서 `window.mongmongReward.show({sessionId, receipt, permitId, signal})`를 제공한다. 함수는 사용자가 선택한 행운 번호 버튼에서만 호출된다. 세션 ID와 서버가 발급한 15분 유효 광고 허가 ID `permitId`를 광고 공급사의 검증 가능한 메타데이터와 연결한다. 공급사 서버의 공식 검증을 완료한 후 신뢰된 서버 어댑터가 다음 내용을 전송한다.
 
 - `POST /api/hall/reward`
 - 헤더 `X-Hall-Reward`에 `sign(HALL_REWARD_SECRET,{kind:'reward',receipt,eventId,permitId})`의 반환값을 설정한다. 서명 규격은 `server/hall.js`에 있으며 `eventId`에는 공급사가 발행한 고유 이벤트 ID를 사용한다.
 - 어댑터는 제공된 보상 메타데이터의 세션 ID와 광고 허가 ID를 모두 대조한다. 브라우저의 완료 이벤트나 사용자가 제공한 주장만으로 콜백에 서명하지 않는다. Secret은 서버 어댑터에서만 사용한다.
+- 광고가 없으면 `no_ad`, 중도 종료하면 `cancelled` 코드로 reject하며 다른 오류는 다시 시도할 수 있게 표시한다. 신호가 취소되면 표시를 정리한다.
 - `show`는 보상 확인 이후 resolve 하거나, 완료 이벤트가 먼저 “대기” 상태에 도달한 경우 사용자가 검증 완료 후 재시도할 수 있게 한다. 최초 광고가 취소되면 reject 한다. 보상 확인 전에는 API가 번호를 생성하지 않는다.
 
 ## 검토 및 익명 공개

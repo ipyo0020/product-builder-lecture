@@ -42,7 +42,7 @@ export function hallEnvironment() {
   return {sqlite,env:{HALL_DB:db,HALL_ENABLED:'true',HALL_SESSION_SECRET:'test-session-secret',
     HALL_REWARD_SECRET:'test-reward-secret',HALL_REVIEW_SECRET:'test-review-secret',
     MONGMONG_SESSION_SECRET:'test-cookie-secret',TURNSTILE_SITE_KEY:'test-sitekey',TURNSTILE_SECRET_KEY:'siteverify-secret',
-    SECURITY_ADMIN_SECRET:'security-test-admin',DREAM_AI_ENABLED:'true',DREAM_LUCKY_ENABLED:'true',OPENAI_API_KEY:'test-api-key'}};
+    SECURITY_ADMIN_SECRET:'security-test-admin',DREAM_AI_ENABLED:'true',DREAM_LUCKY_ENABLED:'true',HALL_REWARDED_ADS_ENABLED:'true',OPENAI_API_KEY:'test-api-key'}};
 }
 
 export async function browser(env) {

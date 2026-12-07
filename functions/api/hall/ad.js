@@ -1,10 +1,10 @@
-import {ownedReceipt,ready} from '../../../server/hall.js';
+import {ownedReceipt,ready,rewardedAdsConfigured} from '../../../server/hall.js';
 import {allowRate,getSession,readJson,recordSignal,securityConfigured} from '../../../server/security.js';
 
 const json=(data,status)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 
 export async function onRequestPost({request,env}) {
-  if (!securityConfigured(env) || env.DREAM_LUCKY_ENABLED!=='true' || !await ready(env)) return json({error:'disabled'},503);
+  if (!securityConfigured(env) || !rewardedAdsConfigured(env) || !await ready(env)) return json({error:'disabled'},503);
   if (request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
   const session=await getSession(request,env);
   if (!session) return json({error:'session'},403);
@@ -19,7 +19,7 @@ export async function onRequestPost({request,env}) {
   const db=env.HALL_DB;
   const now=Math.floor(Date.now()/1000);
   if (await db.prepare('SELECT 1 FROM hall_rewards WHERE session_id=?').bind(receipt.id).first()) {
-    return json({error:'ad_pending'},409);
+    return json({verified:true},200);
   }
   const permitId=crypto.randomUUID();
   const result=await db.prepare(`INSERT INTO security_ad_permits VALUES (?,?,?,?)

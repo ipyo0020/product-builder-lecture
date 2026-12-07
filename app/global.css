@@ -41,3 +41,14 @@
   max-width: calc(100% - 1rem);
   margin-inline: auto;
 }
+
+.lucky-panel {text-align:center}
+.lucky-panel h2 {color:#ebcb8e}
+.lucky-panel .lotto-numbers {justify-content:center}
+.lucky-panel .lucky-locked {gap:clamp(.25rem,1.5vw,.55rem);flex-wrap:nowrap}
+.lucky-locked li {width:clamp(1.65rem,8vw,2.375rem);height:auto;aspect-ratio:1;border-color:transparent}
+.lucky-lock {position:relative;width:.65rem;height:.49rem;border:1px solid currentColor;border-radius:2px;color:#d6bbea}
+.lucky-lock::before {content:"";position:absolute;left:50%;top:-.32rem;width:.42rem;height:.32rem;transform:translateX(-50%);border:1px solid currentColor;border-bottom:0;border-radius:.3rem .3rem 0 0}
+.lucky-panel .lucky-reveal {width:100%;background:#ddbf87;color:#251a2e}
+.lucky-panel .lucky-reveal:disabled {opacity:.58;cursor:not-allowed}
+.lucky-panel .lucky-disclaimer {color:var(--muted)}

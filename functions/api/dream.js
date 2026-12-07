@@ -1,6 +1,6 @@
 import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
-import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,matchesInitial,sign} from '../../server/hall.js';
+import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,matchesInitial,sign,rewardedAdsConfigured} from '../../server/hall.js';
 import {allowRate,claimJob,finishJob,getSession,maxOutputTokens,readJson,reserveBudget,securityConfigured,settleBudget,verifyTurnstile} from '../../server/security.js';
 import {hallNoticeVersion} from '../../server/hall-anonymous.js';
 import {games, ruleFor} from '../../app/lottery.js';
@@ -70,7 +70,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     return json({error:'invalid'},400);
   }
 
-  const lotteryEnabled=env.DREAM_LUCKY_ENABLED==='true';
+  const lotteryEnabled=rewardedAdsConfigured(env);
   if (type==='lucky_numbers' && !lotteryEnabled) {
     return json({error:'disabled',lucky_numbers:{status:'disabled',game:'',main_numbers:[],
       special_numbers:[],generation_summary:'',explanations:[]}},403);
@@ -86,6 +86,13 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       if (!await eligibleReward(env,receipt,dream,started)) return json({error:'reward_required'},403);
     } catch { return json({error:'unavailable'},503); }
   }
+  const initial=input?.consent_report;
+  const verifiedInitial=receipt && await matchesInitial(receipt,dream,initial);
+  const analysis=verifiedInitial ? {
+    symbols:initial.symbols,
+    interpretation:initial.interpretation,
+    traditional_interpretation:initial.traditional_interpretation
+  } : previous;
   const game=games[requestedGame];
   const rule=ruleFor(game);
   const lotteryRules={game:requestedGame,name:game.name,main_count:rule.count,
@@ -111,7 +118,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       max_output_tokens:maxOutputTokens,
       instructions,
       input:JSON.stringify({request_type:type,locale,dream_text:dream,moods,
-        previous_interpretation:type==='lucky_numbers' ? previous : undefined,
+        previous_interpretation:type==='lucky_numbers' ? analysis : undefined,
         lottery_enabled:lotteryEnabled,lottery_rules:lotteryRules,verified_number_candidates:[]}),
       text:{verbosity:'high',format:{type:'json_schema',name:'dream_report',strict:true,schema:reportSchema}}
     });
@@ -174,9 +181,8 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       countReading=new URL(request.url).origin===siteOrigin;
       return result;
     }
-    const initial=input.consent_report;
     const capture=env.HALL_RETENTION_CAPTURE==='true';
-    const archive=capture && await matchesInitial(receipt,dream,initial);
+    const archive=capture && verifiedInitial;
     const anonymous=archive && receipt.notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true';
     if (!target) {
       completed=await recordOtherGame(env,receipt,requestedGame,report.lucky_numbers,new Date(),

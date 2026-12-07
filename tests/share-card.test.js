@@ -225,10 +225,8 @@ test('a revealed number set can be included, independently of aspect ratio or su
   await pause(95);
   assert.match(ui.dialog.innerHTML,/행운 번호 포함/);
   const toggle=ui.controls['[data-card-lucky-toggle]'];
-  assert.equal(toggle.attributes.get('aria-pressed'),'false');
-  assert.ok(!ui.draws().some(entry=>entry.value==='69'));
-  toggle.trigger('click');
   assert.equal(toggle.attributes.get('aria-pressed'),'true');
+  assert.ok(ui.draws().some(entry=>entry.value==='69'));
   for(const aspect of ['square','feed','story']){
     ui.clear();
     ui.click('cardRatio',aspect);
@@ -238,6 +236,7 @@ test('a revealed number set can be included, independently of aspect ratio or su
       assert.ok(drawn.some(entry=>entry.value===String(number) && entry.y<footer-30));
     }
     assert.ok(drawn.some(entry=>entry.value==='표시될 해몽 분류'));
+    assert.ok(drawn.some(entry=>entry.value==='꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.'));
     assert.ok(!drawn.some(entry=>entry.value==='선택 가능한 요약'));
   }
   ui.clear();

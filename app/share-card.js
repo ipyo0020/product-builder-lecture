@@ -11,7 +11,7 @@ const copy = {
     brand:'몽몽이', close:'닫기', label:'오늘의 꿈 카드', preview:'미리보기', cardPreview:'꿈 해몽 공유 카드 미리보기',
     language:'카드 언어', theme:'카드 컬러 테마', fixed:'해몽 분류는 그대로 유지됩니다', recommended:'추천',
     ratio:'이미지 비율 선택', square:'정사각형', feed:'인스타 피드', story:'스토리',
-    lucky:'행운 번호', includeLucky:'행운 번호 포함', luckyHelp:'공개된 번호를 저장·공유할 이미지에 표시합니다.',
+    lucky:'내 꿈에 맞는 행운번호', luckyDisclaimer:'꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.', includeLucky:'행운 번호 포함', luckyHelp:'공개된 번호를 저장·공유할 이미지에 표시합니다.',
     summary:'핵심 해몽 요약 포함', summaryHelp:'선택하면 카드에 요약이 표시됩니다.', included:'포함됨', excluded:'제외됨',
     save:'고화질 이미지 저장', share:'기본 공유', instagram:'인스타그램', kakao:'카카오톡', threads:'Threads',
     facebook:'Facebook', x:'X', link:'링크 복사', more:'더보기', less:'접기',
@@ -29,7 +29,7 @@ const copy = {
     brand:'Mongmong', close:'Close', label:'TODAY’S DREAM CARD', preview:'Preview', cardPreview:'Dream share card preview',
     language:'Card language', theme:'Card color theme', fixed:'Your dream classification stays the same', recommended:'Suggested',
     ratio:'Image aspect ratio', square:'Square', feed:'Instagram feed', story:'Story',
-    lucky:'Lucky numbers', includeLucky:'Include lucky numbers', luckyHelp:'Show the revealed numbers on the saved or shared image.',
+    lucky:'Lucky numbers inspired by my dream', luckyDisclaimer:'Generated from your dream interpretation. These numbers do not predict winning results.', includeLucky:'Include lucky numbers', luckyHelp:'Show the revealed numbers on the saved or shared image.',
     summary:'Include reading summary', summaryHelp:'Turn this on to display the summary on the card.', included:'Included', excluded:'Excluded',
     save:'Save high-resolution PNG', share:'Device share', instagram:'Instagram', kakao:'KakaoTalk', threads:'Threads',
     facebook:'Facebook', x:'X', link:'Copy link', more:'More', less:'Less',
@@ -99,8 +99,8 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
   let aspect='feed';
   let cardLanguage=result.language==='ko'||result.language==='en'?result.language:uiLanguage;
   let includeSummary=false;
-  let includeLucky=false;
   const lucky=validatedLucky(result.lucky);
+  let includeLucky=Boolean(lucky);
 
   const dialog=document.createElement('dialog');
   dialog.className='share-card-dialog';
@@ -145,7 +145,7 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
           </section>
           <section class="share-card-section share-card-toggle">
             <div><h2 id="card-summary-label">${text.summary}</h2><p>${text.summaryHelp}</p></div>
-            <button type="button" data-card-summary-toggle aria-labelledby="card-summary-label" aria-pressed="false">${text.excluded}</button>
+            <button type="button" data-card-summary-toggle aria-labelledby="card-summary-label" aria-pressed="true">${text.included}</button>
           </section>
           ${lucky?`<section class="share-card-section share-card-toggle">
             <div><h2 id="card-lucky-label">${text.includeLucky}</h2><p>${text.luckyHelp}</p></div>

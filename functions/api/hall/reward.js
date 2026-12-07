@@ -1,10 +1,10 @@
 import {recordSignal,securityConfigured} from '../../../server/security.js';
-import {ready,verify} from '../../../server/hall.js';
+import {ready,verify,rewardedAdsConfigured} from '../../../server/hall.js';
 
 const json = (data,status) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 
 export async function onRequestPost({request,env}) {
-  if (!securityConfigured(env) || !env.HALL_REWARD_SECRET || !env.HALL_SESSION_SECRET) return json({error:'disabled'},503);
+  if (!securityConfigured(env) || !rewardedAdsConfigured(env)) return json({error:'disabled'},503);
   // The provider adapter verifies the ad server-to-server before signing this callback.
   const event = await verify(env.HALL_REWARD_SECRET,request.headers.get('X-Hall-Reward'));
   const now = new Date().toISOString();
