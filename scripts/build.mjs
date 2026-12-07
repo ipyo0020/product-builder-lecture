@@ -23,7 +23,12 @@ const preview=localPreview || pagesCardPreview;
 const noindex=preview || (process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH!=='main');
 const output=localPreview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
-const optionalAnalytics=preview?'':template.match(/<template id="optional-analytics">[\s\S]*?<\/template>/)?.[0]??'';
+const analyticsTemplate=/<template id="optional-analytics">[\s\S]*?<\/template>/;
+const optionalAnalytics=noindex?'':template.match(analyticsTemplate)?.[0]??'';
+const adsText=noindex?'':await readFile('ads.txt','utf8');
+const publisher=adsText.match(/^google\.com,\s*(pub-\d{16}),\s*DIRECT,\s*f08c47fec0942fa0\s*$/im)?.[1];
+if (!noindex && !publisher) throw new Error('Missing Google AdSense publisher in ads.txt');
+const adsenseMeta=publisher ? `<meta name="google-adsense-account" content="ca-${publisher}">` : '';
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 // Kakao's JavaScript key is public client configuration scoped to the registered origin.
 // The Kakao JavaScript key is public. Use the registered app on the official build.
@@ -71,6 +76,7 @@ const head=(code,path,title,description,{translated=true,root=false}={})=>{
   return `<title>${escape(title)}</title>
 <meta name="description" content="${escape(description)}">
 ${noindex?'<meta name="robots" content="noindex">':''}
+${adsenseMeta}
 <link rel="canonical" href="${url}">
 ${favicon}
 ${translated?`${alternate(path)}
@@ -113,6 +119,7 @@ for(const [code,locale] of Object.entries(languages)){
   const landingHead=head(code,'',locale.title,locale.description)+kakaoMeta+naverMeta;
   const landing=template.replace('<html lang="ko">',`<html lang="${code}"${livePreview ? ' data-live-preview' : preview ? ' data-preview' : ''}>`)
     .replace(/<meta name="description"[^>]*>\s*<title>[^<]*<\/title>/,()=>landingHead)
+    .replace(analyticsTemplate,()=>optionalAnalytics)
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)
     .replace('<!-- brand-label -->몽몽이 홈',escape(labels.text3))
     .replace('<!-- navigation-label -->주 메뉴',escape(labels.text4))
@@ -242,6 +249,8 @@ await writeFile(`${output}/_headers`,`/sw.js
   Cache-Control: no-cache
 /robots.txt
   Cache-Control: no-cache
+/ads.txt
+  Cache-Control: no-cache
 /sitemap.xml
   Cache-Control: no-cache
 ${noindex?'/*\n  X-Robots-Tag: noindex':''}
@@ -250,5 +259,5 @@ ${noindex?'/*\n  X-Robots-Tag: noindex':''}
 /en/
   Cache-Control: no-cache
 `);
-if(!preview) await cp('ads.txt',output+'/ads.txt');
+if(publisher) await writeFile(output+'/ads.txt',adsText);
 await writeFile(`${output}/_routes.json`,JSON.stringify({version:1,include:['/api/*'],exclude:[]}));

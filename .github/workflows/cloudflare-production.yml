@@ -160,3 +160,37 @@ jobs:
             curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 \
               --output /dev/null "https://mongmongai.com$path"
           done
+
+      - name: Verify AdSense ownership and crawler access
+        run: |
+          for crawler in Mediapartners-Google Google-Display-Ads-Bot; do
+            for path in ads.txt robots.txt ko/ en/; do
+              name=${path%/}
+              curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 \
+                --user-agent "$crawler" --dump-header "$RUNNER_TEMP/$crawler-$name.headers" \
+                --output "$RUNNER_TEMP/$crawler-$name" "https://mongmongai.com/$path"
+            done
+          done
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          from urllib.robotparser import RobotFileParser
+
+          temp = Path(os.environ['RUNNER_TEMP'])
+          expected_ads = Path('dist/ads.txt').read_bytes()
+          publisher = re.search(rb'(?im)^google\.com,\s*(pub-\d{16}),\s*DIRECT,', expected_ads)[1].decode()
+          verification = f'<meta name="google-adsense-account" content="ca-{publisher}">'
+          for crawler in ('Mediapartners-Google', 'Google-Display-Ads-Bot'):
+              assert (temp / f'{crawler}-ads.txt').read_bytes() == expected_ads, crawler + ' ads.txt mismatch'
+              robots = RobotFileParser()
+              robots.parse((temp / f'{crawler}-robots.txt').read_text().splitlines())
+              for language in ('ko', 'en'):
+                  path = f'/{language}/'
+                  html = (temp / f'{crawler}-{language}').read_text()
+                  headers = (temp / f'{crawler}-{language}.headers').read_text()
+                  assert robots.can_fetch(crawler, path), crawler + ' is blocked at ' + path
+                  assert html.split('</head>', 1)[0].count(verification) == 1, path + ' ownership tag missing or duplicated'
+                  assert not re.search(r'(?im)^x-robots-tag:.*(?:noindex|none)', headers), path + ' blocks indexing'
+                  assert 'adsbygoogle.js' not in html, path + ' unexpectedly loads ads'
+          print('Both AdSense crawler user agents received the correct ads.txt and one ownership tag on each language homepage.')
+          PY

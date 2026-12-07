@@ -49,7 +49,7 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
    
    예를 들어 기존 호스트의 `/ko/?utm_source=legacy`는 공식 호스트의 같은 경로와 쿼리로 이동합니다. `demo.product-builder-lecture-5sa.pages.dev`와 브랜치·커밋별 Preview 주소는 계속 개발에 사용할 수 있습니다.
 4. **Google Search Console** — `mongmongai.com`을 도메인 속성으로 추가합니다. Cloudflare DNS의 루트(`@`)에 Google이 발급한 TXT 값을 추가하고 소유권을 확인한 뒤 `https://mongmongai.com/sitemap.xml`을 제출합니다. [소유권 확인](https://support.google.com/webmasters/answer/9008080) · [사이트맵 제출](https://support.google.com/webmasters/answer/7451001)
-5. **Google AdSense** — Sites에 `mongmongai.com`을 추가합니다. 운영 빌드는 저장소 루트의 `ads.txt`를 정적 배포물 루트에 복사합니다. 배포 후 `https://mongmongai.com/ads.txt`에서 게시자 항목을 확인하고 AdSense에서 소유 확인을 진행합니다. 이 작업은 자동 광고나 배너를 활성화하지 않습니다. [AdSense 사이트 연결](https://support.google.com/adsense/answer/7584263)
+5. **Google AdSense** — Sites에 `mongmongai.com`을 추가합니다. 운영 빌드는 저장소의 `ads.txt`를 게시하고 같은 게시자 ID로 한국어·영어 페이지에 소유 확인 메타 태그를 넣습니다. AdSense에서 메타 태그 또는 `ads.txt` 방식으로 소유 확인과 심사를 진행합니다. 기존 선택적 분석 동의는 광고 동의에 사용하지 않습니다. 광고 스크립트와 광고 슬롯은 사이트 승인 및 대상 지역의 동의 설정을 마친 뒤 연결합니다. [AdSense 사이트 연결](https://support.google.com/adsense/answer/7584263)
 
 배포 후 Android Chrome과 iPhone Safari에서 설치 메뉴, 홈 화면 아이콘, 단독 실행, 언어 전환을 확인합니다. 브라우저에서 `/api/context`가 현재 호스트로 요청되는지와 새 `__Host-mongmong` 쿠키가 발급되는지 확인합니다. 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이며 접속 호스트에만 적용되므로 공식 도메인에서 새 세션이 발급됩니다. 이전 호스트에서 설치한 홈 화면 앱의 주소는 공식 도메인에서 다시 설치하면 갱신할 수 있습니다.
 

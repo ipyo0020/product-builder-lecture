@@ -21,6 +21,7 @@ test('generated public pages expose localized metadata, discoverable content and
   execFileSync(process.execPath,['scripts/build.mjs'],{cwd,stdio:'inherit',env:{...env,KAKAO_JAVASCRIPT_KEY:testKey}});
   const read=path=>readFile(join(cwd,'dist',path),'utf8');
   assert.equal(await read('ads.txt'),'google.com, pub-4765606211957897, DIRECT, f08c47fec0942fa0\n');
+  const adsenseTag='<meta name="google-adsense-account" content="ca-pub-4765606211957897">';
   const origin='https://mongmongai.com';
   const sitemap=await read('sitemap.xml');
   const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
@@ -37,6 +38,8 @@ test('generated public pages expose localized metadata, discoverable content and
   const titles=new Set();
   for(const [url,html] of pages){
     assert.ok(html.includes(`rel="canonical" href="${url}"`));
+    assert.equal(html.split('</head>')[0].split(adsenseTag).length-1,1,url);
+    assert.doesNotMatch(html,/adsbygoogle\.js/);
     assert.match(html,/<meta name="description" content="[^"]+"/);
     assert.doesNotMatch(html,/<meta name="robots" content="noindex"/);
     const visible=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
@@ -128,6 +131,9 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.match(await read('en/contact/index.html'),/<meta name="robots" content="noindex"/);
   assert.match(await read('_headers'),/X-Robots-Tag: noindex/);
   assert.match(await read('robots.txt'),/Disallow: \//);
+  assert.doesNotMatch(await read('en/index.html'),/google-adsense-account|optional-analytics/);
+  assert.doesNotMatch(await read('ko/dictionary/dog/index.html'),/google-adsense-account|optional-analytics/);
+  await assert.rejects(read('ads.txt'),{code:'ENOENT'});
   await assert.rejects(read('sitemap.xml'),{code:'ENOENT'});
   execFileSync(process.execPath,['scripts/build.mjs'],{
     cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'main'}
