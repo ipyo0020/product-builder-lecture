@@ -12,6 +12,8 @@ export function securityAdmin(copy,panel) {
     <ul id="lottery-sync-status" aria-live="polite"></ul>
     <button class="secondary" type="submit" value="retention">${copy('hallRetentionPreview')}</button>
     <ul id="hall-retention-status" aria-live="polite"></ul>
+    <label>${copy('hallPublicationReference')} <input name="publication" maxlength="36" autocomplete="off"></label>
+    <button class="secondary" type="submit" value="hall-hide">${copy('hallHidePublication')}</button>
     <fieldset disabled>
       ${Object.entries(fields).map(([field,max])=>`<label>${copy('security_'+field)} <input
         name="${field}" type="number" min="0" max="${field==='daily_microusd'?max/1000000:max}" step="${field==='daily_microusd'?0.000001:1}" required></label>`).join('')}
@@ -31,6 +33,15 @@ export async function updateSecurityAdmin(event,copy) {
   const button=event.submitter;
   if (button) button.disabled=true;
   try {
+    if (action==='hall-hide') {
+      const response=await fetch('/api/security/hall-publication',{
+        method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+        body:JSON.stringify({id:form.elements.publication.value.trim()}),signal:AbortSignal.timeout(8500)
+      });
+      if (!response.ok) throw Error('unavailable');
+      status.textContent=copy('hallPublicationHidden');
+      return;
+    }
     if (action==='retention') {
       const result=await fetch('/api/security/retention',{
         headers:{Authorization:'Bearer '+secret},signal:AbortSignal.timeout(8500)

@@ -86,7 +86,7 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM hall_stories').get().count,3);
   assert.equal(found.stats.t1,3);
   assert.equal(found.records.length,3);
-  assert.ok(found.records.every(item=>item.dream===null && item.report===null));
+  assert.ok(found.records.every(item=>!('dream' in item) && !('report' in item)));
   assert.equal((await query(env,'?tier=3')).records.length,0);
 
   const id=sqlite.prepare("SELECT entry_id FROM hall_stories WHERE publication_scope='summary'").get().entry_id;
@@ -103,12 +103,8 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   assert.equal((await approve(fullId,{summary})).status,400);
   assert.equal((await approve(fullId,{summary,dream:'검토한 전체 꿈',report:story,reasons:report.lucky_numbers.explanations})).status,200);
   const publicRecords=(await query(env)).records;
-  const publicSummary=publicRecords.find(item=>item.id===id);
-  assert.deepEqual(publicSummary.summary,summary);
-  assert.equal(publicSummary.dream,null);
-  assert.equal(publicSummary.report,null);
-  assert.equal(publicSummary.reasons,null);
-  assert.equal(publicRecords.find(item=>item.id===fullId).dream,'검토한 전체 꿈');
+  assert.ok(publicRecords.every(item=>item.summary===null && !('dream' in item) && !('report' in item) && !('reasons' in item)));
+  assert.equal(sqlite.prepare('SELECT dream FROM hall_stories WHERE entry_id=?').get(fullId).dream,'검토한 전체 꿈');
   assert.ok(publicRecords.every(item=>!('revealed_at' in item) && !('session_id' in item)));
   const compared=Date.parse(sqlite.prepare('SELECT MAX(compared_at) AS at FROM hall_retention_comparisons').get().at);
   const due=new Date(compared+7*86_400_000);
@@ -120,16 +116,70 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   assert.equal(retained.log.reduce((total,row)=>total+row.deleted,0),4);
   assert.equal(retained.stories.private,0);
   assert.equal(retained.issues[0].issued,4);
-  assert.equal((await query(env)).records.find(item=>item.id===fullId).dream,'검토한 전체 꿈');
+  assert.ok((await query(env)).records.every(item=>item.summary===null));
   assert.equal((await change(approved.management,'withdraw')).status,200);
-  assert.equal((await query(env)).records.find(item=>item.id===id).summary,null);
+  assert.ok((await query(env)).records.every(item=>item.summary===null));
   assert.equal((await change(privateEntry.management,'delete')).status,200);
   assert.equal((await change(full.management,'delete')).status,200);
-  assert.ok((await query(env)).records.every(item=>item.dream===null && item.summary===null));
+  assert.ok((await query(env)).records.every(item=>!('dream' in item) && item.summary===null));
   assert.equal((await query(env)).stats.generated,4);
   assert.equal((await query(env)).stats.matches,3);
   assert.equal(sqlite.prepare('SELECT id FROM hall_entries WHERE session_id=?').get(privateToken.id),undefined);
   assert.equal(sqlite.prepare('SELECT session_id FROM hall_reveals WHERE session_id=?').get(privateToken.id),undefined);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM hall_consumed').get().count,4);
+  sqlite.close();
+});
+
+test('only enrolled winners can publish catalog copy, and owner deletion preserves the match',async()=>{
+  const {env,sqlite}=hallEnvironment();
+  for(const migration of ['0006_service_hall','0008_hall_retention','0009_hall_anonymous_publication']){
+    sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
+  }
+  const {classifyAnonymous,publishAnonymous}=await import('../server/hall-anonymous.js');
+  const {onRequestPost:hide}=await import('../functions/api/security/hall-publication.js');
+  env.HALL_ANONYMOUS_PUBLICATION='true';
+  const now=new Date();
+  const target=koreaTarget(now);
+  const make=async(event,dream,anonymous)=>{
+    const reward=await rewardDream(env,dream,story,event);
+    assert.equal((await reward.callback(reward.event)).status,200);
+    const receipt=await verify(env.HALL_SESSION_SECRET,reward.receipt);
+    return recordEntry(env,{receipt,target,dream,initial:story,archive:true,anonymous,report,
+      generatedAt:now.toISOString(),now:new Date()});
+  };
+  const enrolled=await make('new','물 위를 떠다니는 꿈',true);
+  const legacy=await make('old','과거 꿈',false);
+  const risky=await make('risk','이메일 test@example.test',true);
+  assert.ok(enrolled && legacy && risky);
+  const officialRow={ltEpsd:target.round,ltRflYmd:target.date.replaceAll('-',''),bnsWnNo:7};
+  numbers.forEach((n,index)=>officialRow['tm'+(index+1)+'WnNo']=n);
+  await syncKorea(env.HALL_DB,new Date(target.date+'T12:00:00Z'),
+    async()=>Response.json({data:{list:[officialRow]}}));
+  let calls=0;
+  const ai=async (_url,{body})=>{
+    const request=JSON.parse(body);
+    assert.equal(request.store,false);
+    const decision=calls++===0 ? {theme:'water'} : {allow:true};
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(decision)}]}]});
+  };
+  const classify=(runtime,dream)=>classifyAnonymous(runtime,dream,ai);
+  await Promise.all([publishAnonymous(env,now,classify),publishAnonymous(env,now,classify)]);
+  assert.equal(calls,2);
+  const page=await query(env,'?lang=ko');
+  assert.equal(page.stats.matches,3);
+  const publication=page.records.find(row=>row.summary);
+  assert.equal(publication.summary.title,'물의 흐름');
+  assert.equal(page.records.filter(row=>row.summary).length,1);
+  assert.doesNotMatch(JSON.stringify(page),/이메일|example\.test|과거 꿈|떠다니는 꿈|owner_key|revealed_at/);
+  assert.equal((await hide({request:new Request(origin+'/api/security/hall-publication',{method:'POST'}),env})).status,403);
+  const remove=await manage({env,request:new Request(origin+'/api/hall/manage',{
+    method:'POST',headers:{Origin:origin},body:JSON.stringify({code:enrolled.management,action:'delete'})
+  })});
+  assert.equal(remove.status,200);
+  assert.ok((await query(env)).records.every(row=>row.summary===null));
+  assert.equal((await query(env)).stats.matches,3);
+  assert.equal(await classifyAnonymous(env,'고요한 꿈',async()=>Response.json({
+    status:'completed',output:[{content:[{type:'output_text',text:'{"theme":"water","name":"private"}'}]}]
+  })),null);
   sqlite.close();
 });

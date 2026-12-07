@@ -2,6 +2,7 @@ import {games,scheduledDraw,compare} from '../app/lottery.js';
 import {lotto645} from './providers/lotto645.js';
 import {usHallTarget} from './stats-hall.js';
 import {privatePayload} from './hall-retention.js';
+import {enrollAnonymous,hallNoticeVersion} from './hall-anonymous.js';
 
 const encoder = new TextEncoder();
 const week = 7 * 86400000;
@@ -54,11 +55,11 @@ export async function ready(env,now=new Date()) {
   } catch { return false; }
 }
 
-export async function dreamReceipt(env,dream,report,now,session) {
+export async function dreamReceipt(env,dream,report,now,session,notice) {
   if (!session || !env.HALL_SESSION_SECRET || !env.HALL_REWARD_SECRET || !await ready(env,now)) return null;
   const id = crypto.randomUUID();
   const date = iso(now);
-  const receipt = await sign(env.HALL_SESSION_SECRET,{kind:'dream',id,date,owner:session.id,expires:session.expiry,dreamHash:await fingerprint(dream),hash:await fingerprint([dream,report])});
+  const receipt = await sign(env.HALL_SESSION_SECRET,{kind:'dream',id,date,notice:notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true' ? notice : undefined,owner:session.id,expires:session.expiry,dreamHash:await fingerprint(dream),hash:await fingerprint([dream,report])});
   return {id,receipt};
 }
 
@@ -113,6 +114,7 @@ export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),arch
     .bind(id,target.round,target.cutoff,iso(now),receipt.id,game,target.cutoff,receipt.id);
   try {
     const payload=archive ? [privatePayload(db,{...archive,id,receipt,game,lucky})] : [];
+    if (archive?.anonymous) payload.push(await enrollAnonymous(db,id,game,receipt.id));
     const [result]=await db.batch([claim,audit,...payload,spend]);
     return result.meta.changes===1;
   } catch (error) {
@@ -123,7 +125,7 @@ export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),arch
   }
 }
 
-export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now,archive=false}) {
+export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now,archive=false,anonymous=false}) {
   const db = env.HALL_DB;
   const lucky = report.lucky_numbers;
   const revealed = iso(now);
@@ -146,6 +148,7 @@ export async function recordEntry(env,{receipt,target,dream,initial,consent,publ
   statements.push(db.prepare(`INSERT INTO hall_reveals
     SELECT session_id,game,numbers,NULL,? FROM hall_entries WHERE id=?`).bind(receipt.expires,entryId));
   if (archive) statements.push(privatePayload(db,{id:entryId,receipt,game:'lotto645',dream,initial,lucky}));
+  if (archive && anonymous) statements.push(await enrollAnonymous(db,entryId,'lotto645',receipt.id));
   if (consent) statements.push(db.prepare(`INSERT INTO hall_stories (entry_id,version,dream,report,reasons,publication_scope)
     SELECT id,?,?,?,?,? FROM hall_entries WHERE id=?`)
     .bind(disclosureVersion,dream,JSON.stringify(initial),JSON.stringify(lucky.explanations),publicationScope==='full'?'full':'summary',entryId));
