@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {siteOrigin as origin,socialCaption,socialPreviewAlt} from '../app/site.js';
 import ko from '../app/locales/ko.js';
@@ -23,6 +24,7 @@ const preview=localPreview || pagesCardPreview;
 const noindex=preview || (process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH!=='main');
 const output=localPreview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
+const squareVersion=createHash('sha256').update(await readFile('app/dream-square.js')).digest('hex').slice(0,12);
 const analyticsTemplate=/<template id="optional-analytics">[\s\S]*?<\/template>/;
 const optionalAnalytics=noindex?'':template.match(analyticsTemplate)?.[0]??'';
 const adsText=noindex?'':await readFile('ads.txt','utf8');
@@ -120,6 +122,7 @@ for(const [code,locale] of Object.entries(languages)){
   const landing=template.replace('<html lang="ko">',`<html lang="${code}"${livePreview ? ' data-live-preview' : preview ? ' data-preview' : ''}>`)
     .replace(/<meta name="description"[^>]*>\s*<title>[^<]*<\/title>/,()=>landingHead)
     .replace(analyticsTemplate,()=>optionalAnalytics)
+    .replace('/app/dream-square.js',`/app/dream-square.js?v=${squareVersion}`)
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)
     .replace('<!-- brand-label -->몽몽이 홈',escape(labels.text3))
     .replace('<!-- navigation-label -->주 메뉴',escape(labels.text4))
@@ -249,6 +252,8 @@ await writeFile(`${output}/_headers`,`/sw.js
 /
   Cache-Control: no-cache
 /robots.txt
+  Cache-Control: no-cache
+/app/dream-square.js
   Cache-Control: no-cache
 /ads.txt
   Cache-Control: no-cache

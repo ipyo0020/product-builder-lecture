@@ -207,3 +207,62 @@ jobs:
                   assert 'adsbygoogle.js' not in html, path + ' unexpectedly loads ads'
           print('Both AdSense crawler user agents received the correct ads.txt and one ownership tag on each language homepage.')
           PY
+
+  live-square-post:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-dream-square-live]')
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Post and remove one test comment using the real public form
+        run: |
+          npm install --prefix "$RUNNER_TEMP/square-browser" --no-save playwright@1.65.2
+          "$RUNNER_TEMP/square-browser/node_modules/.bin/playwright" install --with-deps chromium
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {chromium}=require(process.env.RUNNER_TEMP+'/square-browser/node_modules/playwright');
+          (async()=>{
+            const browser=await chromium.launch();
+            const page=await browser.newPage();
+            let created;
+            try {
+              await page.goto('https://mongmongai.com/ko/',{waitUntil:'domcontentloaded',timeout:25000});
+              const form=page.locator('#dream-square form.square-composer');
+              const message='운영 배포 확인용 댓글입니다. 확인 후 삭제합니다.';
+              await form.locator('input[name="nickname"]').fill('별빛 점검');
+              await form.locator('textarea[name="body"]').fill(message);
+              await form.locator('input[name="consent"]').check();
+              const posted=page.waitForResponse(
+                response=>response.url().endsWith('/api/dream-square?action=post') && response.request().method()==='POST',
+                {timeout:65000}).catch(()=>null);
+              await form.getByRole('button',{name:'이야기 등록하기',exact:true}).click();
+              const response=await posted;
+              assert.ok(response,'The public Turnstile/form did not yield a POST response. No verification was bypassed.');
+              created=await response.json();
+              assert.equal(response.status(),201,'The public post request did not succeed');
+              assert.equal(created.status,'public','The clean test comment was not published immediately');
+              await page.locator('[data-square-feed] .square-body').filter({hasText:message}).waitFor({timeout:8000});
+              console.log('Created a production comment and confirmed immediate visibility.');
+            } finally {
+              try{
+                if(created?.id && created?.deleteCode){
+                  const deleted=await page.evaluate(async({id,code})=>{
+                    const response=await fetch('/api/dream-square?action=delete',{
+                      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,code})
+                    });
+                    if(!response.ok)return false;
+                    const feed=await fetch('/api/dream-square?lang=ko&sort=latest',{cache:'no-store'}).then(r=>r.json());
+                    return !feed.items.some(item=>item.id===id);
+                  },{id:created.id,code:created.deleteCode});
+                  assert.equal(deleted,true,'Could not verify removal of the test comment');
+                  console.log('Removed the production test comment.');
+                }
+              } finally {
+                await browser.close();
+              }
+            }
+          })().catch(error=>{console.error(error.message);process.exitCode=1;});
+          JS

@@ -5,8 +5,8 @@ const privatePattern=/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s().-]*){6,}|\b(?:my
 const reviewPattern=/(?:<[a-z!/]|https?:\/\/|www\.|\b[\w-]+\.(?:com|net|org|xyz|click|kr)\b|\b(?:kill yourself|fuck|kys|free money|click here|buy followers|promo code|verify your account|send me money|i will kill you|porn|nudes)\b|죽어\s*버려|씨\s*발|광고\s*수익|무료\s*코인|구매\s*문의|성폭력)/iu;
 const repeatedPattern=/(\p{L}|\p{N})\1{9,}|(.{6,28})\2{3,}/iu;
 
-export function needsSquareReview(nickname,body,image) {
-  return Boolean(image || [nickname,body].some(value=>reviewPattern.test(value) || repeatedPattern.test(value)));
+export function needsSquareReview(nickname,body) {
+  return [nickname,body].some(value=>reviewPattern.test(value) || repeatedPattern.test(value));
 }
 
 export const visible = `status='public' AND (parent IS NULL OR EXISTS(

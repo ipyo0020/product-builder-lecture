@@ -1,3 +1,4 @@
+import {squareCardIsSafe} from '../../server/dream-square-image.js';
 import {allowSquareRate,getSession,readJson,securityConfigured,verifyTurnstile} from '../../server/security.js';
 import {avatars,clean,deletedPostSql,idPattern,pageSize,pngResponse,squareKey,cleanCard,needsSquareReview,visible} from '../../server/dream-square.js';
 
@@ -42,7 +43,7 @@ export async function onRequestPost(context) {
   return squareWrite(context);
 }
 
-export async function squareWrite({request,env},turnstileFetcher=fetch) {
+export async function squareWrite({request,env},turnstileFetcher=fetch,imageFetcher=fetch) {
   if(!securityConfigured(env))return json({error:'unavailable'},503);
   if(request.headers.get('Origin')!==new URL(request.url).origin)return json({error:'origin'},403);
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')??''))return json({error:'invalid'},415);
@@ -69,7 +70,8 @@ export async function squareWrite({request,env},turnstileFetcher=fetch) {
       const deleteCode=crypto.randomUUID();
       const digest=await squareKey(env.MONGMONG_SESSION_SECRET,deleteCode);
       const parent=input.parent??null;
-      const review=Number(needsSquareReview(nickname,body,image));
+      const review=Number(needsSquareReview(nickname,body) ||
+        (Boolean(image) && (input.imageScanConsent!==true || !await squareCardIsSafe(env,image,imageFetcher))));
       const recent=new Date(Date.parse(now)-10*60_000).toISOString();
       const saved=await db.prepare(`INSERT INTO dream_square_posts
         (id,lang,parent,author_key,delete_key,nickname,avatar,body,image_png,created_at,status)
@@ -86,7 +88,7 @@ export async function squareWrite({request,env},turnstileFetcher=fetch) {
           review,input.lang,parent,recent,actor,body,parent,parent,input.lang).first();
       if(!saved)return json({error:'missing'},404);
       const item=saved.status==='public'?{
-        id,nickname,avatar:input.avatar,body,created_at:now.slice(0,10),likes:0,mine:1,image:0,liked:0,replies:0
+        id,nickname,avatar:input.avatar,body,created_at:now.slice(0,10),likes:0,mine:1,image:Number(Boolean(image)),liked:0,replies:0
       }:undefined;
       return json({id,deleteCode,status:saved.status,item},201);
     }

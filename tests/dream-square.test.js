@@ -110,3 +110,45 @@ test('publish clean text immediately, queue suspicious or repeated text, and rej
   const read=await (await feed({env,request:new Request(origin+'/api/dream-square?lang=en')})).json();
   assert.deepEqual(read.items.map(item=>item.body),['I dreamed of a quiet beach.']);
 });
+
+test('card attachments publish only after successful content and personal-information checks',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  sqlite.exec(readFileSync(new URL('../migrations/0010_dream_square.sql',import.meta.url),'utf8'));
+  const {cookie}=await browser(env);
+  const requests=[];
+  let sequence=0;
+  const post=(config)=>{
+    const {consent=true,flagged=false,safe=true,fail=false}=config;
+    return squareWrite({env,request:new Request(origin+'/api/dream-square?action=post',{
+      method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
+      body:JSON.stringify({lang:'ko',nickname:'달빛 여우',avatar:'fox',body:'달이 밝은 꿈 '+sequence,
+        consent:true,image:samplePng,imageScanConsent:consent,token:'image-story-'+sequence++})
+    })},siteverify,async(url,{body})=>{
+      requests.push(new URL(url).pathname);
+      const data=JSON.parse(body);
+      if(url.endsWith('/moderations')){
+        assert.ok(data.input[0].image_url.url.startsWith('data:image/png;base64,'));
+        return Response.json({results:[{flagged}]});
+      }
+      assert.equal(data.store,false);
+      if(fail)return new Response(null,{status:503});
+      return Response.json({status:'completed',output:[{type:'message',
+        content:[{type:'output_text',text:JSON.stringify({safe})}]}]});
+    });
+  };
+  const accepted=await (await post({})).json();
+  assert.equal(accepted.status,'public');
+  assert.equal(accepted.item.image,1);
+  const image=async id=>feed({env,request:new Request(origin+'/api/dream-square?image='+id)});
+  assert.equal((await image(accepted.id)).status,200);
+  for(const config of [{flagged:true},{safe:false},{fail:true},{consent:false}]){
+    const held=await (await post(config)).json();
+    assert.equal(held.status,'pending');
+    assert.equal((await image(held.id)).status,404);
+  }
+  assert.deepEqual(requests,[
+    '/v1/moderations','/v1/responses','/v1/moderations',
+    '/v1/moderations','/v1/responses','/v1/moderations','/v1/responses'
+  ]);
+});

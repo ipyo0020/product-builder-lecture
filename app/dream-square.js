@@ -6,8 +6,9 @@ const copy={
     title:'몽몽이의 꿈 광장',intro:'어젯밤의 꿈, 오늘의 작은 행운을 나눠 보세요.',
     latest:'최신순',popular:'인기순',nickname:'닉네임',message:'꿈 광장에 남길 이야기',
     consent:'닉네임, 댓글과 첨부 카드가 누구에게나 공개되는 데 동의합니다.',
+    imageSafety:'첨부 카드는 개인정보와 유해 내용을 확인하기 위해 OpenAI의 자동 안전성 검사로 전송될 수 있습니다.',
     privacy:'연락처, 실명, 주소 등 식별 정보는 남기지 마세요. 붙인 꿈 카드의 내용도 확인해 주세요.',
-    submit:'이야기 남기기',published:'이야기를 남겼어요.',pending:'이 이야기는 공개 전에 확인이 필요해요.',empty:'아직 공개된 이야기가 없어요.',
+    submit:'이야기 등록하기',published:'이야기를 남겼어요.',pending:'이 이야기는 공개 전에 확인이 필요해요.',empty:'아직 공개된 이야기가 없어요.',
     more:'더보기',replies:'답글',reply:'답글 쓰기',cancel:'답글 취소',like:'행운 공감',report:'신고',reason:'신고 이유',
     privacyReason:'개인정보',abuse:'유해 콘텐츠',spam:'스팸',other:'기타',reported:'신고를 접수했어요.',
     remove:'삭제',removed:'댓글을 삭제했어요.',confirm:'이 댓글을 삭제할까요?',manage:'이 기기에서 작성한 댓글 관리',
@@ -20,8 +21,9 @@ const copy={
     title:'Mongmong Dream Square',intro:'Share a dream from last night or a little luck from today.',
     latest:'Latest',popular:'Popular',nickname:'Nickname',message:'Your message for Dream Square',
     consent:'I agree that my nickname, comment, and attached card may be publicly visible.',
+    imageSafety:'Attached cards may be sent to OpenAI for automated checks for personal information and harmful content.',
     privacy:'Leave out names, contact details, and anything that could identify someone. Check the contents of your card too.',
-    submit:'Post your story',published:'Your story is published.',pending:'This story needs a check before it appears.',empty:'No public stories yet.',
+    submit:'Publish your story',published:'Your story is published.',pending:'This story needs a check before it appears.',empty:'No public stories yet.',
     more:'Load more',replies:'Replies',reply:'Write a reply',cancel:'Cancel reply',like:'Send a little luck',report:'Report',reason:'Report reason',
     privacyReason:'Personal information',abuse:'Harmful content',spam:'Spam',other:'Other',reported:'Report received.',
     remove:'Delete',removed:'Comment deleted.',confirm:'Delete this comment?',manage:'Manage comments from this device',
@@ -87,6 +89,7 @@ function mount() {
       <label>${text.message}<textarea name="body" maxlength="500" rows="3" required></textarea></label>
       <div class="square-attachment" hidden><img alt="${text.attachment}">${button('remove-image',text.removeImage)}</div>
       <p class="square-note">${text.privacy}</p>
+      <p class="square-note" data-square-image-safety hidden>${text.imageSafety}</p>
       <label class="square-consent"><input name="consent" type="checkbox" required><span>${text.consent}</span></label>
       <div data-square-turnstile hidden></div>
       <button class="square-submit" type="submit" disabled>${text.submit}</button>
@@ -183,6 +186,7 @@ function setImage(value){
   image=value;
   const element=query('.square-attachment');
   element.hidden=!value;
+  query('[data-square-image-safety]').hidden=!value;
   query('textarea').placeholder=value?text.cardReview:'';
   if(value)element.querySelector('img').src='data:image/png;base64,'+value;
   else element.querySelector('img').removeAttribute('src');
@@ -211,7 +215,7 @@ if(root){
     const form=event.target;
     const fields=new FormData(form);
     const input={lang,parent,avatar,nickname:fields.get('nickname'),body:fields.get('body'),
-      consent:fields.get('consent')==='on',image};
+      consent:fields.get('consent')==='on',imageScanConsent:Boolean(image),image};
     if(!input.consent)return;
     busy=true;
     query('.square-submit').disabled=true;
