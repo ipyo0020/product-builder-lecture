@@ -112,6 +112,8 @@ Node.js와 Python 3가 설치된 터미널에서 `npm run preview`를 실행하�
 
 카카오톡 공유를 확인하려면 Pages의 **Preview 빌드 변수**에 공개 `KAKAO_JAVASCRIPT_KEY`를 설정하고, Kakao Developers의 JavaScript SDK 도메인에 실제 Preview HTTPS 주소를 등록한 뒤 Preview를 다시 빌드합니다. 빌드 로그에서는 키가 전달됐는지만 `true` 또는 `false`로 표시합니다. 카드의 SNS 링크 대상은 공식 주소이므로 제품 링크에는 `https://mongmongai.com`이 필요합니다.
 
+카드 요약과 발급받은 행운번호는 기본 포함되며 각각 제외할 수 있습니다. 결과의 Instagram·Threads·카카오톡 버튼에서 카드를 연 뒤 공유 버튼을 누르면, 지원하는 기기의 공유 메뉴에 저장용과 동일한 PNG를 전달합니다. 앱이 메뉴에 없거나 파일 공유가 실패하면 이미지를 저장한 뒤 해당 앱에서 업로드하거나 전송합니다. 카카오톡 미리보기를 별도로 준비하면 PNG가 카카오 서버로 전송될 수 있으며, 전송 버튼을 다시 눌러 대화를 선택합니다. 링크 복사는 카드의 **더보기**에서 사용할 수 있습니다.
+
 ### 실제 해몽 API Preview
 
 Wrangler가 설치된 환경에서는 `npm run preview:live`로 새 디자인과 Pages Functions를 함께 실행할 수 있습니다. 이 명령은 Preview 전용 프로젝트에서 표준 `wrangler.jsonc`를 사용하고, 기존 로컬 D1에 필요한 마이그레이션만 적용한 뒤 `https://localhost:3001/ko/`를 제공합니다. 운영용 루트 `wrangler.jsonc`와 Preview용 [설정](config/live-preview/wrangler.jsonc)은 별도로 관리합니다.

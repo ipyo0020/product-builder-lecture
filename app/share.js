@@ -198,6 +198,26 @@ async function shareKakao(block,data,text,surface) {
   }
 }
 
+export async function prepareKakaoCardPreview(file,language,{width,height}) {
+  const key=document.querySelector('meta[name="kakao-javascript-key"]')?.content;
+  if(!key || file.type!=='image/png' || file.size>5_000_000) throw Error('Kakao image preview unavailable');
+  const kakao=await loadKakao(key);
+  const transfer=new DataTransfer();
+  transfer.items.add(file);
+  const uploaded=await kakao.Share.uploadImage({file:transfer.files});
+  const image=new URL(uploaded.infos.original.url);
+  if(image.protocol!=='https:' || !/(?:^|\.)(?:kakao\.com|kakaocdn\.net)$/.test(image.hostname)) {
+    throw Error('Invalid Kakao image URL');
+  }
+  const text=copy[language]??copy.en;
+  const url=makeShareUrl(language,'kakao');
+  const link={mobileWebUrl:url,webUrl:url};
+  const title=language==='ko'?'몽몽이 꿈 카드':'Mongmong dream card';
+  return ()=>kakao.Share.sendDefault({objectType:'feed',content:{
+    title,description:text.title,imageUrl:image.href,imageWidth:width,imageHeight:height,link
+  },buttons:[{title:text.openSite,link}]});
+}
+
 function getArticleDetails() {
   try {
     const link=document.querySelector('link[rel="canonical"]');
@@ -237,35 +257,30 @@ export function setupSharing({getLanguage=()=>document.documentElement.lang,getR
     button.disabled=true;
     try {
       const intent=makeShareIntent(platform,data);
-      if (intent) {
-        window.open(intent,'_blank','noopener,noreferrer');
-      } else if (platform==='kakao') {
-        await shareKakao(block,data,text,surface);
-      } else if (surface==='result' && ['instagram','image'].includes(platform)) {
+      if (surface==='result' && !cardLanguage && ['image','instagram','threads','kakao','native'].includes(platform)) {
         const session=getResult();
         if (!session) return;
         const {openShareCard}=await import('./share-card.js');
         openShareCard({
-          language,instagram:platform==='instagram',
+          language,initialPlatform:platform==='image'?undefined:platform,
           result:{
-            title:session?.report?.title ?? session?.result?.title,
+            title:session.report?.title ?? session.result?.title,
             type:session.report?.dream_type,
             summary:session.report?.summary ?? session.result?.summary,
             language:session.report?.locale ?? language,
             createdAt:session.createdAt,
             lucky:session.lucky
           },
-          sharePublicLink:(target,locale)=>{
-            const fallback=copy[locale];
-            const url=makeShareUrl(locale,'native');
-            track('mongmong_share',{share_action:'click',share_platform:'native',share_surface:surface});
-            return nativeShare(target,{title:fallback.title,message:fallback.message,url},fallback,surface,'native');
-          },
+          prepareKakaoPreview:prepareKakaoCardPreview,
           onSave:format=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_save',share_platform:platform,
             share_surface:surface,share_format:format}),
-          onShare:(format,channel)=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_share',share_platform:channel==='instagram'?'instagram':'native',
+          onShare:(format,channel)=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_share',share_platform:channel,
             share_surface:surface,share_format:format})
         });
+      } else if (intent) {
+        window.open(intent,'_blank','noopener,noreferrer');
+      } else if (platform==='kakao') {
+        await shareKakao(block,data,text,surface);
       } else if (platform==='copy') {
         await copyLink(block,data.url,text,surface,platform);
       } else {

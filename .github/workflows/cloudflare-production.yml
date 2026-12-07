@@ -156,7 +156,7 @@ jobs:
 
       - name: Verify production HTTP responses
         run: |
-          for path in /ko/ /en/ /robots.txt /sitemap.xml /api/context; do
+          for path in /ko/ /en/ /robots.txt /sitemap.xml /api/context /app/share.js /app/share-card.js; do
             curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 \
               --output /dev/null "https://mongmongai.com$path"
           done

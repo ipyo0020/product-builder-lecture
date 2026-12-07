@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {makeShareIntent,makeShareUrl,setupSharing,shareControls} from '../app/share.js';
+import {makeShareIntent,makeShareUrl,prepareKakaoCardPreview,setupSharing,shareControls} from '../app/share.js';
 
 test('links target official localized pages with fixed share attribution',()=>{
   const service=new URL(makeShareUrl('ko','copy','#result?dream=x'));
@@ -141,7 +141,7 @@ test('unrecognized referral is ignored and unconfigured Kakao falls back to a co
   const browser=useBrowser(t,{source:'private payload',consent:true,clipboard:false});
   setupSharing();
   assert.deepEqual(browser.track(),[]);
-  await browser.click('kakao','result');
+  await browser.click('kakao','home');
   assert.equal(browser.opened.length,0);
   assert.equal(browser.manual.hidden,false);
   assert.match(browser.status.textContent,/Select and copy/);
@@ -162,7 +162,7 @@ test('the official Kakao SDK receives the branded feed and copies the homepage l
   };
   const browser=useBrowser(t,{kakao,kakaoKey:'public-test-js-key'});
   setupSharing({getResult:()=>{assert.fail('Kakao link sharing must not access the dream result');}});
-  await browser.click('kakao','result');
+  await browser.click('kakao','home');
   assert.deepEqual(initialized,['public-test-js-key']);
   assert.equal(browser.scripts.length,1);
   assert.match(browser.scripts[0].src,/^https:\/\/t1\.kakaocdn\.net\/kakao_js_sdk\//);
@@ -180,4 +180,41 @@ test('the official Kakao SDK receives the branded feed and copies the homepage l
   await browser.click('kakao','home');
   assert.deepEqual(browser.copied,['https://mongmongai.com']);
   assert.match(browser.status.textContent,/Share link copied/);
+});
+
+
+test('dream result image targets do not open a promotional intent',async t=>{
+  const browser=useBrowser(t);
+  let requests=0;
+  setupSharing({getResult:()=>{requests++;return null;}});
+  for(const action of ['instagram','threads','kakao','native']) await browser.click(action,'result');
+  assert.equal(requests,4);
+  assert.deepEqual(browser.opened,[]);
+});
+
+test('the Kakao preview uploads the PNG with a FileList and returns an explicit send action',async t=>{
+  const uploads=[];
+  const messages=[];
+  const original=Object.getOwnPropertyDescriptor(globalThis,'DataTransfer');
+  Object.defineProperty(globalThis,'DataTransfer',{configurable:true,value:class{
+    files=[];
+    items={add:file=>this.files.push(file)};
+  }});
+  t.after(()=>original?Object.defineProperty(globalThis,'DataTransfer',original):delete globalThis.DataTransfer);
+  const kakao={
+    isInitialized:()=>true,
+    Share:{
+      uploadImage:async ({file})=>{uploads.push(file[0]);return {infos:{original:{url:'https://mud-kage.kakao.com/dn/dream.png'}}};},
+      sendDefault:message=>messages.push(message)
+    }
+  };
+  useBrowser(t,{kakao,kakaoKey:'public-test-js-key'});
+  window.Kakao=kakao;
+  const file=new File(['card'],'mongmong-feed.png',{type:'image/png'});
+  const send=await prepareKakaoCardPreview(file,'en',{width:1080,height:1350});
+  assert.deepEqual(uploads,[file]);
+  assert.deepEqual(messages,[]);
+  await send();
+  assert.equal(messages[0].content.imageUrl,'https://mud-kage.kakao.com/dn/dream.png');
+  assert.match(messages[0].content.link.webUrl,/^https:\/\/mongmongai\.com\/en\/\?utm_source=kakao/);
 });

@@ -1,4 +1,3 @@
-import {socialCaption} from './site.js';
 import {drawCard} from './share-card-art.js';
 import {cardThemes,recommendCardTheme} from './share-card-themes.js';
 import {shareIcon} from './share-icons.js';
@@ -19,9 +18,12 @@ const copy = {
     privacy:'공유 전 제목과 요약을 확인하세요. 링크에는 개인 해몽이 포함되지 않습니다.',
     original:'카드의 언어 설정은 레이블과 날짜에 적용됩니다. 제목과 요약은 필요하면 직접 번역해 주세요.',
     saved:'PNG 저장을 시작했어요.',
-    instagramFallback:'이미지를 저장한 뒤 Instagram에서 게시물 또는 스토리에 추가하세요.',
-    instagramSheet:'공유 메뉴에서 Instagram을 선택하세요. 목록에 없으면 이미지를 저장해 게시할 수 있어요.',
-    shareError:'공유 메뉴를 열지 못했어요. PNG로 저장할 수 있어요.',
+    manualShare:'이미지를 저장한 뒤 앱에서 직접 업로드하거나 전송해 주세요.',
+    shareHint:'아래 공유 버튼을 누르고 공유 메뉴에서 원하는 앱을 선택하세요.',
+    kakaoPreview:'카카오톡 이미지 미리보기 준비',
+    kakaoPreviewNotice:'미리보기를 준비하면 현재 카드 이미지가 카카오 서버로 전송되며 최대 100일간 저장될 수 있습니다.',
+    kakaoPreviewReady:'카카오톡 미리보기가 준비됐어요. 한 번 더 눌러 전송할 대화를 선택하세요.',
+    kakaoPreviewSend:'카카오톡에서 미리보기 보내기',
     error:'공유 이미지를 준비하지 못했어요. 다시 열어주세요.'
   },
   en:{
@@ -37,9 +39,12 @@ const copy = {
     privacy:'Review the title and summary before sharing. Links contain no personal reading.',
     original:'Card language changes labels and the date. You can translate the title and summary yourself.',
     saved:'PNG download started.',
-    instagramFallback:'Save the image, then add it to a post or story in Instagram.',
-    instagramSheet:'Choose Instagram from the share sheet. If it is not listed, save the image and add it in Instagram.',
-    shareError:'Could not open the share sheet. You can save the PNG instead.',
+    manualShare:'Save the image and upload or send it from the app.',
+    shareHint:'Tap a share button below, then choose an app from the share sheet.',
+    kakaoPreview:'Prepare KakaoTalk image preview',
+    kakaoPreviewNotice:'Preparing a preview sends this card to Kakao, where it may be stored for up to 100 days.',
+    kakaoPreviewReady:'The KakaoTalk preview is ready. Tap again to choose a conversation.',
+    kakaoPreviewSend:'Send preview in KakaoTalk',
     error:'The share image could not be created. Reopen the editor to retry.'
   }
 };
@@ -67,9 +72,9 @@ function download(file){
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
-function canShareImage(file,text){
+function canShareImage(file){
   try {
-    return typeof navigator.share==='function' && navigator.canShare?.(text?{files:[file],text}:{files:[file]})===true;
+    return typeof navigator.share==='function' && navigator.canShare?.({files:[file]})===true;
   } catch { return false; }
 }
 
@@ -88,7 +93,7 @@ function validatedLucky(value){
   return {game:value.game,numbers:[...value.numbers],special:value.special};
 }
 
-export function openShareCard({language,result,instagram=false,onSave=()=>{},onShare=()=>{},sharePublicLink=()=>{}}){
+export function openShareCard({language,result,initialPlatform,onSave=()=>{},onShare=()=>{},prepareKakaoPreview}){
   if(document.querySelector('.share-card-dialog[open]')) return;
   if(!result) return;
   const uiLanguage=language==='ko'?'ko':'en';
@@ -98,7 +103,7 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
   let theme=suggested;
   let aspect='feed';
   let cardLanguage=result.language==='ko'||result.language==='en'?result.language:uiLanguage;
-  let includeSummary=false;
+  let includeSummary=true;
   const lucky=validatedLucky(result.lucky);
   let includeLucky=Boolean(lucky);
 
@@ -149,7 +154,7 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
           </section>
           ${lucky?`<section class="share-card-section share-card-toggle">
             <div><h2 id="card-lucky-label">${text.includeLucky}</h2><p>${text.luckyHelp}</p></div>
-            <button type="button" data-card-lucky-toggle aria-labelledby="card-lucky-label" aria-pressed="false">${text.excluded}</button>
+            <button type="button" data-card-lucky-toggle aria-labelledby="card-lucky-label" aria-pressed="true">${text.included}</button>
           </section>`:''}
           <details class="share-card-edit">
             <summary>${text.edits}</summary>
@@ -160,13 +165,16 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
           <section class="share-card-section share-card-actions" data-share-block="result">
             <button type="button" class="share-card-save" disabled>${shareIcon('image')}<span>${text.save}</span></button>
             <div class="share-card-social">
-              <button type="button" data-card-instagram>${shareIcon('instagram')}<span>${text.instagram}</span></button>
-              ${socialLink('threads',text.threads)}${socialLink('kakao',text.kakao)}
+              ${['instagram','threads','kakao'].map(channel=>`<button type="button" data-card-${channel} disabled>${shareIcon(channel)}<span>${text[channel]}</span></button>`).join('')}
               <button type="button" data-card-more aria-controls="card-more-actions" aria-expanded="false">${text.more}</button>
             </div>
             <div class="share-card-more" id="card-more-actions" hidden>
               ${socialLink('facebook',text.facebook)}${socialLink('x',text.x)}${socialLink('copy',text.link)}
               <button type="button" class="share-card-share">${shareIcon('native')}<span>${text.share}</span></button>
+            </div>
+            <div data-card-kakao-fallback hidden>
+              <p class="share-card-privacy">${text.kakaoPreviewNotice}</p>
+              <button type="button" class="share-card-share" data-card-kakao-preview>${text.kakaoPreview}</button>
             </div>
             <p class="share-card-privacy">${text.privacy}</p>
             <p class="share-card-status" data-share-status role="status" hidden></p>
@@ -184,7 +192,9 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
   const status=query('[data-share-status]');
   const save=query('.share-card-save');
   const native=query('.share-card-share');
-  const instagramButton=query('[data-card-instagram]');
+  const fileButtons=Object.fromEntries(['instagram','threads','kakao'].map(channel=>[channel,query(`[data-card-${channel}]`)]));
+  const kakaoFallback=query('[data-card-kakao-fallback]');
+  const kakaoPreview=query('[data-card-kakao-preview]');
   const toggle=query('[data-card-summary-toggle]');
   const luckyToggle=query('[data-card-lucky-toggle]');
   const actions=query('[data-share-block]');
@@ -197,7 +207,8 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
   let mascot;
   let timer;
   let revision=0;
-  let showInstagramHint=instagram;
+  let showShareHint=Boolean(initialPlatform);
+  let sendKakao;
   function announce(message){
     status.textContent=message;
     status.hidden=!message;
@@ -207,8 +218,13 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
     clearTimeout(timer);
     file=undefined;
     save.disabled=true;
-    native.disabled=Boolean(mascot);
-    instagramButton.disabled=true;
+    native.disabled=true;
+    for(const button of Object.values(fileButtons)) button.disabled=true;
+    sendKakao=undefined;
+    kakaoFallback.hidden=true;
+    kakaoPreview.disabled=false;
+    kakaoPreview.textContent=text.kakaoPreview;
+    announce('');
     const [height,ratio]=formats[aspect];
     query('[data-card-spec]').textContent=`${text.preview} · 1080×${height} (${ratio} ${text[aspect]})`;
     actions.dataset.shareLanguage=cardLanguage;
@@ -235,41 +251,64 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
       },copy[cardLanguage],mascot,{...cardThemes[theme],id:theme});
     } catch {
       announce(text.error);
-      native.disabled=false;
       return;
     }
     timer=setTimeout(()=>canvas.toBlob(blob=>{
       if(current!==revision||!dialog.open)return;
-      if(!blob){announce(text.error);native.disabled=false;return;}
+      if(!blob){announce(text.error);return;}
       file=new File([blob],`mongmong-${aspect}.png`,{type:'image/png'});
       save.disabled=false;
       native.disabled=false;
-      instagramButton.disabled=false;
-      if(showInstagramHint){
-        showInstagramHint=false;
-        announce(canShareImage(file)?text.instagramSheet:text.instagramFallback);
+      for(const button of Object.values(fileButtons)) button.disabled=false;
+      if(showShareHint){
+        showShareHint=false;
+        if(canShareImage(file)) announce(text.shareHint);
+        else showManualShare(initialPlatform,file);
       }
     },'image/png'),75);
   }
-  async function shareImage(forInstagram){
+  function showManualShare(channel,current){
+    announce(text.manualShare);
+    if(channel==='kakao' && prepareKakaoPreview && current.size<=5_000_000) kakaoFallback.hidden=false;
+  }
+
+  async function shareImage(channel){
     const current=file;
-    if(current && canShareImage(current)){
-      try {
-        const caption='🌙 '+socialCaption(cardLanguage);
-        const pending=navigator.share(canShareImage(current,caption)?
-          {files:[current],text:caption}:{files:[current]});
-        if(forInstagram)announce(text.instagramSheet);
-        await pending;
-        onShare(aspect,forInstagram?'instagram':'native');
-      } catch(error) {
-        if(error.name!=='AbortError')announce(forInstagram?text.instagramFallback:text.shareError);
-      }
-    } else if(forInstagram){
-      announce(text.instagramFallback);
-    } else {
-      await sharePublicLink(actions,cardLanguage);
+    if(!current)return;
+    if(!canShareImage(current)){
+      showManualShare(channel,current);
+      return;
+    }
+    const format=aspect;
+    try {
+      await navigator.share({files:[current]});
+      onShare(format,channel);
+    } catch(error) {
+      if(error.name!=='AbortError' && current===file && dialog.open) showManualShare(channel,current);
     }
   }
+
+  kakaoPreview.addEventListener('click',async()=>{
+    const current=file;
+    if(!current || !prepareKakaoPreview)return;
+    kakaoPreview.disabled=true;
+    try {
+      if(sendKakao){
+        await sendKakao();
+        onShare(aspect,'kakao');
+      }else{
+        const send=await prepareKakaoPreview(current,cardLanguage,{width:canvas.width,height:canvas.height});
+        if(current!==file || !dialog.open)return;
+        sendKakao=send;
+        kakaoPreview.textContent=text.kakaoPreviewSend;
+        announce(text.kakaoPreviewReady);
+      }
+    }catch{
+      if(current===file && dialog.open)announce(text.manualShare);
+    }finally{
+      if(current===file) kakaoPreview.disabled=false;
+    }
+  });
   dialog.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
@@ -300,8 +339,8 @@ export function openShareCard({language,result,instagram=false,onSave=()=>{},onS
     announce(text.saved);
     onSave(aspect);
   });
-  native.addEventListener('click',()=>shareImage(false));
-  instagramButton.addEventListener('click',()=>shareImage(true));
+  native.addEventListener('click',()=>shareImage('native'));
+  for(const [channel,button] of Object.entries(fileButtons)) button.addEventListener('click',()=>shareImage(channel));
   dialog.addEventListener('close',()=>{
     clearTimeout(timer);
     revision++;

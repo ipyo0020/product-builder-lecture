@@ -53,7 +53,8 @@ function mockStudio(t,{files=true,exposeLuckyToggle=false}={}){
     }
   });
   const controls=Object.fromEntries(['[data-card-title]','[data-card-summary]','[data-share-status]',
-    '.share-card-save','.share-card-share','[data-card-instagram]','[data-card-summary-toggle]',
+    '.share-card-save','.share-card-share','[data-card-instagram]','[data-card-threads]','[data-card-kakao]',
+    '[data-card-kakao-fallback]','[data-card-kakao-preview]','[data-card-summary-toggle]',
     '[data-share-block]','[data-card-more]','.share-card-more','[data-card-spec]'].map(name=>[name,new Control()]));
   controls['.share-card-more'].hidden=true;
   controls.canvas=art.canvas;
@@ -138,11 +139,12 @@ test('studio previews the actual result immediately and exports only the selecte
   assert.ok(original.includes(result.title),JSON.stringify({original,status:ui.controls['[data-share-status]'].textContent}));
   assert.ok(original.includes(result.type));
   assert.ok(original.some(value=>value.includes('2026')&&value.includes('7')));
-  assert.ok(!original.includes(result.summary));
+  assert.ok(original.includes(result.summary));
+  assert.equal(ui.controls['[data-card-summary-toggle]'].attributes.get('aria-pressed'),'true');
   assert.ok(!original.includes(result.dream));
   assert.equal(ui.dialog.attributes.get('data-clarity-mask'),'true');
   assert.equal(ui.groups.cardTheme.wealth.attributes.get('aria-pressed'),'true');
-  for(const platform of ['kakao','threads','facebook','x','copy']){
+  for(const platform of ['facebook','x','copy']){
     assert.ok(ui.dialog.innerHTML.includes(`data-share-action="${platform}"`));
   }
   assert.deepEqual(ui.dimensions.at(-1),[1080,1350]);
@@ -160,8 +162,9 @@ test('studio previews the actual result immediately and exports only the selecte
   assert.ok(ui.draws().some(entry=>entry.value===result.type));
   assert.ok(ui.draws().some(entry=>entry.value==='Dec 7, 2026'));
   assert.equal(ui.controls['[data-share-block]'].dataset.shareLanguage,'en');
+  ui.clear();
   ui.controls['[data-card-summary-toggle]'].trigger('click');
-  assert.ok(ui.draws().some(entry=>entry.value===result.summary));
+  assert.ok(!ui.draws().some(entry=>entry.value===result.summary));
 
   ui.click('cardRatio','square');
   assert.equal(ui.canvas.height,1080);
@@ -175,30 +178,51 @@ test('studio previews the actual result immediately and exports only the selecte
   await ui.controls['.share-card-save'].trigger('click');
   assert.deepEqual(ui.downloads,['mongmong-story.png']);
   await ui.controls['[data-card-instagram]'].trigger('click');
-  assert.deepEqual(Object.keys(ui.shares[0]),['files','text']);
-  assert.match(ui.shares[0].text,/What lottery numbers might be hidden in your dream/);
-  assert.match(ui.shares[0].text,/No sign-up required/);
-  assert.ok(!ui.shares[0].text.includes(result.title));
+  assert.deepEqual(Object.keys(ui.shares[0]),['files']);
   assert.equal(ui.shares[0].files[0].type,'image/png');
+  for(const platform of ['threads','kakao']){
+    await ui.controls[`[data-card-${platform}]`].trigger('click');
+    assert.deepEqual(ui.shares.at(-1),ui.shares[0]);
+  }
   const png=new DataView(await ui.shares[0].files[0].arrayBuffer());
   assert.deepEqual([png.getUint32(16),png.getUint32(20)],[1080,1920]);
   assert.equal(ui.shares[0].files[0].name,'mongmong-story.png');
-  assert.deepEqual(events,[['save','story'],['share','story','instagram']]);
+  assert.deepEqual(events,[['save','story'],['share','story','instagram'],['share','story','threads'],['share','story','kakao']]);
   ui.controls['[data-card-more]'].trigger('click');
   assert.equal(ui.controls['.share-card-more'].hidden,false);
 });
 
-test('without file sharing Instagram gives save instructions and device share falls back to a public link',async t=>{
+test('without native files, show manual upload instructions and prepare the Kakao preview only on request',async t=>{
   const ui=mockStudio(t,{files:false});
-  const links=[];
+  const prepared=[];
+  let sent=0;
   openShareCard({language:'en',result:{title:'Actual dream',type:'Reflection'},
-    sharePublicLink:(_block,locale)=>links.push(locale)});
+    prepareKakaoPreview:async (...args)=>{prepared.push(args);return ()=>{sent++;};}});
   await pause(125);
-  await ui.controls['[data-card-instagram]'].trigger('click');
-  assert.match(ui.controls['[data-share-status]'].textContent,/Save the image/);
-  await ui.controls['.share-card-share'].trigger('click');
-  assert.deepEqual(links,['en']);
+  for(const selector of ['[data-card-instagram]','[data-card-threads]','.share-card-share']){
+    await ui.controls[selector].trigger('click');
+    assert.match(ui.controls['[data-share-status]'].textContent,/Save the image/);
+  }
+  await ui.controls['[data-card-kakao]'].trigger('click');
+  assert.equal(ui.controls['[data-card-kakao-fallback]'].hidden,false);
+  assert.equal(prepared.length,0);
+  await ui.controls['[data-card-kakao-preview]'].trigger('click');
+  assert.equal(prepared.length,1);
+  assert.equal(prepared[0][0].type,'image/png');
+  assert.deepEqual(prepared[0].slice(1),['en',{width:1080,height:1350}]);
+  assert.equal(sent,0);
+  await ui.controls['[data-card-kakao-preview]'].trigger('click');
+  assert.equal(sent,1);
   assert.deepEqual(ui.shares,[]);
+});
+
+test('a failed native file share offers saving and manual upload',async t=>{
+  const ui=mockStudio(t);
+  navigator.share=async()=>{throw new DOMException('Failed','NotAllowedError');};
+  openShareCard({language:'en',result:{title:'Actual dream'}});
+  await pause(125);
+  await ui.controls['[data-card-threads]'].trigger('click');
+  assert.match(ui.controls['[data-share-status]'].textContent,/Save the image/);
 });
 
 test('the editor applies all three dimensions to the actual canvas and file export',async t=>{
@@ -237,11 +261,17 @@ test('a revealed number set can be included, independently of aspect ratio or su
     }
     assert.ok(drawn.some(entry=>entry.value==='표시될 해몽 분류'));
     assert.ok(drawn.some(entry=>entry.value==='꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.'));
-    assert.ok(!drawn.some(entry=>entry.value==='선택 가능한 요약'));
+    assert.ok(drawn.some(entry=>entry.value==='선택 가능한 요약'));
   }
   ui.clear();
   toggle.trigger('click');
   assert.ok(!ui.draws().some(entry=>entry.value==='69'));
+  assert.ok(ui.draws().some(entry=>entry.value==='선택 가능한 요약'));
+  toggle.trigger('click');
+  ui.clear();
+  ui.controls['[data-card-summary-toggle]'].trigger('click');
+  assert.ok(ui.draws().some(entry=>entry.value==='69'));
+  assert.ok(!ui.draws().some(entry=>entry.value==='선택 가능한 요약'));
 });
 
 test('the number option is absent without a reveal or when the numbers are invalid',async t=>{
