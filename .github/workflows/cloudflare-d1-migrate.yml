@@ -1,0 +1,64 @@
+name: Approved Cloudflare D1 migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Enter APPLY mongmong-production after reviewing the migration
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY mongmong-production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: mongmong-cloudflare-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Record the production D1 recovery point and apply approved migrations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" != "$GITHUB_SHA" ]]; then
+            echo "::error::Run the migration on the latest main commit."
+            exit 1
+          fi
+          npx --no-install wrangler d1 execute mongmong-production --env production --remote --json \
+            --command 'SELECT name FROM d1_migrations' > "$RUNNER_TEMP/mongmong-migrations-before.json"
+          pending=$(node --input-type=module <<'JS'
+          import {readdirSync,readFileSync} from 'node:fs';
+          const [query]=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/mongmong-migrations-before.json','utf8'));
+          if (!query?.success || !Array.isArray(query.results)) throw new Error('Invalid migration history');
+          const applied=new Set(query.results.map(row=>row.name));
+          const allowed=new Set(['0007_lottery_sync.sql','0008_hall_retention.sql','0009_hall_anonymous_publication.sql']);
+          const pending=readdirSync('migrations').filter(name=>name.endsWith('.sql') && !applied.has(name));
+          if (pending.some(name=>!allowed.has(name))) throw new Error('An unapproved migration is pending: '+pending.join(', '));
+          console.log(pending.join(', '));
+          JS
+          )
+          if [[ -z "$pending" ]]; then
+            echo "No pending migrations." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx --no-install wrangler d1 time-travel info mongmong-production --env production --json \
+            > "$RUNNER_TEMP/mongmong-d1-recovery.json"
+          bookmark=$(jq -er '.bookmark | strings | select(length > 0)' "$RUNNER_TEMP/mongmong-d1-recovery.json")
+          printf '### D1 pre-migration recovery point\n\n- Bookmark: `%s`\n- Migrations: %s\n' "$bookmark" "$pending" >> "$GITHUB_STEP_SUMMARY"
+          npx --no-install wrangler d1 migrations apply mongmong-production --env production --remote --force
+          npx --no-install wrangler d1 migrations list mongmong-production --env production --remote

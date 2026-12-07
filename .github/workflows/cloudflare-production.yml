@@ -77,6 +77,14 @@ jobs:
                 echo "::error::Confirm the existing Pages project uses main and disable its native production Git builds before Actions deploys."
                 exit 1
               }
+          curl --fail --silent --show-error --retry 3 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mongmong-hall-sync/settings" |
+            jq -e '.success == true and (.result.bindings | type == "array") and
+              all(.result.bindings[]; .name != "HALL_RETENTION_CLEANUP" or (.type == "plain_text" and .text == "false"))' >/dev/null || {
+                echo "::error::Confirm the existing Worker has automatic cleanup turned off before deploying this release."
+                exit 1
+              }
           npx --no-install wrangler d1 execute mongmong-production --env production --remote --json \
             --command 'SELECT name FROM d1_migrations' > "$RUNNER_TEMP/mongmong-migrations.json"
           node --input-type=module <<'JS'
@@ -109,6 +117,12 @@ jobs:
           writeFileSync(process.env.RUNNER_TEMP+'/mongmong-worker.json',JSON.stringify(worker));
           JS
           npx --no-install wrangler deploy --config "$RUNNER_TEMP/mongmong-worker.json" --keep-vars
+          curl --fail --silent --show-error --retry 3 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mongmong-hall-sync/schedules" |
+            jq -e --slurpfile config "$RUNNER_TEMP/mongmong-worker.json" \
+              '.success == true and ([.result.schedules[].cron] | sort) == ($config[0].triggers.crons | sort)' >/dev/null
+
 
       - name: Deploy Pages production
         env:
