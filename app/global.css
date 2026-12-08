@@ -105,3 +105,44 @@
   .lucky-reveal-body.is-casting,.lucky-arriving {animation:none}
   .lucky-reveal-body.is-casting::before,.lucky-reveal-body.is-casting::after {display:none}
 }
+
+.lucky-share-tools {
+  display:grid;
+  gap:.8rem;
+  width:100%;
+  margin-block-start:.25rem;
+}
+.lucky-share-tools .lucky-card-cta {
+  width:100%;
+  min-height:46px;
+  background:#e4c58d;
+  color:#261a30;
+  box-shadow:none;
+}
+.lucky-share-tools .lucky-card-cta:not(:disabled):hover {
+  background:#f1d9a6;
+  box-shadow:0 0 1rem #e4c58d33;
+}
+.lucky-share-tools :is(.lucky-card-cta,summary) svg {width:1.05rem;height:1.05rem;flex:none}
+.lucky-share-picker {min-width:0}
+.lucky-share-picker summary {
+  display:flex;
+  width:100%;
+  min-height:46px;
+  cursor:pointer;
+  list-style:none;
+  border-color:#a78cb27d;
+  background:transparent;
+  color:#ead8f4;
+}
+.lucky-share-picker summary::-webkit-details-marker {display:none}
+.lucky-share-picker[open] summary {background:#302440;border-color:#c2a3da}
+.lucky-share-picker .share-buttons {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(3.7rem,1fr));
+  justify-items:center;
+  padding-block:.85rem .25rem;
+}
+.lucky-share-picker .share-action {min-width:0;max-width:100%}
+.lucky-panel .lucky-copy {min-height:44px;font-size:.8rem;color:#e7d9ef}
+.lucky-panel .lucky-copy:hover {color:#f5dcac}

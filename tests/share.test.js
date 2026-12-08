@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {makeShareIntent,makeShareUrl,prepareKakaoCardPreview,setupSharing,shareControls} from '../app/share.js';
+import {luckyShareControls,makeShareIntent,makeShareUrl,prepareKakaoCardPreview,setupSharing,shareControls} from '../app/share.js';
 
 test('links target official localized pages with fixed share attribution',()=>{
   const service=new URL(makeShareUrl('ko','copy','#result?dream=x'));
@@ -39,6 +39,13 @@ test('result, homepage and article provide their intended controls',()=>{
   assert.match(result,/data-share-action="image"[\s\S]*?<rect x="5" y="2\.5" width="14" height="19"/);
   assert.doesNotMatch(shareControls('ko',{compact:true}),/data-share-action="image"/);
   assert.match(shareControls('en',{article:true}),/Share this dream dictionary page/);
+  const lucky=luckyShareControls('ko');
+  assert.match(lucky,/class="primary lucky-card-cta"[\s\S]*?나만의 꿈 카드 만들기/);
+  assert.match(lucky,/<details class="lucky-share-picker">[\s\S]*?공유하기/);
+  assert.equal((lucky.match(/data-share-action="image"/g)??[]).length,1);
+  for (const platform of ['kakao','instagram','threads','facebook','x','copy','native']) {
+    assert.match(lucky,new RegExp(`data-share-action="${platform}"`));
+  }
 });
 
 function useBrowser(t,{source='threads',consent=false,clipboard=true,native,kakao,kakaoKey}={}) {

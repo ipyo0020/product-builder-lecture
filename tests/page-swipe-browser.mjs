@@ -253,7 +253,7 @@ async function testTypography(browser,options,language) {
       scenario_interpretations:[],lucky_numbers:{
         status:'complete',game,main_numbers:numbers,special_numbers:game==='lotto645'?[]:[8]
       }
-    },record:{round:game==='lotto645'?1250:20261209},hall:{receipt:'test-receipt'}}});
+    },record:{management:'fixture-management-code',round:game==='lotto645'?1250:20261209},hall:{receipt:'test-receipt'}}});
   });
   try {
     await page.goto(origin+'/'+language+'/#home');
@@ -323,11 +323,32 @@ async function testTypography(browser,options,language) {
     assert.deepEqual(displayed,game==='lotto645'?numbers:[...numbers,8]);
     assert.equal(initialRequests,1);
     assert.equal(await page.locator('[data-global="generate-lucky"], .lucky-locked, .display-ad').count(),0);
-    await page.locator('.share-block-result [data-share-action="image"]').click();
+    assert.equal(await page.locator('#content [data-share-block="result"]').count(),1);
+    assert.equal(await page.locator('#content [data-global="hall-copy-code"]').count(),0);
+    const create=lucky.locator('.lucky-card-cta');
+    assert.equal((await create.textContent()).trim(),language==='ko'?'나만의 꿈 카드 만들기':'Create my dream card');
+    if (language==='ko') assert.equal(await lucky.locator('.lucky-disclaimer').textContent(),
+      '꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.');
+    const picker=lucky.locator('.lucky-share-picker');
+    assert.equal(await picker.locator('[data-share-action="kakao"]').isVisible(),false);
+    await picker.locator('summary').click();
+    for (const platform of ['kakao','instagram','threads','facebook','x','copy','native']) {
+      assert.equal(await picker.locator('[data-share-action="'+platform+'"]').isVisible(),true);
+    }
+    await page.evaluate(()=>{window.open=url=>{window.testSharedUrl=url;};});
+    await picker.locator('[data-share-action="facebook"]').click();
+    assert.equal(new URL(await page.evaluate(()=>window.testSharedUrl)).hostname,'www.facebook.com');
+    await picker.locator('summary').click();
+    await create.click();
     const card=page.locator('.share-card-dialog');
     await card.waitFor();
     assert.equal(await card.locator('[data-card-summary-toggle]').getAttribute('aria-pressed'),'true');
     assert.equal(await card.locator('[data-card-lucky-toggle]').getAttribute('aria-pressed'),'true');
+    await card.evaluate(dialog=>dialog.close());
+    await page.locator('#navigation a[href="#info"]').click();
+    await page.locator('#content [data-global="hall-manage"]').click();
+    await page.locator('#modal [data-global="hall-copy-code"]').waitFor();
+    assert.equal(await page.locator('#modal #hall-code').inputValue(),'fixture-management-code');
 
     await page.goto(origin+'/'+language+'/dictionary/');
     await usesFont('main h1',display);
