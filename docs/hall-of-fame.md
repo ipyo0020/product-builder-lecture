@@ -28,7 +28,7 @@
 
 2. 프로젝트 루트에서 `npx wrangler d1 migrations apply mongmong-hall --remote`를 실행한다. 로컬 검증에는 `--local`을 사용한다. 개발용 또는 미리보기 환경의 DB와 비밀값은 운영과 분리한다.
 3. `workers/wrangler.hall-sync.example.jsonc`를 같은 디렉터리의 `wrangler.hall-sync.jsonc`로 복사하고 같은 D1의 ID를 넣는다. `npx wrangler deploy --config workers/wrangler.hall-sync.jsonc`로 동기화 Worker를 배포한다. 예약은 UTC 5분 간격(`*/5 * * * *`)이다. 기존 Worker를 갱신할 때는 동일한 이름과 D1 바인딩을 사용한다. 로그에서 동행복권 요청 성공과 최신 회차 저장을 확인한다.
-4. 기존 `HALL_DB`, `HALL_SESSION_SECRET`, 해몽 및 보안 설정을 사용한다. 공개 명예의 전당과 공식 추첨 조회에는 기존 `HALL_ENABLED`, `LOTTERY_LIVE`, `LOTTERY_KR_LIVE` 설정이 적용된다.
+4. 기존 `HALL_DB`와 해몽·보안 설정을 사용한다. 발급 서명에는 기존 `HALL_SESSION_SECRET`을 사용하고, 미설정이면 기존 세션 Secret에서 별도 키를 파생한다. 공개 명예의 전당과 공식 추첨 조회에는 기존 `HALL_ENABLED`, `LOTTERY_LIVE`, `LOTTERY_KR_LIVE` 설정이 적용된다.
 
 ## 일반 디스플레이 광고
 

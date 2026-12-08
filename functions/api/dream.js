@@ -1,6 +1,6 @@
 import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
-import {freeNumbersConfigured,freeReadingReceipt,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,sign} from '../../server/hall.js';
+import {freeNumbersConfigured,freeReadingReceipt,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,signHall} from '../../server/hall.js';
 import {usHallTarget} from '../../server/stats-hall.js';
 import {dreamNumbers} from '../../server/dream/lucky.js';
 import {allowRate,claimJob,finishJob,getSession,maxOutputTokens,readJson,reserveBudget,securityConfigured,settleBudget,verifyTurnstile} from '../../server/security.js';
@@ -194,7 +194,7 @@ async function issueNumbers(env,{session,fingerprint,dream,report,game,notice}) 
     const saved=await recordOtherGame(env,receipt,game,lucky,now,
       archive ? {dream,initial:report,anonymous} : undefined,{free:true});
     if (saved) record={
-      management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id}),
+      management:await signHall(env,{kind:'management',id:receipt.id}),
       round:usHallTarget(game,now).round
     };
   }

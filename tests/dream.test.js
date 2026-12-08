@@ -115,7 +115,7 @@ test('free numbers are saved and recoverable only by the owning browser',async t
   const {env,sqlite}=hallEnvironment();
   t.after(()=>sqlite.close());
   sqlite.exec(readFileSync(new URL('../migrations/0006_service_hall.sql',import.meta.url),'utf8'));
-  Object.assign(env,{HALL_REWARD_SECRET:undefined,HALL_REWARDED_ADS_ENABLED:'false',DREAM_LUCKY_ENABLED:'false'});
+  Object.assign(env,{HALL_SESSION_SECRET:undefined,HALL_REWARD_SECRET:undefined,HALL_REWARDED_ADS_ENABLED:'false',DREAM_LUCKY_ENABLED:'false'});
   const {cookie:owner}=await browser(env);
   const result=await dreamResponse(context(input,host,env,owner),async()=>Response.json(envelope(sample)));
   assert.equal(result.status,200);
@@ -133,6 +133,9 @@ test('free numbers are saved and recoverable only by the owning browser',async t
   assert.equal(restored.status,200);
   const data=await restored.json();
   assert.equal(data.record.round,record.round);
+  const {verifyHall}=await import('../server/hall.js');
+  assert.equal((await verifyHall(env,record.management)).kind,'management');
+  assert.equal((await verifyHall({...env,HALL_SESSION_SECRET:'new-separate-key'},hall.receipt)).kind,'dream');
   assert.deepEqual(data.lucky.main_numbers,report.lucky_numbers.main_numbers);
   assert.equal((await recover((await browser(env)).cookie)).status,404);
   const never=()=>assert.fail('unexpected upstream call');

@@ -5,7 +5,7 @@
 1. Pages Production은 루트 `wrangler.jsonc`의 `env.production.d1_databases`로 `mongmong-production`을 `HALL_DB`에 연결한다. Live Preview는 `config/live-preview/wrangler.jsonc`의 별도 로컬 DB와 별도 Secret을 사용한다. 운영 바인딩을 배포하기 전에 아래 명령으로 운영 D1에 `0001`부터 `0003`까지 적용한다.
 2. 운영 Turnstile 위젯에 `mongmongai.com`을 허용하고 Pages Production에 `TURNSTILE_SITE_KEY`와 `TURNSTILE_SECRET_KEY`를 설정한다. Siteverify는 요청 호스트명과 작업 종류를 검사한다. 기존 `TURNSTILE_HOSTNAME`이 설정돼 있다면 운영 주소와 일치하는지 확인한다.
 3. Pages 프로젝트 이름은 `product-builder-lecture`이며, 운영 해몽 플래그는 루트 `wrangler.jsonc`의 `env.production.vars.DREAM_AI_ENABLED`에서 관리한다. 이전에 같은 이름을 Pages Secret으로 등록했다면 일반 변수와 중복 등록하지 않도록 해당 플래그의 Secret 항목만 제거한 뒤 배포한다. `OPENAI_API_KEY`와 `MONGMONG_SESSION_SECRET`은 Pages Secret으로 관리한다. `SECURITY_ADMIN_SECRET`은 관리자 화면을 사용할 때만 필요하다. 환경별 Secret은 서버 로그, 브라우저 저장소, Git에 기록하지 않는다.
-4. 일반 방문자의 무료 번호 발급에는 기존 `HALL_DB`와 `HALL_SESSION_SECRET`이 필요하다. 보상형 광고 환경변수는 번호 발급에 사용하지 않는다. 공식 추첨 동기화와 공개 설정은 [명예의 전당 운영](hall-of-fame.md)의 기존 값을 유지한다.
+4. 일반 방문자의 무료 번호 발급에는 기존 `HALL_DB`를 사용한다. `HALL_SESSION_SECRET`이 없으면 `MONGMONG_SESSION_SECRET`에서 용도가 분리된 발급 서명 키를 파생한다. 보상형 광고 환경변수는 번호 발급에 사용하지 않는다. 공식 추첨 동기화와 공개 설정은 [명예의 전당 운영](hall-of-fame.md)의 기존 값을 유지한다.
 
 ```sh
 npx wrangler d1 migrations apply mongmong-production --env production --remote

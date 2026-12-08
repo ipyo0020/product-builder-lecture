@@ -95,10 +95,6 @@ jobs:
             echo "::error::Cloudflare Pages project lookup failed (HTTP $status; API error codes: ${codes:-unknown}). Verify the Account ID, project name, and token access."
             exit 1
           fi
-          if ! jq -e '.result.deployment_configs.production.env_vars.HALL_SESSION_SECRET.type == "secret_text"' "$project_response" >/dev/null; then
-            echo "::error::The existing HALL_SESSION_SECRET binding is required to sign and recover free number issuances."
-            exit 1
-          fi
           if ! jq -e '.result.production_branch == "main"' "$project_response" >/dev/null; then
             branch=$(jq -r '.result.production_branch // "(unknown)"' "$project_response")
             printf 'Cloudflare Pages production branch: %s\n' "$branch"

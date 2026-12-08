@@ -1,15 +1,15 @@
 import {isReport} from '../../../server/dream/report.js';
 import {hideAnonymousByOwner} from '../../../server/hall-anonymous.js';
-import {configured,verify} from '../../../server/hall.js';
+import {configured,freeNumbersConfigured,verifyHall} from '../../../server/hall.js';
 
 const json = (data,status) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 
 export async function onRequestPost({request,env}) {
-  if (!env.HALL_DB || !env.HALL_SESSION_SECRET) return json({error:'disabled'},503);
+  if (!freeNumbersConfigured(env)) return json({error:'disabled'},503);
   if (request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
   const body = await request.json().catch(()=>null);
   const action = body?.action;
-  const token = await verify(env.HALL_SESSION_SECRET,body?.code);
+  const token = await verifyHall(env,body?.code);
   if (token?.kind!=='management' || !['withdraw','delete'].includes(action)) return json({error:'invalid'},400);
   const db = env.HALL_DB;
   const schema=await db.prepare(`SELECT name FROM sqlite_master

@@ -38,6 +38,26 @@ export async function verify(secret,token) {
   } catch { return null; }
 }
 
+async function sessionDerivedHallKey(env) {
+  if (!env.MONGMONG_SESSION_SECRET) return null;
+  const signature=await crypto.subtle.sign('HMAC',await key(env.MONGMONG_SESSION_SECRET,'sign'),
+    encoder.encode('mongmong:hall-signing-key:v1'));
+  return btoa(String.fromCharCode(...new Uint8Array(signature)));
+}
+
+export async function signHall(env,payload) {
+  const secret=env.HALL_SESSION_SECRET || await sessionDerivedHallKey(env);
+  if (!secret) throw Error('Hall signing key unavailable');
+  return sign(secret,payload);
+}
+
+export async function verifyHall(env,token) {
+  const legacy=env.HALL_SESSION_SECRET && await verify(env.HALL_SESSION_SECRET,token);
+  if (legacy) return legacy;
+  const derived=await sessionDerivedHallKey(env);
+  return derived ? verify(derived,token) : null;
+}
+
 async function fingerprint(value) {
   const bytes = await crypto.subtle.digest('SHA-256',encoder.encode(JSON.stringify(value)));
   return btoa(String.fromCharCode(...new Uint8Array(bytes)));
@@ -48,7 +68,7 @@ export function configured(env) {
 }
 
 export function freeNumbersConfigured(env) {
-  return Boolean(env.HALL_DB && env.HALL_SESSION_SECRET);
+  return Boolean(env.HALL_DB && (env.HALL_SESSION_SECRET || env.MONGMONG_SESSION_SECRET));
 }
 
 export async function ready(env,now=new Date()) {
@@ -60,18 +80,18 @@ export async function ready(env,now=new Date()) {
 }
 
 export async function freeReadingReceipt(env,session,requestKey,now,notice) {
-  const signature=await sign(env.HALL_SESSION_SECRET,['free-issuance-v1',session.id,requestKey]);
+  const signature=await signHall(env,['free-issuance-v1',session.id,requestKey]);
   const id=signature.split('.')[1];
   const receipt={
     kind:'dream',mode:'free',id,date:iso(now),owner:session.id,expires:session.expiry,
     notice:notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true' ? notice : undefined
   };
-  return {receipt,hall:{id,receipt:await sign(env.HALL_SESSION_SECRET,receipt)}};
+  return {receipt,hall:{id,receipt:await signHall(env,receipt)}};
 }
 
 export async function ownedReceipt(env,token,session,now) {
-  if (!session || !env.HALL_SESSION_SECRET) return null;
-  const receipt=await verify(env.HALL_SESSION_SECRET,token);
+  if (!session || !freeNumbersConfigured(env)) return null;
+  const receipt=await verifyHall(env,token);
   return receipt?.kind==='dream' && receipt.owner===session.id &&
     receipt.expires>Math.floor(now.getTime()/1000) ? receipt : null;
 }
@@ -88,7 +108,7 @@ export async function savedReveal(env,receipt,now) {
   return {
     lucky:{status:'complete',game:row.game,main_numbers:JSON.parse(row.numbers),
       special_numbers:row.special==null?[]:[row.special],explanations:[],generation_summary:''},
-    record:round==null && env.HALL_RETENTION_CAPTURE!=='true'?null:{management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id}),round}
+    record:round==null && env.HALL_RETENTION_CAPTURE!=='true'?null:{management:await signHall(env,{kind:'management',id:receipt.id}),round}
   };
 }
 
@@ -139,7 +159,7 @@ export async function recordEntry(env,{receipt,target,dream,initial,consent,publ
   if (revealed>=target.cutoff) return null;
   if (!free && (consent || archive) && !await matchesInitial(receipt,dream,initial)) return null;
   const entryId = crypto.randomUUID();
-  const management = await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id});
+  const management = await signHall(env,{kind:'management',id:receipt.id});
   const statements = [
     ...(free ? [freeEntitlement(db,receipt)] : []),
     db.prepare(`INSERT INTO hall_entries
