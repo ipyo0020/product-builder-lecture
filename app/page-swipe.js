@@ -44,7 +44,10 @@ export function installPageSwipe(root,{getView,getDreamView,navigate}) {
     const dy=Math.abs(touch.clientY-gesture.y);
     if ((dy>12 && dy>dx*0.75) || Math.abs(window.scrollY-gesture.scroll)>6) {
       gesture=null;
+      return;
     }
+    // Claim horizontal movement before the browser cancels the touch stream.
+    if (dx>=12 && dx>dy*1.4 && event.cancelable) event.preventDefault();
   }
 
   function end(event) {
@@ -71,7 +74,7 @@ export function installPageSwipe(root,{getView,getDreamView,navigate}) {
   }
 
   root.addEventListener('touchstart',start,{passive:true});
-  root.addEventListener('touchmove',move,{passive:true});
+  root.addEventListener('touchmove',move,{passive:false});
   root.addEventListener('touchend',end,{passive:true});
   root.addEventListener('touchcancel',()=>{gesture=null;},{passive:true});
   window.addEventListener('hashchange',()=>animation?.cancel());

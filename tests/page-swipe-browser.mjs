@@ -45,7 +45,7 @@ async function swipe(page,{selector='#content',x=305,y=350,dx=-165,dy=0}={}) {
 }
 
 const active=async (page,route,menu=route)=>{
-  await page.waitForURL(origin+'/en/#'+route);
+  await page.waitForURL(origin+'/en/#'+route,{timeout:7000});
   await page.locator('#navigation a[href="#'+menu+'"][aria-current="page"]').waitFor();
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://mongmongai.com/en/');
 };
@@ -120,13 +120,14 @@ async function testNativeTouch(browser) {
       }
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     };
+    const heading=await page.locator('#content h1').boundingBox();
+    await drag(Math.round(heading.x+heading.width*0.75),Math.round(heading.y+heading.height/2),-160,0);
+    await active(page,'dictionary');
+    await page.locator('#navigation a[href="#home"]').click();
+    await active(page,'home');
     await drag(180,430,0,-190);
     await page.waitForFunction(()=>scrollY>30);
     await active(page,'home');
-    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-    await page.waitForFunction(()=>scrollY===0);
-    await drag(300,250,-165,0);
-    await active(page,'dictionary');
   } finally {
     await page.close();
   }
