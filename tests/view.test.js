@@ -12,7 +12,7 @@ async function setupView(fetcher,language='en'){
   const handlers=new Map();
   const node=selector=>{
     if(!nodes.has(selector)) nodes.set(selector,{
-      innerHTML:'',textContent:'',dataset:{},classList:{remove(){}},
+      innerHTML:'',textContent:'',dataset:{},style:{},classList:{remove(){}},
       querySelector:node,querySelectorAll:()=>[],getAttribute(){},setAttribute(){},addEventListener(){},insertAdjacentHTML(){},remove(){},focus(){},showModal(){},close(){}
     });
     return nodes.get(selector);
