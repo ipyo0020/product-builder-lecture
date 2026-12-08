@@ -5,9 +5,10 @@ import {validNumbers} from '../app/lottery.js';
 
 const {chromium,devices}=createRequire(import.meta.url)(process.argv[2]);
 const browser=await chromium.launch();
+let page;
 let stage='open_public_form';
 try {
-  const page=await browser.newPage(devices['Pixel 7']);
+  page=await browser.newPage({...devices['Pixel 7'],serviceWorkers:'block'});
   let initialCount=0;
   await page.route('**/*',async route=>{
     const request=route.request();
@@ -70,6 +71,11 @@ try {
   console.log('A single public reading immediately displayed six numbers. D1 read-back matched the display and round.');
 } catch {
   console.error('Production verification stopped at '+stage+'.');
+  if (stage==='public_challenge_and_initial_request') {
+    const errorVisible=await page.locator('#dream-error').isVisible().catch(()=>false);
+    const challengeVisible=await page.locator('#turnstile-host').isVisible().catch(()=>false);
+    console.error('Public form error visible: '+errorVisible+'. Turnstile host visible: '+challengeVisible+'.');
+  }
   process.exitCode=1;
 } finally {
   await browser.close();
