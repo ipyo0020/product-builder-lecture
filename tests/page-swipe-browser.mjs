@@ -229,7 +229,8 @@ async function testNativeTouch(browser) {
 }
 
 async function testTypography(browser,options,language) {
-  const page=await browser.newPage(options);
+  const page=await browser.newPage({...options,serviceWorkers:"block"});
+  page.on("pageerror",error=>console.error(error.message));
   const fontHosts=new Set(['cdn.jsdelivr.net','hangeul.pstatic.net']);
   // Allow only local resources and the font CDNs during the design checks.
   await page.route('**/*',route=>{
@@ -298,8 +299,15 @@ async function testTypography(browser,options,language) {
 
     await page.locator('#dream-game').selectOption(game);
     await page.locator('#dream').fill('A dream under a silver moon.');
+    const requested=page.waitForResponse(response=>response.url()===origin+'/api/dream',{timeout:10000});
     await page.locator('#dream-form button[type="submit"]').click();
-    await page.waitForURL(origin+'/'+language+'/#result');
+    try {
+      assert.equal((await requested).status(),200);
+      await page.waitForURL(origin+'/'+language+'/#result',{timeout:10000});
+    } catch(error) {
+      const status=await page.locator('#dream-error:not([hidden])').textContent({timeout:500}).catch(()=>null);
+      throw new Error(language+' reading test stopped after '+initialRequests+' initial requests: '+(status??'no form error'),{cause:error});
+    }
     const lucky=page.locator('.lucky-panel');
     await lucky.waitFor();
     const displayed=(await lucky.locator('.lotto-numbers li:not(.lotto-plus)').allTextContents()).map(Number);
