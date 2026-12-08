@@ -6,14 +6,16 @@
   --muted: #b5afc9;
   --lavender: #c8b6ff;
   --gold: #e5c478;
-  --display: "Noto Serif KR", "Batang", "AppleMyungjo", Georgia, serif;
 }
 body { background: var(--bg); color: var(--ink); }
 .topbar { background: #090b14f5; }
 .top-inner { max-width: 1180px; }
-.brand-word, .hero h1, .page-intro h1, .result-panel h2, .article-title {
+.brand-word, .hero h1, .page-intro h1, .composer-heading h2, .result-panel h2, .article-title,
+.dictionary-popular h2, .service-overview > h2, .service-mascot h3, .square-heading h2,
+.service-stats header h2 {
   font-family: var(--display);
-  letter-spacing: -.035em;
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
 }
 .brand-word { color: var(--gold); }
 .navigation a[aria-current=page] { color: var(--lavender); background: #251c40; }
@@ -74,7 +76,7 @@ body { background: var(--bg); color: var(--ink); }
 .page-intro p { max-width: 68ch; }
 .view-dictionary .search { margin: 0 auto 1.25rem; max-width: 46rem; }
 .dictionary-popular { margin: 1.5rem 0; }
-.dictionary-popular h2 { font-family: var(--display); margin-bottom: .75rem; }
+.dictionary-popular h2 { margin-bottom: .75rem; }
 .dictionary-popular ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; list-style: none; padding: 0; }
 .dictionary-popular a { display: grid; gap: .5rem; min-height: 100%; padding: 1rem; color: var(--lavender); }
 .dictionary .result-panel h2 { color: var(--lavender); }
@@ -137,7 +139,7 @@ body { background: var(--bg); color: var(--ink); }
 .ritual-stage span:nth-of-type(1) { inset: 12% auto auto 15%; }
 .ritual-stage span:nth-of-type(2) { inset: 28% 10% auto auto; animation-delay: -.6s; }
 .ritual-stage span:nth-of-type(3) { inset: auto auto 11% 27%; animation-delay: -1.3s; }
-.ritual strong { font: 700 1.6rem var(--display); color: var(--lavender); }
+.ritual strong { font: var(--display-weight) 1.6rem var(--display); color: var(--lavender); }
 .ritual p { margin-top: .5rem; color: var(--muted); }
 @keyframes starlight { from { opacity: .35; } to { opacity: 1; } }
 @media (max-width: 580px) {
@@ -162,7 +164,6 @@ body { background: var(--bg); color: var(--ink); }
   border-top: 1px solid var(--line);
 }
 .service-overview > h2, .service-mascot h3 {
-  font-family: var(--display);
   line-height: 1.35;
 }
 .service-overview > h2 { font-size: clamp(1.45rem,3vw,2rem); }
@@ -242,9 +243,9 @@ body { background: var(--bg); color: var(--ink); }
 .startup-art span:nth-of-type(1) { top: 10%; left: 8%; }
 .startup-art span:nth-of-type(2) { top: 34%; right: 5%; animation-delay: -.8s; }
 .startup-art span:nth-of-type(3) { bottom: 14%; left: 6%; animation-delay: -1.6s; }
-.startup-splash strong { color: var(--gold); font: 700 clamp(1.75rem,6vw,2.5rem)/1.2 var(--display); }
+.startup-splash strong { color: var(--gold); font: var(--display-weight) clamp(1.75rem,6vw,2.5rem)/1.2 var(--display); }
 .startup-wordmark { color: var(--gold); font-size: .72rem; letter-spacing: .24em; }
-.startup-splash p { margin-top: .65rem; font: 600 1.1rem/1.4 var(--display); }
+.startup-splash p { margin-top: .65rem; font: var(--display-weight) 1.1rem/1.4 var(--display); }
 .startup-splash small { color: var(--muted); }
 .static-composer > p { color: var(--muted); }
 #dictionary details a { color: var(--lavender); }

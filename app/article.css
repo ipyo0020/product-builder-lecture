@@ -1,14 +1,15 @@
-:root { color-scheme: dark; background: #090b14; color: #f4f2fa; font: 1rem/1.7 system-ui,sans-serif; }
+:root { color-scheme: dark; background: #090b14; color: #f4f2fa; font: 1rem/1.75 var(--ui-font,system-ui,sans-serif); }
 body { margin: 0; background: radial-gradient(ellipse at top,#25183f,transparent 36rem); min-height: 100vh; }
 main { width: min(48rem,calc(100% - 2rem)); margin: auto; padding: clamp(1.5rem,6vw,4rem) 0; }
 a { color: #c8b6ff; text-underline-offset: .2em; }
 a:focus-visible { outline: 2px solid #e5c478; outline-offset: 4px; }
 article { background: linear-gradient(145deg,#181c32,#111424); border: 1px solid #373151; border-radius: 1rem; padding: clamp(1rem,5vw,2.5rem); margin: 1rem 0; }
-h1 { font: 700 clamp(1.75rem,5vw,3rem)/1.25 "Noto Serif KR","Batang","AppleMyungjo",Georgia,serif; margin: 0 0 1rem; }
+h1, h2 { font-family: var(--display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+h1 { font-size: clamp(1.75rem,5vw,3rem); line-height: 1.25; margin: 0 0 1rem; }
 .symbol-article header { text-align: center; border-bottom: 1px solid #373151; margin-bottom: 1.5rem; padding: 1rem 0; background: radial-gradient(ellipse at top,#35224d,transparent 75%); }
 .symbol-article header span { display: inline-block; color: #e5c478; font-size: 2.5rem; }
 .symbol-article header p { margin: 0 0 .5rem; color: #c8b6ff; }
-.article-cta { display: inline-block; margin-top: 1rem; padding: .65rem 1rem; border-radius: .65rem; background: #c8b6ff; color: #170c32; font-weight: 700; text-decoration: none; }
+.article-cta { display: inline-block; margin-top: 1rem; padding: .65rem 1rem; border-radius: .65rem; background: #c8b6ff; color: #170c32; font-weight: 600; text-decoration: none; }
 main > .share-block {
   margin: 1rem 0;
   padding: clamp(1rem, 4vw, 1.5rem);

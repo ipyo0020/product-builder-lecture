@@ -69,6 +69,11 @@ function articleName(slug,code){
 }
 const alternate=path=>Object.keys(languages).map(code=>
   `<link rel="alternate" hreflang="${code}" href="${officialUrl('/'+code+'/'+path)}">`).join('\n');
+const fontLinks=code=>`<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+${code==='ko'?'<link rel="preconnect" href="https://hangeul.pstatic.net" crossorigin>':''}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
+<link rel="stylesheet" href="/app/typography.css">`;
+
 const head=(code,path,title,description,{translated=true,root=false}={})=>{
   const url=officialUrl(root?'/':`/${code}/${path}`);
   const locale=code==='ko'?'ko_KR':'en_US';
@@ -80,6 +85,7 @@ const head=(code,path,title,description,{translated=true,root=false}={})=>{
 <meta name="description" content="${escape(description)}">
 ${noindex?'<meta name="robots" content="noindex">':''}
 ${adsenseMeta}
+${fontLinks(code)}
 <link rel="canonical" href="${url}">
 ${favicon}
 ${translated?`${alternate(path)}
@@ -252,7 +258,7 @@ for(const code of Object.keys(languages)){
   const ko=code==='ko';
   const title=ko?'페이지를 찾을 수 없어요':'This page could not be found';
   const text=ko?'주소를 확인하거나 몽몽이 홈과 꿈 해몽 사전으로 이동해 주세요.':'Check the address or return to the Mongmong homepage or dream dictionary.';
-  const page=`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} · MONGMONG AI</title>${favicon}<link rel="stylesheet" href="/app/article.css"></head><body><main class="status-page"><article><h1>${title}</h1><p>${text}</p><ul><li><a href="/${code}/">MONGMONG AI</a></li><li><a href="/${code}/dictionary/">${escape(languages[code].dictionary)}</a></li></ul></article><p><a href="/ko/" lang="ko">한국어</a> · <a href="/en/" lang="en">English</a></p></main></body></html>`;
+  const page=`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} · MONGMONG AI</title>${favicon}${fontLinks(code)}<link rel="stylesheet" href="/app/article.css"></head><body><main class="status-page"><article><h1>${title}</h1><p>${text}</p><ul><li><a href="/${code}/">MONGMONG AI</a></li><li><a href="/${code}/dictionary/">${escape(languages[code].dictionary)}</a></li></ul></article><p><a href="/ko/" lang="ko">한국어</a> · <a href="/en/" lang="en">English</a></p></main></body></html>`;
   await writeFile(`${output}/${code}/404.html`,page);
   if(ko) await writeFile(`${output}/404.html`,page);
 }
