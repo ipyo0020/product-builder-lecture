@@ -188,6 +188,7 @@ dialog .actions{justify-content:flex-end}
  .navigation .navigation-demo{display:none}
  .hero-art{background-position:center,center,58% 38%,center}
 }
+@media(max-width:850px) and (pointer:coarse){.shell{overflow-x:clip}}
 @media(max-width:580px){.site-width,.inner,.top-inner{width:calc(100% - 32px)}.hero{padding-top:54px;padding-bottom:158px}.hero-mascot{width:135px;right:3%;bottom:0}.hero-art{height:460px;background-image:linear-gradient(0deg,var(--bg),transparent 63%),linear-gradient(90deg,#0c0c19bd,#0c0c1940 80%),url("/dream-sky.webp"),radial-gradient(ellipse at 80% 22%,#604374,#131123 60%,#0c0c19);background-position:center,center,64% center,center}.hero h1{font-size:clamp(42px,10.8vw,61px);margin:17px 0 14px}.hero p{font-size:14px}.composer{padding:16px 14px 13px;border-radius:16px}.composer-heading{gap:9px;margin-bottom:12px}.composer-heading h2{font-size:20px}.composer-heading .section-icon{width:37px;height:37px}.composer-heading p{font-size:13px}.composer-note{font-size:12px;text-align:center}.textarea-wrap textarea{min-height:109px;padding:11px 11px 3px}.chips{gap:6px}.chip{padding-inline:9px}.popular{margin-bottom:28px}.popular h2{font-size:14px}.popular .text-button{font-size:13px}.inner{padding-top:28px}.split,.dictionary{grid-template-columns:1fr}.result-panel{padding:16px}.details>div{grid-template-columns:minmax(64px,28%) 1fr;gap:8px}.inline-form button{white-space:nowrap;padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -289,6 +290,7 @@ import {homeStats,createStatsDisplay} from '/app/service-stats.js';
 import {setupInstall} from '/app/install.js';
 import {symbolSlug} from '/app/dictionary-links.js';
 import {homeHero,serviceIntroduction} from '/app/home.js';
+import {installPageSwipe} from '/app/page-swipe.js';
 import {articles} from '/app/locales/symbol-pages.js';
 import legacyKo from '/app/locales/legacy-ko.js';
 import legacyEn from '/app/locales/legacy-en.js';
@@ -310,6 +312,7 @@ const pages=["home","dictionary","result","lottery","info","demo","hall","admin"
 const state={dream:"",moods:[],active:null,search:"",category:"전체",shown:24,answers:[],recognition:null,
  wordMode:false,wordInitial:0,wordAnimals:false,wordPage:0,selectedWord:"",generating:false};
 let wordSearchTimer;
+let dreamView="home";
 const root=document.querySelector("#content");
 const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const chip=(label,attrs="")=>`<button type="button" class="chip" ${attrs}>${label}</button>`;
@@ -344,6 +347,7 @@ function renderChrome(){
 }
 function render(){
  const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"home";
+ if(view==="home" || view==="result")dreamView=view==="result" && state.active?"result":"home";
  if(view!=="home" && view!=="hall")statsDisplay.mount(null);
  const activeMenu=view==="result"?"home":view==="lottery"?"hall":view;
  document.querySelectorAll(".navigation a").forEach(link=>{
@@ -566,11 +570,10 @@ document.addEventListener("submit",async event=>{
  const endRitual=beginRitual();
  try {
   const session=await globalUi.initial(input);
-  if(location.hash==="#home"||!location.hash){
-   state.active={...session,createdAt:Date.now()};
-   state.answers=[];
-   navigate("result");
-  }
+  state.active={...session,createdAt:Date.now()};
+  state.answers=[];
+  dreamView="result";
+  if(location.hash==="#home"||!location.hash)navigate("result");
  } catch(error) {
   const message=globalUi.dreamError(error);
   if(location.hash==="#home"||!location.hash)showDreamError(globalUi.copy(message));
@@ -678,6 +681,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 renderChrome();
 render();
+installPageSwipe(root,{getView:()=>location.hash.slice(1)||"home",getDreamView:()=>dreamView,navigate});
 scrollToInstall();
 window.mongmongStartupDone?.();
 setupSharing({
