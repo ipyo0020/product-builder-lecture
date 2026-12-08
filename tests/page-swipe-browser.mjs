@@ -119,7 +119,14 @@ async function testMobile(browser,device) {
 async function testSwipeScroll(browser,device,{standalone=false}={}) {
   const page=await open(browser,device,{standalone});
   const setScroll=position=>page.evaluate(top=>window.scrollTo({top,behavior:'instant'}),position);
-  const waitForScroll=position=>page.waitForFunction(y=>Math.abs(scrollY-y)<=1,position,{timeout:5000});
+  const waitForScroll=async position=>{
+    try {
+      await page.waitForFunction(y=>Math.abs(scrollY-y)<=1,position,{timeout:5000});
+    } catch (error) {
+      const details=await page.evaluate(()=>({hash:location.hash,y:scrollY,calls:window.swipeScrollCalls}));
+      throw Error('Expected scroll position '+position+', observed '+JSON.stringify(details),{cause:error});
+    }
+  };
   const clickMenu=route=>page.locator('#navigation a[href="#'+route+'"]').evaluate(link=>link.click());
   const maxScroll=()=>page.evaluate(()=>document.scrollingElement.scrollHeight-document.scrollingElement.clientHeight);
   try {
@@ -140,9 +147,10 @@ async function testSwipeScroll(browser,device,{standalone=false}={}) {
     await page.evaluate(()=>{
       window.swipeScrollCalls=[];
       const scrollTo=window.scrollTo.bind(window);
-      window.scrollTo=(x,y)=>{
+      window.scrollTo=(...args)=>{
+        const [x,y]=args;
         window.swipeScrollCalls.push(typeof x==='object' ? x.top : y);
-        scrollTo(x,y);
+        scrollTo(...args);
       };
     });
     const transform=await swipe(page);
