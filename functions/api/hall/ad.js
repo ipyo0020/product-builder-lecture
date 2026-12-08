@@ -1,11 +1,13 @@
 import {ownedReceipt,ready,rewardedAdsConfigured} from '../../../server/hall.js';
 import {allowRate,getSession,readJson,recordSignal,securityConfigured} from '../../../server/security.js';
+import {getPickleSession} from '../../../server/pickle.js';
 
 const json=(data,status)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 
 export async function onRequestPost({request,env}) {
   if (!securityConfigured(env) || !rewardedAdsConfigured(env) || !await ready(env)) return json({error:'disabled'},503);
   if (request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
+  if (await getPickleSession(request,env)) return json({error:'disabled'},403);
   const session=await getSession(request,env);
   if (!session) return json({error:'session'},403);
   if (!await allowRate(request,env,session,'ad')) {
@@ -31,6 +33,7 @@ export async function onRequestPost({request,env}) {
 
 export async function onRequestDelete({request,env}) {
   if (!securityConfigured(env) || request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
+  if (await getPickleSession(request,env)) return json({error:'disabled'},403);
   const session=await getSession(request,env);
   if (!session) return json({error:'session'},403);
   const body=await readJson(request,4500).catch(()=>null);
