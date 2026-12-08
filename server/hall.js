@@ -47,10 +47,8 @@ export function configured(env) {
   return Boolean(env.HALL_DB && env.HALL_ENABLED==='true');
 }
 
-export function rewardedAdsConfigured(env) {
-  return env.DREAM_LUCKY_ENABLED==='true' && env.HALL_REWARDED_ADS_ENABLED==='true' &&
-    env.HALL_REWARDED_PROVIDER_VERIFIED==='true' &&
-    Boolean(env.HALL_SESSION_SECRET && env.HALL_REWARD_SECRET);
+export function freeNumbersConfigured(env) {
+  return Boolean(env.HALL_DB && env.HALL_SESSION_SECRET);
 }
 
 export async function ready(env,now=new Date()) {
@@ -61,12 +59,14 @@ export async function ready(env,now=new Date()) {
   } catch { return false; }
 }
 
-export async function dreamReceipt(env,dream,report,now,session,notice) {
-  if (!session || !env.HALL_SESSION_SECRET || !env.HALL_REWARD_SECRET || !await ready(env,now)) return null;
-  const id = crypto.randomUUID();
-  const date = iso(now);
-  const receipt = await sign(env.HALL_SESSION_SECRET,{kind:'dream',id,date,notice:notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true' ? notice : undefined,owner:session.id,expires:session.expiry,dreamHash:await fingerprint(dream),hash:await fingerprint([dream,report])});
-  return {id,receipt};
+export async function freeReadingReceipt(env,session,requestKey,now,notice) {
+  const signature=await sign(env.HALL_SESSION_SECRET,['free-issuance-v1',session.id,requestKey]);
+  const id=signature.split('.')[1];
+  const receipt={
+    kind:'dream',mode:'free',id,date:iso(now),owner:session.id,expires:session.expiry,
+    notice:notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true' ? notice : undefined
+  };
+  return {receipt,hall:{id,receipt:await sign(env.HALL_SESSION_SECRET,receipt)}};
 }
 
 export async function ownedReceipt(env,token,session,now) {
@@ -76,24 +76,19 @@ export async function ownedReceipt(env,token,session,now) {
     receipt.expires>Math.floor(now.getTime()/1000) ? receipt : null;
 }
 
-export async function eligibleReward(env,receipt,dream,now) {
-  if (!receipt || !env.HALL_REWARD_SECRET || !await ready(env,now) ||
-      receipt.dreamHash!==await fingerprint(dream)) return false;
-  const reward=await env.HALL_DB.prepare(`SELECT verified_at FROM hall_rewards WHERE session_id=?
-    AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)`).bind(receipt.id,receipt.id).first();
-  return Boolean(reward && reward.verified_at>=receipt.date && reward.verified_at<=iso(now));
-}
-
 export async function savedReveal(env,receipt,now) {
   if (!receipt) return null;
   const row=await env.HALL_DB.prepare(`SELECT r.game,r.numbers,r.special,e.round FROM hall_reveals r
     LEFT JOIN hall_entries e ON e.session_id=r.session_id WHERE r.session_id=? AND r.expires>?`)
     .bind(receipt.id,Math.floor(now.getTime()/1000)).first();
   if (!row) return null;
+  const round=row.round ?? (row.game==='lotto645' || receipt.mode!=='free' ? null : (await env.HALL_DB
+    .prepare('SELECT round FROM service_hall_us_issuances WHERE id=?')
+    .bind(await fingerprint(['us-issuance',receipt.id])).first())?.round ?? null);
   return {
     lucky:{status:'complete',game:row.game,main_numbers:JSON.parse(row.numbers),
       special_numbers:row.special==null?[]:[row.special],explanations:[],generation_summary:''},
-    record:row.round==null && env.HALL_RETENTION_CAPTURE!=='true'?null:{management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id}),round:row.round}
+    record:round==null && env.HALL_RETENTION_CAPTURE!=='true'?null:{management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id}),round}
   };
 }
 
@@ -101,7 +96,13 @@ export async function matchesInitial(receipt,dream,initial) {
   return initial?.status==='ok' && await fingerprint([dream,initial])===receipt.hash;
 }
 
-export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),archive) {
+// The existing ledger requires an entitlement row even for non-ad issuances.
+function freeEntitlement(db,receipt) {
+  return db.prepare('INSERT OR IGNORE INTO hall_rewards (session_id,provider_event,verified_at) VALUES (?,?,?)')
+    .bind(receipt.id,'free-reading:'+receipt.id,receipt.date);
+}
+
+export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),archive,{free=false}={}) {
   const db=env.HALL_DB;
   const target=usHallTarget(game,now);
   if (!target) return false;
@@ -115,41 +116,42 @@ export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),arch
   const id=await fingerprint(['us-issuance',receipt.id]);
   const audit=db.prepare(`INSERT INTO service_hall_us_issuances (id,game,round,cutoff,numbers,special,revealed_at)
     SELECT ?,r.game,?,?,r.numbers,r.special,? FROM hall_reveals r
-    WHERE r.session_id=? AND r.game=? AND ? > strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE r.session_id=? AND r.game=? AND (?=1 OR ? > strftime('%Y-%m-%dT%H:%M:%fZ','now'))
       AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)`)
-    .bind(id,target.round,target.cutoff,iso(now),receipt.id,game,target.cutoff,receipt.id);
+    .bind(id,target.round,target.cutoff,iso(now),receipt.id,game,free?1:0,target.cutoff,receipt.id);
   try {
     const payload=archive ? [privatePayload(db,{...archive,id,receipt,game,lucky})] : [];
     if (archive?.anonymous) payload.push(await enrollAnonymous(db,id,game,receipt.id));
-    const [result]=await db.batch([claim,audit,...payload,spend]);
-    return result.meta.changes===1;
+    const results=await db.batch([...(free ? [freeEntitlement(db,receipt)] : []),claim,audit,...payload,spend]);
+    return results[free ? 1 : 0].meta.changes===1;
   } catch (error) {
     // Older environments can continue serving reveals until the additive migration arrives.
-    if (!String(error).includes('no such table: service_hall_us_issuances')) throw error;
+    if (free || !String(error).includes('no such table: service_hall_us_issuances')) throw error;
     const [result]=await db.batch([claim,spend]);
     return result.meta.changes===1;
   }
 }
 
-export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now,archive=false,anonymous=false}) {
+export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now,archive=false,anonymous=false,free=false}) {
   const db = env.HALL_DB;
   const lucky = report.lucky_numbers;
   const revealed = iso(now);
   if (revealed>=target.cutoff) return null;
-  if ((consent || archive) && !await matchesInitial(receipt,dream,initial)) return null;
+  if (!free && (consent || archive) && !await matchesInitial(receipt,dream,initial)) return null;
   const entryId = crypto.randomUUID();
   const management = await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id});
   const statements = [
+    ...(free ? [freeEntitlement(db,receipt)] : []),
     db.prepare(`INSERT INTO hall_entries
       (id,session_id,game,round,cutoff,numbers,generated_at,revealed_at,interpretation_at,algorithm_version,
        literature_version,reward_verified,consent_at)
-      SELECT ?,session_id,'lotto645',?,?,?,?,?,?,'mongmong_v4.1_luna','none',1,?
+      SELECT ?,session_id,'lotto645',?,?,?,?,?,?,?,'none',1,?
       FROM hall_rewards WHERE session_id=? AND NOT EXISTS (SELECT 1 FROM hall_consumed WHERE session_id=?)
       AND ? > strftime('%Y-%m-%dT%H:%M:%fZ','now') AND NOT EXISTS (
         SELECT 1 FROM hall_draws WHERE game='lotto645' AND round=?
       ) ON CONFLICT(session_id) DO NOTHING`)
       .bind(entryId,target.round,target.cutoff,JSON.stringify(lucky.main_numbers),generatedAt,revealed,
-        receipt.date,consent?revealed:null,receipt.id,receipt.id,target.cutoff,target.round)
+        receipt.date,free?'mongmong_free_v1':'mongmong_v4.1_luna',consent?revealed:null,receipt.id,receipt.id,target.cutoff,target.round)
   ];
   statements.push(db.prepare(`INSERT INTO hall_reveals
     SELECT session_id,game,numbers,NULL,? FROM hall_entries WHERE id=?`).bind(receipt.expires,entryId));
@@ -159,7 +161,7 @@ export async function recordEntry(env,{receipt,target,dream,initial,consent,publ
     SELECT id,?,?,?,?,? FROM hall_entries WHERE id=?`)
     .bind(disclosureVersion,dream,JSON.stringify(initial),JSON.stringify(lucky.explanations),publicationScope==='full'?'full':'summary',entryId));
   const result = await db.batch(statements);
-  return result[0].meta.changes===1 ? {management,round:target.round} : null;
+  return result[free ? 1 : 0].meta.changes===1 ? {management,round:target.round} : null;
 }
 
 export async function syncKorea(db,now=new Date(),fetcher=fetch,latestDraws) {

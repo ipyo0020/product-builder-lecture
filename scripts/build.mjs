@@ -32,6 +32,14 @@ const adsText=noindex?'':await readFile('ads.txt','utf8');
 const publisher=adsText.match(/^google\.com,\s*(pub-\d{16}),\s*DIRECT,\s*f08c47fec0942fa0\s*$/im)?.[1];
 if (!noindex && !publisher) throw new Error('Missing Google AdSense publisher in ads.txt');
 const adsenseMeta=publisher ? `<meta name="google-adsense-account" content="ca-${publisher}">` : '';
+const displaySlot=process.env.ADSENSE_DISPLAY_SLOT??'';
+const displayApproved=publisher && !preview && process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH==='main' &&
+  process.env.ADSENSE_DISPLAY_APPROVED==='true' && /^\d{10}$/.test(displaySlot);
+const displayAd=code=>displayApproved ? `<aside class="display-ad site-width" aria-label="${code==='ko'?'광고':'Advertisement'}">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${publisher}" crossorigin="anonymous"></script>
+  <ins class="adsbygoogle" style="display:block" data-ad-client="ca-${publisher}" data-ad-slot="${displaySlot}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+  <script>(window.adsbygoogle=window.adsbygoogle||[]).push({});</script>
+</aside>` : '';
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 // Kakao's JavaScript key is public client configuration scoped to the registered origin.
 // The Kakao JavaScript key is public. Use the registered app on the official build.
@@ -155,6 +163,7 @@ for(const [code,locale] of Object.entries(languages)){
       </div>
       ${serviceIntroduction(t)}`)
     .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
+    .replace('<!-- display-ad -->',()=>displayAd(code))
     .replace('<!-- site-footer -->',()=>siteFooter(code));
   await writeFile(`${output}/${code}/index.html`,landing);
   if(code==='ko') await writeFile(`${output}/index.html`,
@@ -175,7 +184,7 @@ for(const [code,locale] of Object.entries(languages)){
     const path=key+'/';
     const title=key==='faq'?t('자주 묻는 질문','Frequently asked questions'):locale[key];
     const description=key==='faq'?t('꿈 사전, AI 해몽, 꿈 카드와 행운번호 이용 안내','How to use the dream dictionary, AI readings, dream cards and lucky numbers'):
-      key==='ads'?t('배너 광고와 보상형 광고는 별도로 운영합니다. 보상형 광고는 승인과 실제 광고 제공사 연동을 확인한 뒤 제공할 수 있어요. 일반 광고 클릭이나 구매로 보상이 지급되지는 않아요.','Banner ads and rewarded ads are handled separately. Rewarded ads can become available after approval and verified provider integration. Clicking a standard ad or making a purchase does not earn a reward.') :
+      key==='ads'?t('광고 승인 후 본문 흐름에 맞춰 일반 디스플레이 광고를 표시할 수 있어요. 해몽과 행운번호는 광고 시청이나 클릭 없이 무료로 제공해요.','After approval, the site may display standard ads within page content. Dream readings and lucky numbers are free and require no ad views or clicks.') :
       locale[key+'Body'];
     const faqLink=`<a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a>`;
     const details=key==='faq'?faq[code].map(([question,answer])=>`<section><h2>${escape(question)}</h2><p>${escape(answer)}</p></section>`).join(''):'';

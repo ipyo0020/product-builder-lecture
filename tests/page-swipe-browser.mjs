@@ -236,6 +236,24 @@ async function testTypography(browser,options,language) {
     const url=new URL(route.request().url());
     return url.origin===origin || fontHosts.has(url.hostname) ? route.continue() : route.abort();
   });
+  await page.route('**/api/context',route=>route.fulfill({json:{
+    country:language==='ko'?'KR':'US',dreamReports:true,dreamLucky:true
+  }}));
+  const game=language==='ko'?'lotto645':'powerball';
+  const numbers=language==='ko'?[1,8,17,24,33,41]:[2,13,27,41,66];
+  let initialRequests=0;
+  await page.route('**/api/dream',route=>{
+    const input=route.request().postDataJSON();
+    assert.equal(input.request_type,'initial');
+    assert.equal(input.game,game);
+    initialRequests++;
+    return route.fulfill({json:{report:{
+      status:'ok',title:'A Dream',locale:language,summary:'A concise reading summary.',symbols:[],life_areas:[],
+      scenario_interpretations:[],lucky_numbers:{
+        status:'complete',game,main_numbers:numbers,special_numbers:game==='lotto645'?[]:[8]
+      }
+    },record:{round:game==='lotto645'?1250:20261209},hall:{receipt:'test-receipt'}}});
+  });
   try {
     await page.goto(origin+'/'+language+'/#home');
     const display=language==='ko'?'Maru Buri':'Cormorant Garamond';
@@ -277,6 +295,22 @@ async function testTypography(browser,options,language) {
     assert.ok(footer.icons.every(icon=>icon.join()===footer.icons[0].join() && icon[0]==='44px' && icon[1]==='44px'));
     assert.equal(footer.stacked,Boolean(options.isMobile));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+
+    await page.locator('#dream-game').selectOption(game);
+    await page.locator('#dream').fill('A dream under a silver moon.');
+    await page.locator('#dream-form button[type="submit"]').click();
+    await page.waitForURL(origin+'/'+language+'/#result');
+    const lucky=page.locator('.lucky-panel');
+    await lucky.waitFor();
+    const displayed=(await lucky.locator('.lotto-numbers li:not(.lotto-plus)').allTextContents()).map(Number);
+    assert.deepEqual(displayed,game==='lotto645'?numbers:[...numbers,8]);
+    assert.equal(initialRequests,1);
+    assert.equal(await page.locator('[data-global="generate-lucky"], .lucky-locked, .display-ad').count(),0);
+    await page.locator('.share-block-result [data-share-action="image"]').click();
+    const card=page.locator('.share-card-dialog');
+    await card.waitFor();
+    assert.equal(await card.locator('[data-card-summary-toggle]').getAttribute('aria-pressed'),'true');
+    assert.equal(await card.locator('[data-card-lucky-toggle]').getAttribute('aria-pressed'),'true');
 
     await page.goto(origin+'/'+language+'/dictionary/');
     await usesFont('main h1',display);

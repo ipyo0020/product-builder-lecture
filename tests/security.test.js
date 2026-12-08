@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {browser,hallEnvironment,rewardDream} from './hall-fixture.js';
+import {browser,hallEnvironment} from './hall-fixture.js';
 import {onRequestGet as context} from '../functions/api/context.js';
 import {dreamResponse} from '../functions/api/dream.js';
 import {onRequestGet as loadSettings,onRequestPut as saveSettings} from '../functions/api/security.js';
-import {onRequestPost as prepareAd} from '../functions/api/hall/ad.js';
+import {onRequest as retiredAd} from '../functions/api/hall/ad.js';
+import {onRequest as retiredReward} from '../functions/api/hall/reward.js';
 import {allowRate,getSession,purgeSecurity} from '../server/security.js';
 
 const origin='https://example.test';
@@ -136,28 +137,13 @@ test('IP and session limits apply independently and temporary security data is p
   sqlite.close();
 });
 
-test('verified rewards reject copied receipts, reused provider events, and invalid permits',async()=>{
+test('rewarded ad endpoints remain disabled with legacy flags enabled',async()=>{
   const {env,sqlite}=hallEnvironment();
-  const first=await rewardDream(env,'첫 꿈',emptyReport,'unique-event');
-  assert.equal(first.response.status,200);
-  assert.equal((await first.callback(first.event)).status,200);
-  const other=await browser(env);
-  const copied=await prepareAd({env,request:new Request(origin+'/api/hall/ad',{
-    method:'POST',headers:{Origin:origin,Cookie:other.cookie},
-    body:JSON.stringify({receipt:first.receipt})
-  })});
-  assert.equal(copied.status,403);
-  const invalid=await first.callback({...first.event,eventId:'event-with-wrong-permit',permitId:crypto.randomUUID()});
-  assert.equal(invalid.status,409);
-  const reused=await rewardDream(env,'다른 꿈',emptyReport,'unique-event');
-  assert.equal(reused.response.status,409);
-  assert.equal(sqlite.prepare('SELECT count(*) AS count FROM hall_rewards').get().count,1);
-  sqlite.exec('UPDATE security_settings SET ad_ip_ten_minutes=0');
-  const limited=await prepareAd({env,request:new Request(origin+'/api/hall/ad',{
-    method:'POST',headers:{Origin:origin,Cookie:first.cookie},
-    body:JSON.stringify({receipt:first.receipt})
-  })});
-  assert.equal(limited.status,429);
-  assert.equal(sqlite.prepare("SELECT hits FROM security_signals WHERE kind='ad_rate_limited'").get().hits,1);
+  for (const handler of [retiredAd,retiredReward]) {
+    const response=await handler({env});
+    assert.equal(response.status,410);
+    assert.deepEqual(await response.json(),{error:'disabled'});
+  }
+  assert.equal(sqlite.prepare('SELECT count(*) AS count FROM hall_rewards').get().count,0);
   sqlite.close();
 });

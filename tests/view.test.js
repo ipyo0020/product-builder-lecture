@@ -178,63 +178,38 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
   assert.doesNotMatch(node('#content').innerHTML,/Hidden report|result-grid|data-action=/);
 });
 
-test('only the active live result with a completed reveal provides numbers to the card',async t=>{
-  const reward=globalThis.mongmongReward;
-  let outcome='no_ad';
-  globalThis.mongmongReward={show:async()=>{
-    if(outcome) throw Object.assign(new Error(outcome),{code:outcome});
-  }};
-  t.after(()=>{
-    if(reward===undefined)delete globalThis.mongmongReward;
-    else globalThis.mongmongReward=reward;
-  });
-  let complete=false;
-  let luckyCalls=0;
+test('the initial live result immediately shows and shares its saved numbers and summary',async()=>{
   const numbers=[1,12,24,33,38,45];
+  let calls=0;
   const {node,dispatch,cardResult}=await setupView(async(path,options)=>{
     if(path==='/api/context')return Response.json({dreamReports:true,dreamLucky:true});
-    if(path==='/api/hall/ad')return Response.json({permitId:'test-permit'});
     assert.equal(path,'/api/dream');
     const input=JSON.parse(options.body);
-    if(input.request_type==='lucky_numbers'){
-      luckyCalls++;
-      assert.equal(input.receipt,'test-authorization-receipt');
-      return Response.json({report:{status:'ok',lucky_numbers:{
-        status:complete?'complete':'locked',game:'lotto645',main_numbers:numbers,special_numbers:[],explanations:[]
-      }}});
-    }
+    assert.equal(input.request_type,'initial');
+    ++calls;
+    const complete=calls===1;
     return Response.json({report:{
-      status:'ok',title:'The dream',locale:'en',summary:'Summary',symbols:[],life_areas:[],
-      scenario_interpretations:[],lucky_numbers:{status:'locked',main_numbers:numbers}
+      status:complete?'ok':'out_of_scope',title:'The dream',locale:'en',summary:'Summary',symbols:[],life_areas:[],
+      scenario_interpretations:[],lucky_numbers:complete?{
+        status:'complete',game:'lotto645',main_numbers:numbers,special_numbers:[],explanations:[]
+      }:{status:'disabled'}
     },hall:{receipt:'test-authorization-receipt',id:'test-hall-id'}});
   });
   const submit=async value=>{
     await dispatch('input',{id:'dream',value});
     await dispatch('submit',{id:'dream-form',querySelector:node});
   };
-  const reveal=()=>dispatch('click',{closest:selector=>selector==='[data-global]'?
-    {dataset:{global:'generate-lucky'}}:null});
+  assert.match(node('#content').innerHTML,/id="dream-game"/);
   await submit('A dream about a sunflower');
-  assert.ok(cardResult().report);
-  assert.equal(cardResult().lucky,undefined);
-  assert.equal(node('#content').innerHTML.match(/class="lucky-lock"/g)?.length,6);
-  for(const [code,status] of [['no_ad','No ad is available'],['cancelled','The ad ended early'],['network','The ad could not be loaded']]){
-    outcome=code;
-    await reveal();
-    assert.ok(node('#content').innerHTML.includes(status));
-    assert.equal(cardResult().lucky,undefined);
-  }
-  assert.equal(luckyCalls,0);
-  outcome=null;
-  await reveal();
-  assert.equal(cardResult().lucky,undefined);
-  complete=true;
-  await reveal();
+  assert.match(node('#content').innerHTML,/lucky-panel/);
+  assert.doesNotMatch(node('#content').innerHTML,/generate-lucky|lucky-lock|Watch an ad/);
   assert.deepEqual(cardResult().lucky,{game:'lotto645',numbers,special:null});
+  assert.equal(cardResult().report.summary,'Summary');
   assert.doesNotMatch(JSON.stringify(cardResult()),/authorization-receipt|test-hall-id|sunflower/);
   await dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'new-dream'}}:null});
   await submit('A different dream');
   assert.equal(cardResult().lucky,undefined);
+  assert.equal(calls,2);
 });
 
 for(const [language,advice,disclaimer] of [
@@ -256,7 +231,7 @@ for(const [language,advice,disclaimer] of [
     const indices=[content.indexOf(advice),content.indexOf('data-share-block="result"'),content.indexOf('data-action="new-dream"')];
     assert.ok(indices[0]>=0&&indices[0]<indices[1]&&indices[1]<indices[2]);
     assert.match(content,/Take a quiet moment/);
-    assert.match(content,/data-global="generate-lucky" disabled/);
+    assert.doesNotMatch(content,/data-global="generate-lucky"|lucky-locked/);
     assert.ok(content.includes(disclaimer));
     assert.doesNotMatch(content,/24시간 유효|anonymous session cookie|An upstream disclaimer/);
     assert.ok(node('#site-footer').innerHTML.includes(`href="/${language}/privacy/"`));

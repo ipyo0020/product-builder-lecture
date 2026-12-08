@@ -1,10 +1,8 @@
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {dreamReceipt,sign} from '../server/hall.js';
+import {sign} from '../server/hall.js';
 import {onRequestGet as context} from '../functions/api/context.js';
-import {onRequestPost as openAd} from '../functions/api/hall/ad.js';
 import {getSession} from '../server/security.js';
-import {onRequestPost as rewardCallback} from '../functions/api/hall/reward.js';
 
 export function hallEnvironment() {
   const sqlite = new DatabaseSync(':memory:');
@@ -52,18 +50,14 @@ export async function browser(env) {
   return {cookie,session:await getSession(new Request(url,{headers:{Cookie:cookie}}),env)};
 }
 
-export async function rewardDream(env,dream,report,id) {
+export async function legacyReward(env,dream,report,eventId) {
   const {cookie,session:owner}=await browser(env);
-  const {id:session,receipt}=await dreamReceipt(env,dream,report,new Date(),owner);
-  const prepared=await openAd({env,request:new Request('https://example.test/api/hall/ad',{
-    method:'POST',headers:{Origin:'https://example.test',Cookie:cookie},
-    body:JSON.stringify({receipt})
-  })});
-  const {permitId}=await prepared.json();
-  const callback = async event=>rewardCallback({env,request:new Request('https://example.test/api/hall/reward',{
-    method:'POST',headers:{'X-Hall-Reward':await sign(env.HALL_REWARD_SECRET,event)}
-  })});
-  const event={kind:'reward',receipt,eventId:id,permitId};
-  const response=await callback(event);
-  return {session,receipt,cookie,owner,response,callback,event};
+  const id=crypto.randomUUID();
+  const date=new Date().toISOString();
+  const hash=async value=>btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(JSON.stringify(value))))));
+  const receipt=await sign(env.HALL_SESSION_SECRET,
+    {kind:'dream',id,date,owner:owner.id,expires:owner.expiry,hash:await hash([dream,report])});
+  await env.HALL_DB.prepare('INSERT INTO hall_rewards VALUES (?,?,?)').bind(id,eventId,date).run();
+  return {receipt,session:id,cookie};
 }

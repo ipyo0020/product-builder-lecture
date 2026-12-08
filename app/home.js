@@ -16,8 +16,8 @@ export function serviceIntroduction(t){
    "AI가 꿈속 장면과 감정을 바탕으로 자신의 경험을 돌아볼 질문과 가능한 해석을 제안해요.",
    "AI uses the scenes and emotions in your dream to suggest interpretations and questions for reflection.")],
   ["🎲",t("꿈속 행운의 숫자","Dream-inspired lucky numbers"),t(
-   "광고 보상이 확인되는 경우 내 꿈에 맞는 행운번호와 선정 이유를 볼 수 있어요.",
-   "When an ad reward can be verified, you can see your dream-inspired numbers for entertainment and why they were chosen.")],
+   "해몽을 받으면 내 꿈에 맞는 행운번호가 결과에 바로 표시돼요.",
+   "Your dream-inspired numbers appear automatically with your reading.")],
   ["🏆",t("명예의 전당","Hall of Fame"),t(
    "몽몽이가 제공한 번호와 공식 추첨 결과의 일치 기록을 확인할 수 있어요. 이 기록은 실제 구매나 당첨을 확인하지 않아요.",
    "See matches between Mongmong numbers and official draw results. These records do not verify ticket purchases or prizes.")]

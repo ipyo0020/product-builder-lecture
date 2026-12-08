@@ -100,11 +100,9 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const generated = {};
   let demoGame;
   let recoveredEntry;
-  const cardReveals=new WeakMap();
-  const shareLucky=session=>flags.lucky && session?.source==='live' && state.active===session
-    ? cardReveals.get(session) : undefined;
+  const shareLucky=session=>session?.source==='live' && state.active===session && session.entry
+    ? {game:session.game,numbers:[...session.entry.numbers],special:session.entry.special} : undefined;
   let turnstileSiteKey;
-  let retentionCapture=false;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
   const options = (selected, placeholder='select') => `<option value="">${copy(placeholder)}</option>`+
@@ -128,9 +126,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
 
   context().then(info => {
     country = info.country;
-    retentionCapture=info.retentionCapture===true;
     turnstileSiteKey=info.turnstileSiteKey;
     live = info.liveLottery === true;
+    const regionalGame=settings.countryGames[country];
+    if (lotteryId==null && enabled(regionalGame)) lotteryId=regionalGame;
     if (live && !development) flags.lottery = true;
     liveReports = info.dreamReports === true;
     if (liveReports) {
@@ -139,8 +138,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       renderChrome();
       render();
     }
-    const regionalGame=settings.countryGames[country];
-    if (lotteryId==null && enabled(regionalGame)) lotteryId=regionalGame;
     const lotteryBox = root.querySelector('#global-lottery');
     if (lotteryBox) {
       lotteryBox.innerHTML = lotteryBody();
@@ -293,34 +290,25 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   };
   const previousLucky=()=>liveReports&&revealReceipt()?button('securityPreviousLucky','previous-lucky'):'';
 
+  const readingGame=()=>[read('lottery'),lotteryId,'lotto645'].find(enabled);
+  const readingGameField=()=>flags.lucky ? `<label class="dream-game">${copy('game')}
+    <select id="dream-game">${Object.entries(games).filter(([id])=>enabled(id))
+      .map(([id,game])=>`<option value="${id}" ${id===readingGame()?'selected':''}>${game.name}</option>`).join('')}</select>
+    </label>` : '';
+
   function lucky(session) {
     if (session.source==='live') {
-      if (session.report.status!=='ok') return '';
-      const pending=session.luckyPending;
-      const enabled=flags.lucky && Boolean(session.hall && typeof globalThis.mongmongReward?.show==='function');
-      const select=enabled ? `<select id="global-game" aria-label="${copy('game')}"${pending?' disabled':''}>${options(lotteryId)}</select>`:'';
+      if (session.report.status!=='ok' || !session.entry) return '';
       const luckyPanel=content=>panel(copy('lucky'),content).replace('result-panel','result-panel lucky-panel');
       const disclaimer=`<p class="lucky-disclaimer">${copy('luckyDisclaimer')}</p>`;
-      if (!session.entry) {
-        const locked=`<ul class="lotto-numbers lucky-locked" aria-label="${esc(copy('luckyLocked'))}">${'<li aria-hidden="true"><span class="lucky-lock"></span></li>'.repeat(6)}</ul>`;
-        return luckyPanel(`<p>${copy('luckyIntro')}</p>${select}${locked}
-          <button type="button" class="primary lucky-reveal" data-global="generate-lucky"${!enabled||pending?' disabled':''}>
-            ${copy(pending?'loading':'generateLucky')}
-          </button>
-          ${!enabled||session.luckyStatus?`<p role="status">${copy(enabled?session.luckyStatus:'hallRewardUnavailable')}</p>`:''}
-          ${enabled && retentionCapture?`<p>${copy('hallRetentionNotice')}</p>`:''}${disclaimer}`);
-      }
       const controls=session.management?button('hallCopyCode','hall-copy-code'):'';
       const {entry}=session;
-      const methods=getLanguage()==='ko'
-        ? {traditional:'검증 문헌 기반',transformed:'문헌 변환',symbolic:'AI 상징 기반',derived:'몽몽이 보완'}
-        : {traditional:'Verified reference',transformed:'Adapted from a reference',symbolic:'AI symbol',derived:'Mongmong supplemental'};
-      const explanations=entry.explanations.map(({number,reason,method})=>
-        `<li><strong>${esc(number)} · ${esc(methods[method]??'')}</strong><p>${esc(reason)}</p></li>`).join('');
-      return luckyPanel(controls+
-        `<p>${games[session.game].name}</p>${balls(entry,[],false,games[session.game])}
-        ${explanations?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p><ul>${explanations}</ul></details>`:''}
-         ${disclaimer}${button('copy','copy')}`);
+      const drawLabel=session.round ? (session.game==='lotto645'
+        ? (getLanguage()==='ko' ? `제 ${session.round}회` : `Draw ${session.round}`)
+        : String(session.round).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3')) : '';
+      return luckyPanel(`<p>${games[session.game].name}${drawLabel?' · '+esc(drawLabel):''}</p>${balls(entry,[],false,games[session.game])}
+        ${entry.generation_summary?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p></details>`:''}
+         ${disclaimer}<div class="actions">${button('copy','copy')}${controls}</div>`);
     }
     if (!flags.lucky || !session.entry) return flags.lucky ? panel(copy('game'),`<select id="global-game" aria-label="${copy('game')}">${options(lotteryId)}</select>`) : '';
     const entry = session.entry;
@@ -446,6 +434,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
   document.addEventListener('change',event=>{
     const {id,value,checked} = event.target;
+    if (id==='dream-game' && enabled(value)) {
+      lotteryId=value;
+      write('lottery',value);
+    }
     if (id==='global-game') {
       lotteryId=enabled(value)?value:'';
       if (lotteryId && ['#hall','#lottery'].includes(location.hash)) {
@@ -605,70 +597,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       finally {target.disabled=false;}
       return;
     }
-    if (action==='generate-lucky' && session?.source==='live' && session.hall && flags.lucky && !session.entry && !session.luckyPending && typeof globalThis.mongmongReward?.show==='function') {
-      const game=enabled(lotteryId)?lotteryId:'lotto645';
-      session.luckyPending=true;
-      session.luckyStatus=null;
-      render();
-      try {
-        if (!session.rewardRequested) {
-          const prepare=await fetch('/api/hall/ad',{
-            method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({receipt:session.hall.receipt}),signal:AbortSignal.timeout(8500)
-          });
-          if (prepare.status!==409) {
-            if (!prepare.ok) throw Error((await prepare.json()).error);
-            const {permitId,verified}=await prepare.json();
-            if (!verified) try {
-              if (typeof permitId!=='string') throw Error('missing_permit');
-              const signal=AbortSignal.timeout(120_000);
-              await Promise.race([
-                globalThis.mongmongReward.show({sessionId:session.hall.id,receipt:session.hall.receipt,permitId,signal}),
-                new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
-              ]);
-            } catch(error) {
-              await fetch('/api/hall/ad',{
-                method:'DELETE',headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({receipt:session.hall.receipt,permitId}),signal:AbortSignal.timeout(5000)
-              }).catch(()=>{});
-              const outcome=error?.code ?? error?.message;
-              throw Error(outcome==='no_ad'?'reward_none':outcome==='cancelled'?'reward_cancelled':'reward_error');
-            }
-            session.rewardRequested=true;
-          }
-        }
-        if (!revealReceipt()) rememberReveal(session.hall.receipt);
-        const {report,record}=await requestDream({
-          request_type:'lucky_numbers',locale:session.report.locale,dream_text:session.input.text,
-          moods:session.input.moods,game,previous_interpretation:{symbols:session.report.symbols},
-          receipt:session.hall.receipt,consent_report:session.report
-        });
-        if (record?.management) write('hallManagement',record.management);
-        const lucky=report.lucky_numbers;
-        if (report.status==='ok' && lucky.status==='complete') rememberReveal(session.hall.receipt);
-        if (state.active!==session) return;
-        if (report.status!=='ok' || lucky.status!=='complete') {
-          notice(report.notice || copy('unavailable'));
-          return;
-        }
-        session.management=record?.management;
-        session.game=lucky.game;
-        session.entry={numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null,
-          explanations:lucky.explanations,generation_summary:lucky.generation_summary};
-        // Only the successful, authorized reveal for this live result can be shared.
-        cardReveals.set(session,{game:lucky.game,numbers:[...session.entry.numbers],special:session.entry.special});
-      } catch (error) {
-        if (error.message==='reward_required') session.rewardRequested=false;
-        session.luckyStatus={
-          reward_required:'hallRewardPending',reward_none:'luckyAdUnavailable',
-          reward_cancelled:'luckyAdCancelled',reward_error:'luckyAdError'
-        }[error.message] ?? dreamError(error);
-        if (state.active===session) notice(copy(session.luckyStatus));
-      } finally {
-        session.luckyPending=false;
-        if (state.active===session) render();
-      }
-    }
     if ((action==='copy' && session?.entry) || (action==='copy-recovered' && recoveredEntry)) {
       const {numbers,special}=action==='copy'?session.entry:recoveredEntry;
       try {await navigator.clipboard.writeText(numbers.join(', ')+(special===null?'':' + '+special));notice(copy('copied'));}
@@ -718,13 +646,12 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, question, ads, development,
+  return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
     initial: async input=>{
-      const preference=read('lottery');
-      const game=flags.lucky&&enabled(preference)?preference:flags.lucky&&enabled(lotteryId)?lotteryId:null;
+      const game=flags.lucky ? readingGame() : null;
       if (liveReports) {
-        const {report,hall}=await requestDream({
-          request_type:'initial',hall_notice:'anonymous-hall-v1',dream_text:input.text,moods:input.moods,locale:getLanguage()
+        const {report,hall,record}=await requestDream({
+          request_type:'initial',hall_notice:'anonymous-hall-v1',dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
         });
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,
@@ -735,7 +662,15 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
             description:[symbol.context,symbol.meaning].filter(Boolean).join(' ')})),
           areas:report.life_areas.map(area=>[area.category,area.interpretation])
         };
-        return {source:'live',input,result,report,hall,game:null,entry:null};
+        const lucky=report.lucky_numbers;
+        const entry=report.status==='ok' && lucky?.status==='complete' && Object.hasOwn(games,lucky.game)
+          ? {numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null,
+             generation_summary:lucky.generation_summary}
+          : null;
+        if (entry && hall?.receipt) rememberReveal(hall.receipt);
+        if (entry && record?.management) write('hallManagement',record.management);
+        return {source:'live',input,result,report,game:entry?lucky.game:null,entry,
+          management:record?.management,round:record?.round};
       }
       const session=await mockDream.initial({input,interpret,game});
       counts.initialReadings++;

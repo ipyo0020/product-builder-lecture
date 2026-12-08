@@ -45,10 +45,8 @@
 .lucky-panel {text-align:center}
 .lucky-panel h2 {color:#ebcb8e}
 .lucky-panel .lotto-numbers {justify-content:center}
-.lucky-panel .lucky-locked {gap:clamp(.25rem,1.5vw,.55rem);flex-wrap:nowrap}
-.lucky-locked li {width:clamp(1.65rem,8vw,2.375rem);height:auto;aspect-ratio:1;border-color:transparent}
-.lucky-lock {position:relative;width:.65rem;height:.49rem;border:1px solid currentColor;border-radius:2px;color:#d6bbea}
-.lucky-lock::before {content:"";position:absolute;left:50%;top:-.32rem;width:.42rem;height:.32rem;transform:translateX(-50%);border:1px solid currentColor;border-bottom:0;border-radius:.3rem .3rem 0 0}
-.lucky-panel .lucky-reveal {width:100%;background:#ddbf87;color:#251a2e}
-.lucky-panel .lucky-reveal:disabled {opacity:.58;cursor:not-allowed}
 .lucky-panel .lucky-disclaimer {color:var(--muted)}
+
+.dream-game {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;margin:0 0 .9rem;color:var(--muted);font-size:.875rem}
+.dream-game select {max-width:100%;min-height:40px;padding:.35rem .55rem;border:1px solid var(--line);border-radius:.55rem;background:var(--surface);color:var(--ink)}
+.display-ad {margin:clamp(1.5rem,5vw,3rem) auto}

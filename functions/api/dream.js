@@ -1,6 +1,8 @@
 import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
-import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,matchesInitial,sign,rewardedAdsConfigured} from '../../server/hall.js';
+import {freeNumbersConfigured,freeReadingReceipt,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,sign} from '../../server/hall.js';
+import {usHallTarget} from '../../server/stats-hall.js';
+import {dreamNumbers} from '../../server/dream/lucky.js';
 import {allowRate,claimJob,finishJob,getSession,maxOutputTokens,readJson,reserveBudget,securityConfigured,settleBudget,verifyTurnstile} from '../../server/security.js';
 import {allowPickleReading,getPickleSession} from '../../server/pickle.js';
 import {hallNoticeVersion} from '../../server/hall-anonymous.js';
@@ -72,30 +74,19 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     return json({error:'invalid'},400);
   }
 
-  if (pickle && type!=='initial') return json({error:'disabled'},403);
-  const lotteryEnabled=!pickle && rewardedAdsConfigured(env);
-  if (type==='lucky_numbers' && !lotteryEnabled) {
-    return json({error:'disabled',lucky_numbers:{status:'disabled',game:'',main_numbers:[],
-      special_numbers:[],generation_summary:'',explanations:[]}},403);
-  }
-  const started=new Date();
-  const target=type==='lucky_numbers' && requestedGame==='lotto645' ? koreaTarget(started) : null;
-  let receipt;
   if (type==='lucky_numbers') {
+    if (pickle) return json({error:'disabled'},403);
+    // Preserve access to previously saved numbers without allowing a new issuance.
     try {
-      receipt=await ownedReceipt(env,input.receipt,session,started);
-      const saved=await savedReveal(env,receipt,started);
-      if (saved) return json({report:{status:'ok',lucky_numbers:saved.lucky},record:saved.record,reused:true});
-      if (!await eligibleReward(env,receipt,dream,started)) return json({error:'reward_required'},403);
+      const now=new Date();
+      const receipt=await ownedReceipt(env,input.receipt,session,now);
+      const saved=await savedReveal(env,receipt,now);
+      return saved ? json({report:{status:'ok',lucky_numbers:saved.lucky},record:saved.record,reused:true}) :
+        json({error:'disabled'},403);
     } catch { return json({error:'unavailable'},503); }
   }
-  const initial=input?.consent_report;
-  const verifiedInitial=receipt && await matchesInitial(receipt,dream,initial);
-  const analysis=verifiedInitial ? {
-    symbols:initial.symbols,
-    interpretation:initial.interpretation,
-    traditional_interpretation:initial.traditional_interpretation
-  } : previous;
+  if (!pickle && !freeNumbersConfigured(env)) return json({error:'disabled'},503);
+  const fingerprint=[type,locale,dream,[...new Set(moods)].sort(),requestedGame];
   const game=games[requestedGame];
   const rule=ruleFor(game);
   const lotteryRules={game:requestedGame,name:game.name,main_count:rule.count,
@@ -107,7 +98,6 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   let completed=false;
   let countReading=false;
   try {
-    const fingerprint=type==='initial' ? [type,locale,dream,[...new Set(moods)].sort()] : [type,receipt.id];
     job=await claimJob(env,session,fingerprint);
     if (!job) return json({error:'duplicate'},409);
     if (!pickle && !await verifyTurnstile(request,env,input?.turnstile_token,type,turnstileFetcher)) {
@@ -121,8 +111,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       max_output_tokens:maxOutputTokens,
       instructions,
       input:JSON.stringify({request_type:type,locale,dream_text:dream,moods,
-        previous_interpretation:type==='lucky_numbers' ? analysis : undefined,
-        lottery_enabled:lotteryEnabled,lottery_rules:lotteryRules,verified_number_candidates:[]}),
+        lottery_enabled:false,lottery_rules:lotteryRules,verified_number_candidates:[]}),
       text:{verbosity:'high',format:{type:'json_schema',name:'dream_report',strict:true,schema:reportSchema}}
     });
     if (pickle && !await allowPickleReading(db)) return json({error:'daily_limit'},429);
@@ -174,35 +163,45 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     }
     logOpenAiResult({...timing,traceId,status:200,stage,reason:'report_validated',response,upstream});
 
-    if (report.status!=='ok') {
-      completed=type==='initial';
-      return json({report});
-    }
-    if (type==='initial') {
-      const hall=lotteryEnabled ? await dreamReceipt(env,dream,report,new Date(),session,input.hall_notice).catch(()=>null) : null;
-      const result=json({report,hall});
+    if (report.status!=='ok' || pickle) {
       completed=true;
-      countReading=!pickle && new URL(request.url).origin===siteOrigin;
-      return result;
+      return report.status==='ok' ? json({report,hall:null}) : json({report});
     }
-    const capture=env.HALL_RETENTION_CAPTURE==='true';
-    const archive=capture && verifiedInitial;
-    const anonymous=archive && receipt.notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true';
-    if (!target) {
-      completed=await recordOtherGame(env,receipt,requestedGame,report.lucky_numbers,new Date(),
-        archive ? {dream,initial,anonymous} : undefined);
-      const record=completed && archive ? {management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id})} : undefined;
-      return completed ? json({report,record}) : json({error:'already_revealed'},409);
-    }
-    const record=await recordEntry(env,{receipt,target,dream,initial,archive,anonymous,
-      consent:!anonymous && input.public_consent===true,publicationScope:input.public_scope,report,generatedAt:new Date().toISOString(),now:new Date()});
-    completed=Boolean(record);
-    return record ? json({report,record}) : json({error:'record_rejected'},409);
+
+    const issued=await issueNumbers(env,{session,fingerprint,dream,report,game:requestedGame,notice:input.hall_notice});
+    if (!issued) return json({error:'unavailable'},503);
+    completed=true;
+    countReading=new URL(request.url).origin===siteOrigin;
+    return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record});
   } catch {
     return json({error:'unavailable'},503);
   } finally {
     if (job) await finishJob(db,job,completed,countReading).catch(()=>{});
   }
+}
+
+async function issueNumbers(env,{session,fingerprint,dream,report,game,notice}) {
+  const {receipt,hall}=await freeReadingReceipt(env,session,fingerprint,new Date(),notice);
+  const lucky=dreamNumbers(game,receipt.id,dream,report);
+  const now=new Date();
+  const archive=env.HALL_RETENTION_CAPTURE==='true';
+  const anonymous=archive && receipt.notice===hallNoticeVersion;
+  let record;
+  if (game==='lotto645') {
+    record=await recordEntry(env,{receipt,target:koreaTarget(now),dream,initial:report,
+      report:{lucky_numbers:lucky},generatedAt:now.toISOString(),now,archive,anonymous,free:true});
+  } else {
+    const saved=await recordOtherGame(env,receipt,game,lucky,now,
+      archive ? {dream,initial:report,anonymous} : undefined,{free:true});
+    if (saved) record={
+      management:await sign(env.HALL_SESSION_SECRET,{kind:'management',id:receipt.id}),
+      round:usHallTarget(game,now).round
+    };
+  }
+  if (record) return {lucky,hall,record};
+  // A prior attempt may have committed the numbers before its HTTP request failed.
+  const saved=await savedReveal(env,receipt,now);
+  return saved ? {...saved,hall} : null;
 }
 
 export async function onRequestPost(context) {
