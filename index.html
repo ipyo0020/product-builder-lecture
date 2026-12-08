@@ -189,7 +189,11 @@ dialog .actions{justify-content:flex-end}
  .navigation .navigation-demo{display:none}
  .hero-art{background-position:center,center,58% 38%,center}
 }
-@media(max-width:850px) and (pointer:coarse){.shell{overflow-x:clip}}
+.page-swipe-surface{display:contents}
+@media(max-width:850px) and (pointer:coarse){
+ .shell{overflow-x:clip}
+ .page-swipe-surface{display:flex;flex:1;flex-direction:column;min-width:0}
+}
 @media(max-width:580px){.site-width,.inner,.top-inner{width:calc(100% - 32px)}.hero{padding-top:54px;padding-bottom:158px}.hero-mascot{width:135px;right:3%;bottom:0}.hero-art{height:460px;background-image:linear-gradient(0deg,var(--bg),transparent 63%),linear-gradient(90deg,#0c0c19bd,#0c0c1940 80%),url("/dream-sky.webp"),radial-gradient(ellipse at 80% 22%,#604374,#131123 60%,#0c0c19);background-position:center,center,64% center,center}.hero h1{font-size:clamp(42px,10.8vw,61px);margin:17px 0 14px}.hero p{font-size:14px}.composer{padding:16px 14px 13px;border-radius:16px}.composer-heading{gap:9px;margin-bottom:12px}.composer-heading h2{font-size:20px}.composer-heading .section-icon{width:37px;height:37px}.composer-heading p{font-size:13px}.composer-note{font-size:12px;text-align:center}.textarea-wrap textarea{min-height:109px;padding:11px 11px 3px}.chips{gap:6px}.chip{padding-inline:9px}.popular{margin-bottom:28px}.popular h2{font-size:14px}.popular .text-button{font-size:13px}.inner{padding-top:28px}.split,.dictionary{grid-template-columns:1fr}.result-panel{padding:16px}.details>div{grid-template-columns:minmax(64px,28%) 1fr;gap:8px}.inline-form button{white-space:nowrap;padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -256,6 +260,7 @@ dialog .actions{justify-content:flex-end}
         <a class="language-toggle" data-action="language" href="/en/" lang="en">English</a>
       </div>
     </div></header>
+    <div class="page-swipe-surface" id="page-swipe-surface">
     <main id="content" class="home" tabindex="-1" data-clarity-mask="true">
       <!-- static-home -->
       <div class="hero-art"></div>
@@ -271,6 +276,7 @@ dialog .actions{justify-content:flex-end}
     </section>
     <script type="module" src="/app/dream-square.js"></script>
     <footer class="site-footer" id="site-footer"><!-- site-footer --></footer>
+    </div>
   </div>
   <div class="ritual" id="dream-ritual" role="status" hidden>
     <div class="ritual-stage" aria-hidden="true"><img src="/mongmongi-mascot.webp" alt=""><span>✦</span><span>☾</span><span>✧</span></div>
@@ -321,11 +327,27 @@ const panel=(title,content)=>`<section class="panel result-panel"><h2>${title}</
 const intro=(title,description)=>`<header class="page-intro"><span class="section-icon">✦</span><h1>${title}</h1><p>${description}</p></header>`;
 function notice(message){const box=document.querySelector("#toast");box.textContent=message;box.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>box.hidden=true,4000)}
 const interpret=input=>t(interpretKorean,interpretEnglish)(input);
-function navigate(view){
- const hash="#"+view;
- if(location.hash!==hash)history.pushState(null,"",hash);
+function renderAtSwipeScroll(position){
+ const surface=document.querySelector("#page-swipe-surface");
+ surface.style.overflowAnchor="none";
  render();
- window.scrollTo(0,0);
+ const scroller=document.scrollingElement;
+ const max=Math.max(0,scroller.scrollHeight-scroller.clientHeight);
+ window.scrollTo({top:Math.min(Math.max(0,position),max),behavior:"instant"});
+ requestAnimationFrame(()=>{surface.style.overflowAnchor="";});
+}
+function navigate(view,{swipeScroll}={}){
+ const hash="#"+view;
+ if(location.hash!==hash){
+  if(swipeScroll!==undefined){
+   history.replaceState({...history.state,swipeScroll:window.scrollY},"");
+   history.scrollRestoration="manual";
+   history.pushState({swipeScroll},"",hash);
+   history.scrollRestoration="manual";
+  } else history.pushState(null,"",hash);
+ }
+ if(swipeScroll!==undefined)renderAtSwipeScroll(swipeScroll);
+ else {render();window.scrollTo(0,0);}
 }
 function details(items){return `<dl class="details">${items.map(([name,text])=>`<div><dt>${esc(name)}</dt><dd>${esc(text)}</dd></div>`).join("")}</dl>`}
 function renderChrome(){
@@ -592,6 +614,12 @@ document.addEventListener("click",async event=>{
   if(target!==language)changeLanguage(target,true);
   return;
  }
+ const menu=event.target.closest('#navigation a[href^="#"]');
+ if(menu && menu.hash===location.hash && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
+  event.preventDefault();
+  window.scrollTo(0,0);
+  return;
+ }
  const button=event.target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action;
  if(action==="language"){event.preventDefault();const other=globalUi.otherLanguage();if(other)changeLanguage(other,true)}
@@ -658,6 +686,10 @@ function scrollToInstall(){
  return true;
 }
 window.addEventListener("hashchange",()=>{
+ if(typeof history.state?.swipeScroll==="number" && location.hash!=="#app-install"){
+  renderAtSwipeScroll(history.state.swipeScroll);
+  return;
+ }
  render();
  if(!scrollToInstall())window.scrollTo(0,0);
 });
@@ -682,7 +714,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 renderChrome();
 render();
-installPageSwipe(root,{getView:()=>location.hash.slice(1)||"home",getDreamView:()=>dreamView,navigate});
+installPageSwipe(document.querySelector("#page-swipe-surface"),{getView:()=>location.hash.slice(1)||"home",getDreamView:()=>dreamView,navigate});
 scrollToInstall();
 window.mongmongStartupDone?.();
 setupSharing({

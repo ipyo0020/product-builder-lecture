@@ -30,7 +30,7 @@ const origin='http://127.0.0.1:'+server.address().port;
 const browsers=[];
 
 async function swipe(page,{selector='#content',x=305,y=350,dx=-165,dy=0}={}) {
-  await page.locator(selector).first().evaluate((target,{x,y,dx,dy})=>{
+  return page.locator(selector).first().evaluate((target,{x,y,dx,dy})=>{
     const emit=(type,fraction)=>{
       const touch={identifier:1,clientX:x+dx*fraction,clientY:y+dy*fraction};
       const end=type==='touchend';
@@ -40,7 +40,9 @@ async function swipe(page,{selector='#content',x=305,y=350,dx=-165,dy=0}={}) {
     };
     emit('touchstart',0);
     emit('touchmove',0.5);
+    const beforeRelease=document.querySelector('#page-swipe-surface').style.transform;
     emit('touchend',1);
+    return beforeRelease;
   },{x,y,dx,dy});
 }
 
@@ -50,8 +52,15 @@ const active=async (page,route,menu=route)=>{
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://mongmongai.com/en/');
 };
 
-async function open(browser,options) {
+async function open(browser,options,{standalone=false}={}) {
   const page=await browser.newPage(options);
+  if (standalone) {
+    await page.addInitScript(()=>{
+      const matchMedia=window.matchMedia.bind(window);
+      window.matchMedia=query=>query==='(display-mode: standalone)' ? matchMedia('all') : matchMedia(query);
+      Object.defineProperty(navigator,'standalone',{value:true});
+    });
+  }
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
   await page.goto(origin+'/en/#home');
   await page.locator('#dream').waitFor();
@@ -102,6 +111,84 @@ async function testMobile(browser,device) {
     await swipe(page,{x:100,dx:165});
     await active(page,'result','home');
     assert.equal(await page.locator('#content h1').textContent(),before);
+  } finally {
+    await page.close();
+  }
+}
+
+async function testSwipeScroll(browser,device,{standalone=false}={}) {
+  const page=await open(browser,device,{standalone});
+  const setScroll=position=>page.evaluate(top=>window.scrollTo({top,behavior:'instant'}),position);
+  const waitForScroll=position=>page.waitForFunction(y=>Math.abs(scrollY-y)<=1,position,{timeout:5000});
+  const clickMenu=route=>page.locator('#navigation a[href="#'+route+'"]').evaluate(link=>link.click());
+  const maxScroll=()=>page.evaluate(()=>document.scrollingElement.scrollHeight-document.scrollingElement.clientHeight);
+  try {
+    if (standalone) {
+      assert.equal(await page.locator('#app-install').isHidden(),true);
+      const manifest=await page.evaluate(async()=>{
+        const response=await fetch(document.querySelector('link[rel="manifest"]').href);
+        return response.json();
+      });
+      assert.equal(manifest.display,'standalone');
+      assert.equal(manifest.start_url,'/en/');
+      await page.waitForFunction(()=>Boolean(navigator.serviceWorker?.controller));
+    }
+    await page.locator('#dream').fill('A draft to preserve.');
+    await page.locator('#dream').blur();
+    await setScroll(360);
+    await waitForScroll(360);
+    await page.evaluate(()=>{
+      window.swipeScrollCalls=[];
+      const scrollTo=window.scrollTo.bind(window);
+      window.scrollTo=(x,y)=>{
+        window.swipeScrollCalls.push(typeof x==='object' ? x.top : y);
+        scrollTo(x,y);
+      };
+    });
+    const transform=await swipe(page);
+    if (device.reducedMotion!=='reduce') assert.match(transform,/^translateX\(-/);
+    else assert.equal(transform,'');
+    await active(page,'dictionary');
+    await waitForScroll(360);
+    const calls=await page.evaluate(()=>window.swipeScrollCalls);
+    assert.ok(calls.length>0 && calls.every(y=>y!==0),'Swipe must never request the top position.');
+    await setScroll(720);
+    await waitForScroll(720);
+    await swipe(page,{x:100,dx:165});
+    await active(page,'home');
+    await waitForScroll(360);
+    assert.equal(await page.locator('#dream').inputValue(),'A draft to preserve.');
+    await swipe(page);
+    await active(page,'dictionary');
+    await waitForScroll(720);
+    await page.goBack();
+    await active(page,'home');
+    await waitForScroll(360);
+
+    await clickMenu('dictionary');
+    await active(page,'dictionary');
+    await waitForScroll(0);
+    await setScroll(450);
+    await waitForScroll(450);
+    await clickMenu('dictionary');
+    await waitForScroll(0);
+
+    await clickMenu('info');
+    await active(page,'info');
+    const shortPageMax=await maxScroll();
+    assert.ok(shortPageMax>0);
+    await clickMenu('hall');
+    await active(page,'hall');
+    await page.locator('#content').evaluate(content=>{
+      const spacer=document.createElement('div');
+      spacer.style.height='200vh';
+      content.append(spacer);
+    });
+    await setScroll(shortPageMax+240);
+    await waitForScroll(shortPageMax+240);
+    await swipe(page);
+    await active(page,'info');
+    await waitForScroll(await maxScroll());
   } finally {
     await page.close();
   }
@@ -197,7 +284,9 @@ try {
   browsers.push(await chromium.launch(),await webkit.launch());
   await testMobile(browsers[0],devices['Pixel 7']);
   await testNativeTouch(browsers[0]);
+  await testSwipeScroll(browsers[0],devices['Pixel 7'],{standalone:true});
   await testMobile(browsers[1],{...devices['iPhone 13'],reducedMotion:'reduce'});
+  await testSwipeScroll(browsers[1],{...devices['iPhone 13'],reducedMotion:'reduce'});
   const desktop=await open(browsers[0],{});
   await swipe(desktop);
   await active(desktop,'home');
