@@ -24,6 +24,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Verify Pickle login in Chromium and Firefox
+        run: |
+          browser_dir="$RUNNER_TEMP/pickle-browser"
+          npm install --prefix "$browser_dir" --no-save playwright@1.57.0
+          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium firefox
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
+            -keyout "$browser_dir/key.pem" -out "$browser_dir/cert.pem"
+          node tests/pickle-browser.mjs "$browser_dir/node_modules/playwright" \
+            "$browser_dir/key.pem" "$browser_dir/cert.pem"
       - run: npm run build
         env:
           CF_PAGES: '1'

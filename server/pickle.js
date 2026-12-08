@@ -1,18 +1,23 @@
 import {siteOrigin} from '../app/site.js';
 
 const cookieName='__Host-mongmong-pickle';
-const lifetime=3600;
 const secondsPerDay=86400;
+const lifetime=secondsPerDay;
+const credentialLifetime=365*secondsPerDay;
 const keyPattern=/^[a-f0-9]{64}$/;
 const encoder=new TextEncoder();
 const time=()=>Math.floor(Date.now()/1000);
 
 function credential(request,env,now) {
-  if (new URL(request.url).origin!==siteOrigin || !env.MONGMONG_SESSION_SECRET || !env.HALL_DB) return null;
-  // Keep the key and its expiry in one Cloudflare Secret so rotation is atomic.
-  const [key,expiry,extra]=(env.PICKLE_CREDENTIAL ?? '').split('.');
-  if (extra!==undefined || !keyPattern.test(key) || !/^\d{10}$/.test(expiry) || Number(expiry)<=now) return null;
-  return {key,expiry:Number(expiry)};
+  if (new URL(request.url).origin!==siteOrigin) return {reason:'host'};
+  if (!env.MONGMONG_SESSION_SECRET || !env.HALL_DB) return {reason:'missing_binding'};
+  if (!env.PICKLE_CREDENTIAL) return {reason:'missing_credential'};
+  const [key,expiry,extra]=env.PICKLE_CREDENTIAL.split('.');
+  const expiresAt=Number(expiry);
+  if (extra!==undefined || !keyPattern.test(key) || !/^\d{10}$/.test(expiry) ||
+      expiresAt>now+credentialLifetime) return {reason:'invalid_credential_config'};
+  if (expiresAt<=now) return {reason:'expired_credential'};
+  return {key,expiry:expiresAt};
 }
 
 const hmac=(secret,usage)=>crypto.subtle.importKey('raw',encoder.encode(secret),
@@ -23,14 +28,15 @@ const message=(config,payload)=>encoder.encode('pickle:cookie:'+config.key+':'+c
 
 export async function authenticatePickle(request,env,key,now=time()) {
   const config=credential(request,env,now);
-  if (!config || !keyPattern.test(key)) return null;
+  if (config.reason) return config;
+  if (typeof key!=='string' || !keyPattern.test(key)) return {reason:'invalid_key_format'};
   const challenge=encoder.encode('pickle:login');
   const proof=await crypto.subtle.sign('HMAC',await hmac(config.key,'sign'),challenge);
-  if (!await crypto.subtle.verify('HMAC',await hmac(key,'verify'),proof,challenge)) return null;
+  if (!await crypto.subtle.verify('HMAC',await hmac(key,'verify'),proof,challenge)) return {reason:'key_mismatch'};
   const expiry=Math.min(now+lifetime,config.expiry);
   const payload=crypto.randomUUID()+'.'+expiry;
   const signature=await crypto.subtle.sign('HMAC',await hmac(env.MONGMONG_SESSION_SECRET,'sign'),message(config,payload));
-  return `${cookieName}=${payload}.${hex(signature)}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${expiry-now}`;
+  return {cookie:`${cookieName}=${payload}.${hex(signature)}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${expiry-now}`};
 }
 
 export async function getPickleSession(request,env,now=time()) {
@@ -38,7 +44,7 @@ export async function getPickleSession(request,env,now=time()) {
     .find(part=>part.startsWith(cookieName+'='))?.slice(cookieName.length+1);
   if (!token) return null;
   const config=credential(request,env,now);
-  if (!config) return null;
+  if (config.reason) return null;
   const [id,expiry,signature,extra]=token.split('.');
   if (extra!==undefined || !/^[a-f0-9-]{36}$/.test(id) || !/^\d{10}$/.test(expiry) ||
       Number(expiry)<=now || Number(expiry)>Math.min(now+lifetime,config.expiry) || !keyPattern.test(signature)) return null;

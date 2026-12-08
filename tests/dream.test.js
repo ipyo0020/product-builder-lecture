@@ -522,11 +522,12 @@ test('reward availability requires positive verification of the production provi
 
 test('Pickle browser login grants only initial dream readings and can be revoked', async t=>{
   t.mock.method(console,'log',()=>{});
+  const warnings=t.mock.method(console,'warn',()=>{});
   const {env,sqlite}=hallEnvironment();
   env.HALL_RETENTION_CAPTURE='true';
   const key='ab'.repeat(32);
   const now=Math.floor(Date.now()/1000);
-  env.PICKLE_CREDENTIAL=key+'.'+(now+7200);
+  env.PICKLE_CREDENTIAL=key+'.'+(now+365*86400);
   const loginUrl=siteOrigin+'/api/pickle/login';
   const contextUrl=siteOrigin+'/api/context';
   const login=(value,origin=siteOrigin,url=loginUrl)=>pickleLogin({env,request:new Request(url,{
@@ -536,21 +537,26 @@ test('Pickle browser login grants only initial dream readings and can be revoked
   const page=pickleForm({request:new Request(loginUrl)});
   assert.equal(page.status,200);
   assert.match(page.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
+  assert.equal(page.headers.get('Referrer-Policy'),'same-origin');
   assert.match(await page.text(),/type="password"/);
   for (const response of await Promise.all([
-    login('ef'.repeat(32)),login(key,'https://example.test'),
+    login('ef'.repeat(32)),login(key,'https://example.test'),login(key,'null'),
     login(key,siteOrigin,'https://preview.pages.dev/api/pickle/login')
   ])) {
     assert.equal(response.status,403);
     assert.equal(response.headers.has('Set-Cookie'),false);
   }
   assert.equal((await login('a'.repeat(257))).status,400);
+  const reasons=()=>warnings.mock.calls.map(({arguments:[line]})=>JSON.parse(line).reason);
+  for (const reason of ['host','origin_mismatch','origin_null','key_mismatch']) {
+    assert.ok(reasons().includes(reason));
+  }
 
   const signedIn=await login(key);
   assert.equal(signedIn.status,303);
   assert.equal(signedIn.headers.get('Location'),'/ko/');
   const setCookie=signedIn.headers.get('Set-Cookie');
-  assert.match(setCookie,/Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=3600$/);
+  assert.match(setCookie,/Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400$/);
   assert.ok(!setCookie.includes(key));
   const cookie=setCookie.split(';')[0];
   const contextRequest=new Request(contextUrl,{headers:{Cookie:cookie}});
@@ -565,7 +571,9 @@ test('Pickle browser login grants only initial dream readings and can be revoked
   assert.equal(info.retentionCapture,false);
   const adminRequest=new Request(siteOrigin+'/api/security',{headers:{Cookie:cookie,Authorization:'Bearer '+key}});
   assert.equal((await readSecurity({env,request:adminRequest})).status,403);
-  assert.equal(await getPickleSession(contextRequest,env,now+3601),null);
+  const firstSession=await getPickleSession(contextRequest,env);
+  assert.ok(await getPickleSession(contextRequest,env,firstSession.expiry-1));
+  assert.equal(await getPickleSession(contextRequest,env,firstSession.expiry),null);
   const forged=contextRequest.clone();
   forged.headers.set('Cookie',cookie+'f');
   assert.equal(await getPickleSession(forged,env),null);
@@ -590,16 +598,32 @@ test('Pickle browser login grants only initial dream readings and can be revoked
 
   const attempts=await Promise.all(Array.from({length:35},()=>allowPickleReading(env.HALL_DB,now)));
   assert.equal(attempts.filter(Boolean).length,29);
-  const newCookie=(await login(key)).headers.get('Set-Cookie').split(';')[0];
+  const secondLogin=await pickleLogin({env,request:new Request(loginUrl,{
+    method:'POST',headers:{Origin:siteOrigin,'CF-Connecting-IP':'203.0.113.2','User-Agent':'Browser Two'},
+    body:new URLSearchParams({key})
+  })});
+  const newCookie=secondLogin.headers.get('Set-Cookie').split(';')[0];
+  const secondRequest=new Request(contextUrl,{headers:{
+    Cookie:newCookie,'CF-Connecting-IP':'203.0.113.2','User-Agent':'Browser Two'
+  }});
+  assert.notEqual((await getPickleSession(secondRequest,env)).id,firstSession.id);
+  assert.deepEqual(await getPickleSession(contextRequest,env),firstSession);
   assert.equal((await securedDreamResponse({env,request:request(input,newCookie)},unexpected,unexpected)).status,429);
   assert.equal(await allowPickleReading(env.HALL_DB,now+86400),true);
 
-  env.PICKLE_CREDENTIAL='cd'.repeat(32)+'.'+(now+7200);
+  env.PICKLE_CREDENTIAL='cd'.repeat(32)+'.'+(now+365*86400);
   assert.equal(await getPickleSession(contextRequest,env),null);
+  assert.equal(await getPickleSession(secondRequest,env),null);
   assert.equal((await login(key)).status,403);
+  const rotated=await login('cd'.repeat(32));
+  assert.equal(rotated.status,303);
+  const rotatedRequest=new Request(contextUrl,{headers:{Cookie:rotated.headers.get('Set-Cookie').split(';')[0]}});
+  assert.ok(await getPickleSession(rotatedRequest,env));
   env.PICKLE_CREDENTIAL=key+'.'+(now-1);
   assert.equal((await login(key)).status,403);
+  assert.ok(reasons().includes('expired_credential'));
   delete env.PICKLE_CREDENTIAL;
+  assert.equal(await getPickleSession(rotatedRequest,env),null);
   assert.equal(await getPickleSession(contextRequest,env),null);
   assert.equal((await securedDreamResponse({env,request:request(input)},unexpected,unexpected)).status,403);
 });
