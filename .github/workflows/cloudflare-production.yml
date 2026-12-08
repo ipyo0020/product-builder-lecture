@@ -37,7 +37,7 @@ jobs:
         env:
           CF_PAGES: '1'
           CF_PAGES_BRANCH: main
-      - name: Verify mobile swipe navigation in Chromium and WebKit
+      - name: Verify navigation, typography, and footer in Chromium and WebKit
         run: node tests/page-swipe-browser.mjs "$RUNNER_TEMP/pickle-browser/node_modules/playwright"
 
   deploy:

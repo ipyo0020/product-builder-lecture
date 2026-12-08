@@ -1,0 +1,30 @@
+@font-face {
+  font-family: "Maru Buri";
+  src: url("https://hangeul.pstatic.net/hangeul_static/webfont/MaruBuri/MaruBuri-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/cormorant-garamond@5.2.6/files/cormorant-garamond-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --ui-font: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --display: "Maru Buri", "AppleMyungjo", Batang, Georgia, serif;
+  --display-weight: 400;
+  --display-tracking: -.035em;
+}
+
+:root:lang(en) {
+  --display: "Cormorant Garamond", Georgia, serif;
+  --display-weight: 500;
+  --display-tracking: -.018em;
+}

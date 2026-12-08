@@ -13,10 +13,10 @@ export function siteFooter(language, {interactive=false, languages=true, develop
     <div class="site-footer-grid">
       <section class="site-footer-brand" aria-label="${t('몽몽이 서비스','Mongmong AI')}">
         <a class="site-footer-logo" href="/${code}/">
-          <img src="/mongmongi-mascot.webp" alt="" width="48" height="48" loading="lazy">
-          <span>${t('몽몽이','Mongmong')} <strong>MONGMONG AI</strong></span>
+          <img src="/mongmongi-mascot.webp" alt="" width="56" height="56" loading="lazy">
+          <span class="site-footer-wordmark"><span>${t('몽몽이','Mongmong')}</span><span lang="en">MONGMONG AI</span></span>
         </a>
-        <p>${t('꿈과 현실이 만나는 순간','Where dreams meet reality')}</p>
+        <p class="site-footer-slogan">${t('꿈과 현실이 만나는 순간','Where dreams meet reality')}</p>
         ${shareControls(code,{compact:true})}
       </section>
       <nav aria-labelledby="footer-service">
@@ -37,8 +37,8 @@ export function siteFooter(language, {interactive=false, languages=true, develop
           ${page('ads')}
         </ul>
       </nav>
-      <nav aria-labelledby="footer-policy">
-        <h2 id="footer-policy">${t('정책','Policies')}</h2>
+      <nav class="site-footer-policy" aria-labelledby="footer-policy">
+        <h2 id="footer-policy">${t('이용 안내','Site information')}</h2>
         <ul>
           ${page('terms')}
           ${page('privacy')}

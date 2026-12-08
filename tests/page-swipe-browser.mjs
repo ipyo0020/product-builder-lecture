@@ -133,6 +133,66 @@ async function testNativeTouch(browser) {
   }
 }
 
+async function testTypography(browser,options,language) {
+  const page=await browser.newPage(options);
+  const fontHosts=new Set(['cdn.jsdelivr.net','hangeul.pstatic.net']);
+  // Allow only local resources and the font CDNs during the design checks.
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    return url.origin===origin || fontHosts.has(url.hostname) ? route.continue() : route.abort();
+  });
+  try {
+    await page.goto(origin+'/'+language+'/#home');
+    const display=language==='ko'?'Maru Buri':'Cormorant Garamond';
+    const sample=language==='ko'?'꿈 해몽':'Dream reading';
+    const displayWeight=language==='ko'?'400':'500';
+    const faces=await page.evaluate(async({display,sample,displayWeight})=>{
+      const load=async(name,weight)=>{
+        try {
+          const faces=await document.fonts.load(weight+' 18px "'+name+'"',sample);
+          return faces.length>0 && faces.every(face=>face.status==='loaded');
+        } catch {
+          return false;
+        }
+      };
+      return Promise.all([load(display,displayWeight),load('Pretendard Variable','400')]);
+    },{display,sample,displayWeight});
+    assert.deepEqual(faces,[true,true],language+' display and text webfonts must load');
+
+    const usesFont=async (selector,family)=>{
+      const computed=await page.locator(selector).first().evaluate(element=>getComputedStyle(element).fontFamily);
+      assert.ok(computed.includes(family),selector+' uses '+computed);
+    };
+    for (const selector of ['#content h1','.square-heading h2','.composer-heading h2']) await usesFont(selector,display);
+    for (const selector of ['#dream','.navigation a','.square-composer textarea','.square-submit','.site-footer']) {
+      await usesFont(selector,'Pretendard Variable');
+    }
+    assert.equal(await page.locator('.square-composer textarea').evaluate(element=>getComputedStyle(element).fontSize),'16px');
+    const footer=await page.locator('.site-footer').evaluate(footer=>{
+      const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
+        const style=getComputedStyle(element);
+        return [style.width,style.height,style.backgroundColor,style.borderColor];
+      });
+      const brand=footer.querySelector('.site-footer-brand').getBoundingClientRect();
+      const service=footer.querySelector('#footer-service').getBoundingClientRect();
+      return {icons,stacked:service.top>=brand.bottom,groups:footer.querySelectorAll('.site-footer-grid > nav').length};
+    });
+    assert.equal(footer.groups,3);
+    assert.ok(footer.icons.length>=6);
+    assert.ok(footer.icons.every(icon=>icon.join()===footer.icons[0].join() && icon[0]==='44px' && icon[1]==='44px'));
+    assert.equal(footer.stacked,Boolean(options.isMobile));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+
+    await page.goto(origin+'/'+language+'/dictionary/');
+    await usesFont('main h1',display);
+    await usesFont('main p','Pretendard Variable');
+    const canonical=await page.locator('link[rel="canonical"]').getAttribute('href');
+    assert.equal(canonical,'https://mongmongai.com/'+language+'/dictionary/');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
   await testMobile(browsers[0],devices['Pixel 7']);
@@ -143,7 +203,9 @@ try {
   await active(desktop,'home');
   await desktop.locator('#navigation a[href="#dictionary"]').click();
   await active(desktop,'dictionary');
-  console.log('Android Chromium, iPhone WebKit, and desktop navigation checks passed.');
+  await testTypography(browsers[1],devices['iPhone 13'],'ko');
+  await testTypography(browsers[0],{viewport:{width:1366,height:900}},'en');
+  console.log('Mobile and desktop navigation, typography, and footer checks passed.');
 } finally {
   await Promise.allSettled(browsers.map(browser=>browser.close()));
   server.close();
