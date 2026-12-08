@@ -12,6 +12,7 @@ import {hallView} from './hall.js';
 import {hallStats} from './service-stats.js';
 import {clearStatsVisitor} from './stats-visitor.js';
 import {mockDream, testAd} from './mock.js';
+import {luckyRevealText} from './lucky-reveal-copy.js';
 
 export {analytics};
 
@@ -94,6 +95,7 @@ export function metadata(language) {
 
 export function installGlobal({getLanguage, changeLanguage, root, renderChrome, render, state, esc, panel, modal, notice, navigate, interpret, followup}) {
   const copy = key => locales[getLanguage()][key];
+  const revealCopy=key=>luckyRevealText[getLanguage()][key];
   const hallLoading=new Map();
   const hallKey = () => new URLSearchParams({...filters,lang:getLanguage()}).toString();
   const counts = {initialReadings:0,followups:0,adRequests:0,adRewards:0};
@@ -261,8 +263,9 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       data:hallCache.get(key),button,hideExamples:!development||hiddenExamples.has(filters.game),statistics:hallStats(getLanguage()),official:lottery()});
   }
 
-  async function requestDream(input) {
+  async function requestDream(input,onRequest) {
     if (turnstileSiteKey) input={...input,turnstile_token:await turnstileToken(turnstileSiteKey,input.request_type)};
+    onRequest();
     const send=()=>fetch('/api/dream',{
       method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(65000),
       body:JSON.stringify(input)
@@ -296,19 +299,98 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       .map(([id,game])=>`<option value="${id}" ${id===readingGame()?'selected':''}>${game.name}</option>`).join('')}</select>
     </label>` : '';
 
+  function normalizedLucky(lucky) {
+    if (lucky?.status!=='complete' || !Object.hasOwn(games,lucky.game)) return null;
+    const rule=ruleFor(games[lucky.game]);
+    const specialCount=rule.special==='ball' ? 1 : 0;
+    if (!validNumbers(lucky.main_numbers,rule.count,rule.max) ||
+        !validNumbers(lucky.special_numbers,specialCount,rule.specialMax)) return null;
+    return {game:lucky.game,entry:{numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null,
+      generation_summary:lucky.generation_summary}};
+  }
+
+  function luckyContent(session) {
+    const game=games[session.game] ?? games[readingGame()] ?? games.lotto645;
+    const rule=ruleFor(game);
+    const {entry}=session;
+    const count=session.revealedCount??0;
+    const total=rule.count+(rule.special==='ball'?1:0);
+    const reveal=session.revealing && count===0;
+    const done=count===total && Boolean(entry);
+    const numbers=entry ? [...entry.numbers,...(entry.special===null?[]:[entry.special])] : [];
+    const drawLabel=session.round ? (session.game==='lotto645'
+      ? (getLanguage()==='ko' ? `제 ${session.round}회` : `Draw ${session.round}`)
+      : String(session.round).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3')) : '';
+    const status=session.luckyError ? revealCopy('luckyUnavailable') :
+      done ? revealCopy('luckyComplete') : session.revealing ? revealCopy('luckySpell') : revealCopy('luckyCollecting');
+    const tiles=Array.from({length:total},(_,index)=>{
+      const visible=index<count && numbers[index]!=null;
+      const number=visible?numbers[index]:'?';
+      const classes=[index===rule.count?'lotto-bonus':'',
+        visible && game===games.lotto645?`lotto-range-${Math.ceil(number/10)}`:'',
+        visible?'':'lucky-question',
+        session.revealing && index===count-1?'lucky-arriving':''].filter(Boolean).join(' ');
+      const label=index===rule.count?` aria-label="${esc(specialLabel(game))} ${number}"`:'';
+      return `<li class="${classes}"${label}>${number}</li>`;
+    }).join('');
+    return `<div class="lucky-reveal-body${reveal?' is-casting':''}">
+      <h2>${copy('lucky')}</h2>
+      <p class="lucky-reveal-status" role="status">${esc(status)}</p>
+      <ul class="lotto-numbers" aria-label="${esc(game.name)}">${tiles}</ul>
+      ${done?`<p>${game.name}${drawLabel?' · '+esc(drawLabel):''}</p>
+        ${entry.generation_summary?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p></details>`:''}
+        <p class="lucky-disclaimer">${revealCopy('luckyRevealDisclaimer')}</p>
+        <div class="actions">${button('copy','copy')}${session.management?button('hallCopyCode','hall-copy-code'):''}</div>`:
+        `<button type="button" class="primary lucky-open" data-global="open-lucky"${session.revealing||(!entry&&!session.hallReceipt)?' disabled':''}>${revealCopy('luckyOpen')}</button>`}
+    </div>`;
+  }
+
+  async function openLucky(session) {
+    if (!session || session.source!=='live' || session.revealing || session.revealedCount ||
+        (!session.entry && !session.hallReceipt)) return;
+    session.revealing=true;
+    session.luckyError=false;
+    const refresh=()=>{
+      if (state.active!==session || location.hash!=='#result') return;
+      const pane=root.querySelector('.lucky-panel');
+      if (pane) pane.innerHTML=luckyContent(session);
+    };
+    refresh();
+    try {
+      if (!session.entry) {
+        const response=await fetch('/api/hall/numbers',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({receipt:session.hallReceipt}),signal:AbortSignal.timeout(8500)
+        });
+        if (!response.ok) throw Error('unavailable');
+        const data=await response.json();
+        const normalized=normalizedLucky(data.lucky);
+        if (!normalized) throw Error('invalid_lucky_number_rules');
+        Object.assign(session,normalized,{management:data.record?.management,round:data.record?.round});
+        rememberReveal(session.hallReceipt);
+        if (session.management) write('hallManagement',session.management);
+      }
+      const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const total=session.entry.numbers.length+(session.entry.special===null?0:1);
+      await wait(reduced?150:1150);
+      for (let index=1;index<=total;index++) {
+        session.revealedCount=index;
+        refresh();
+        await wait(reduced?30:150);
+      }
+    } catch {
+      session.luckyError=true;
+    } finally {
+      session.revealing=false;
+      refresh();
+    }
+  }
+
   function lucky(session) {
     if (session.source==='live') {
-      if (session.report.status!=='ok' || !session.entry) return '';
-      const luckyPanel=content=>panel(copy('lucky'),content).replace('result-panel','result-panel lucky-panel');
-      const disclaimer=`<p class="lucky-disclaimer">${copy('luckyDisclaimer')}</p>`;
-      const controls=session.management?button('hallCopyCode','hall-copy-code'):'';
-      const {entry}=session;
-      const drawLabel=session.round ? (session.game==='lotto645'
-        ? (getLanguage()==='ko' ? `제 ${session.round}회` : `Draw ${session.round}`)
-        : String(session.round).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3')) : '';
-      return luckyPanel(`<p>${games[session.game].name}${drawLabel?' · '+esc(drawLabel):''}</p>${balls(entry,[],false,games[session.game])}
-        ${entry.generation_summary?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p></details>`:''}
-         ${disclaimer}<div class="actions">${button('copy','copy')}${controls}</div>`);
+      if (session.report.status!=='ok') return '';
+      return `<section class="panel result-panel lucky-panel">${luckyContent(session)}</section>`;
     }
     if (!flags.lucky || !session.entry) return flags.lucky ? panel(copy('game'),`<select id="global-game" aria-label="${copy('game')}">${options(lotteryId)}</select>`) : '';
     const entry = session.entry;
@@ -504,6 +586,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if (!target) return;
     const action=target.dataset.global;
     const session=state.active;
+    if (action==='open-lucky') return openLucky(session);
     if (action==='older') return load(draws.get(lotteryId)?.before);
     if (action==='reload') return load();
     if (action==='legal') {
@@ -647,12 +730,12 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
   return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
-    initial: async input=>{
+    initial: async (input,onRequest=()=>{})=>{
       const game=flags.lucky ? readingGame() : null;
       if (liveReports) {
         const {report,hall,record}=await requestDream({
           request_type:'initial',hall_notice:'anonymous-hall-v1',dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
-        });
+        },onRequest);
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,
           overview:report.interpretation,traditional:report.traditional_interpretation,
@@ -662,16 +745,15 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
             description:[symbol.context,symbol.meaning].filter(Boolean).join(' ')})),
           areas:report.life_areas.map(area=>[area.category,area.interpretation])
         };
-        const lucky=report.lucky_numbers;
-        const entry=report.status==='ok' && lucky?.status==='complete' && Object.hasOwn(games,lucky.game)
-          ? {numbers:lucky.main_numbers,special:lucky.special_numbers[0]??null,
-             generation_summary:lucky.generation_summary}
-          : null;
-        if (entry && hall?.receipt) rememberReveal(hall.receipt);
-        if (entry && record?.management) write('hallManagement',record.management);
-        return {source:'live',input,result,report,game:entry?lucky.game:null,entry,
+        const normalized=normalizedLucky(report.lucky_numbers);
+        const hallReceipt=hall?.receipt;
+        if (normalized && hallReceipt) rememberReveal(hallReceipt);
+        if (normalized && record?.management) write('hallManagement',record.management);
+        return {source:'live',input,result,report,game:game??'lotto645',entry:null,...normalized,hallReceipt,
+          luckyError:report.status==='ok' && !normalized && !hallReceipt,
           management:record?.management,round:record?.round};
       }
+      onRequest();
       const session=await mockDream.initial({input,interpret,game});
       counts.initialReadings++;
       if(session.game) generated[session.game]=(generated[session.game]??0)+1;

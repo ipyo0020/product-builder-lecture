@@ -23,7 +23,7 @@ const sample={
     .map(scenario=>({scenario,interpretation:'Consider the change in mood.'})),
   psychological_interpretation:'Reflect on what felt calming.',
   life_areas:[{category:'Relationships',interpretation:'Think about when you feel supported.'}],
-  daily_message:'Take a quiet moment.',lucky_numbers:locked,disclaimer:'For reflection.',notice:''
+  daily_message:'Take a quiet moment.',lucky_numbers:{...locked,status:'disabled'},disclaimer:'For reflection.',notice:''
 };
 const envelope=report=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(report)}]}]});
 const {env,sqlite}=hallEnvironment();
@@ -146,6 +146,22 @@ test('free numbers are saved and recoverable only by the owning browser',async t
   assert.equal((await replay.json()).reused,true);
   assert.equal((await dreamResponse(context({...legacyRequest,receipt:'invalid'},host,env,owner),never)).status,403);
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM service_hall_us_issuances').get().n,1);
+});
+
+test('interpretation ignores missing or malformed model numbers and the symbol catalog supplies a valid fallback',async()=>{
+  const {dreamNumbers}=await import('../server/dream/lucky.js');
+  const {games,ruleFor,validNumbers}=await import('../app/lottery.js');
+  const {lucky_numbers,...withoutNumbers}=sample;
+  assert.deepEqual(parseReport(envelope(withoutNumbers)),sample);
+  assert.deepEqual(parseReport(envelope({...sample,lucky_numbers:{status:'complete',main_numbers:[99]}})),sample);
+  for (const game of Object.keys(games)) {
+    const failed=dreamNumbers(game,'reading-id','파도가 일던 바다를 걸었어요.',sample,()=>{throw Error('generator');});
+    const malformed=dreamNumbers(game,'reading-id','파도가 일던 바다를 걸었어요.',sample,()=>({numbers:[99],special:99}));
+    assert.deepEqual(failed,malformed);
+    const rule=ruleFor(games[game]);
+    assert.ok(validNumbers(failed.main_numbers,rule.count,rule.max));
+    assert.ok(validNumbers(failed.special_numbers,rule.special==='ball'?1:0,rule.specialMax));
+  }
 });
 
 test('production context reports readiness failures with boolean fields only',async t=>{
@@ -473,7 +489,7 @@ test('Pickle browser login grants only initial dream readings and can be revoked
   assert.equal(pickleContext.headers.has('Set-Cookie'),false);
   const info=await pickleContext.json();
   assert.equal(info.dreamReports,true);
-  assert.equal(info.dreamLucky,false);
+  assert.equal(info.dreamLucky,true);
   assert.equal(info.turnstileSiteKey,null);
   assert.equal(info.retentionCapture,false);
   const adminRequest=new Request(siteOrigin+'/api/security',{headers:{Cookie:cookie,Authorization:'Bearer '+key}});
@@ -494,9 +510,18 @@ test('Pickle browser login grants only initial dream readings and can be revoked
     assert.equal(JSON.parse(JSON.parse(body).input).lottery_enabled,false);
     return Response.json(envelope(sample));
   };
-  const reading=await securedDreamResponse({env,request:request(input)},fetchReport,unexpected);
+  const reading=await securedDreamResponse({env,request:request({...input,game:'lotto645'})},fetchReport,unexpected);
   assert.equal(reading.status,200);
-  assert.deepEqual(await reading.json(),{report:sample,hall:null});
+  const issued=await reading.json();
+  const lucky=issued.report.lucky_numbers;
+  assert.equal(lucky.status,'complete');
+  assert.equal(lucky.main_numbers.length,6);
+  const saved=await priorNumbers({env,request:new Request(siteOrigin+'/api/hall/numbers',{
+    method:'POST',headers:{Origin:siteOrigin,Cookie:cookie},body:JSON.stringify({receipt:issued.hall.receipt})
+  })});
+  assert.equal(saved.status,200);
+  assert.deepEqual((await saved.json()).lucky.main_numbers,lucky.main_numbers);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_entries').get().n,1);
   assert.equal((await securedDreamResponse({env,request:request({...input,request_type:'lucky_numbers'})},
     unexpected,unexpected)).status,403);
   assert.equal(sqlite.prepare("SELECT hits FROM security_rate WHERE scope='pickle:dream'").get().hits,1);

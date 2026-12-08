@@ -11,7 +11,7 @@ export async function onRequestGet({request,env}) {
   const enabled=dreamEnabled(env);
   const secured=securityConfigured(env);
   const pickle=await getPickleSession(request,env);
-  const dreamReports=enabled && secured && (Boolean(pickle) || freeNumbersConfigured(env));
+  const dreamReports=enabled && secured && freeNumbersConfigured(env);
   if (!dreamReports && !readinessLogged && request.url?.startsWith(siteOrigin+'/')) {
     readinessLogged=true;
     console.warn('Mongmong dream readiness',{
@@ -31,6 +31,6 @@ export async function onRequestGet({request,env}) {
   return Response.json({country:/^[A-Z]{2}$/.test(country ?? '') ? country : null,
     liveLottery:env.LOTTERY_LIVE==='true',dreamReports,
     retentionCapture:!pickle && env.HALL_RETENTION_CAPTURE==='true',
-    dreamLucky:!pickle && dreamReports,turnstileSiteKey:secured && !pickle ? env.TURNSTILE_SITE_KEY : null},
+    dreamLucky:dreamReports,turnstileSiteKey:secured && !pickle ? env.TURNSTILE_SITE_KEY : null},
     {headers});
 }

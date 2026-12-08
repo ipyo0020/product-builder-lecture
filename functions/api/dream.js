@@ -85,7 +85,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
         json({error:'disabled'},403);
     } catch { return json({error:'unavailable'},503); }
   }
-  if (!pickle && !freeNumbersConfigured(env)) return json({error:'disabled'},503);
+  if (!freeNumbersConfigured(env)) return json({error:'disabled'},503);
   const fingerprint=[type,locale,dream,[...new Set(moods)].sort(),requestedGame];
   const game=games[requestedGame];
   const rule=ruleFor(game);
@@ -163,15 +163,25 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     }
     logOpenAiResult({...timing,traceId,status:200,stage,reason:'report_validated',response,upstream});
 
-    if (report.status!=='ok' || pickle) {
+    if (report.status!=='ok') {
       completed=true;
-      return report.status==='ok' ? json({report,hall:null}) : json({report});
+      return json({report});
     }
 
-    const issued=await issueNumbers(env,{session,fingerprint,dream,report,game:requestedGame,notice:input.hall_notice});
-    if (!issued) return json({error:'unavailable'},503);
+    let issued;
+    try {
+      issued=await issueNumbers(env,{session,fingerprint,dream,report,game:requestedGame,
+        notice:pickle ? undefined : input.hall_notice,archive:!pickle && env.HALL_RETENTION_CAPTURE==='true'});
+    } catch {
+      console.warn(JSON.stringify({component:'mongmong_lucky',traceId,event:'persistence_failed'}));
+      return json({error:'unavailable'},503);
+    }
+    if (!issued) {
+      console.warn(JSON.stringify({component:'mongmong_lucky',traceId,event:'issuance_unavailable'}));
+      return json({error:'unavailable'},503);
+    }
     completed=true;
-    countReading=new URL(request.url).origin===siteOrigin;
+    countReading=!pickle && new URL(request.url).origin===siteOrigin;
     return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record});
   } catch {
     return json({error:'unavailable'},503);
@@ -180,28 +190,35 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   }
 }
 
-async function issueNumbers(env,{session,fingerprint,dream,report,game,notice}) {
+async function issueNumbers(env,{session,fingerprint,dream,report,game,notice,archive}) {
   const {receipt,hall}=await freeReadingReceipt(env,session,fingerprint,new Date(),notice);
   const lucky=dreamNumbers(game,receipt.id,dream,report);
-  const now=new Date();
-  const archive=env.HALL_RETENTION_CAPTURE==='true';
   const anonymous=archive && receipt.notice===hallNoticeVersion;
-  let record;
-  if (game==='lotto645') {
-    record=await recordEntry(env,{receipt,target:koreaTarget(now),dream,initial:report,
-      report:{lucky_numbers:lucky},generatedAt:now.toISOString(),now,archive,anonymous,free:true});
-  } else {
-    const saved=await recordOtherGame(env,receipt,game,lucky,now,
-      archive ? {dream,initial:report,anonymous} : undefined,{free:true});
-    if (saved) record={
-      management:await signHall(env,{kind:'management',id:receipt.id}),
-      round:usHallTarget(game,now).round
-    };
+
+  for (let attempt=0;attempt<2;attempt++) {
+    const now=new Date();
+    try {
+      let record;
+      if (game==='lotto645') {
+        record=await recordEntry(env,{receipt,target:koreaTarget(now),dream,initial:report,
+          report:{lucky_numbers:lucky},generatedAt:now.toISOString(),now,archive,anonymous,free:true});
+      } else {
+        const saved=await recordOtherGame(env,receipt,game,lucky,now,
+          archive ? {dream,initial:report,anonymous} : undefined,{free:true});
+        if (saved) record={
+          management:await signHall(env,{kind:'management',id:receipt.id}),
+          round:usHallTarget(game,now).round
+        };
+      }
+      if (record) return {lucky,hall,record};
+      // D1 may have committed the issuance before a previous request failed.
+      const saved=await savedReveal(env,receipt,now);
+      if (saved) return {...saved,hall};
+    } catch (error) {
+      if (attempt===1) throw error;
+    }
   }
-  if (record) return {lucky,hall,record};
-  // A prior attempt may have committed the numbers before its HTTP request failed.
-  const saved=await savedReveal(env,receipt,now);
-  return saved ? {...saved,hall} : null;
+  return null;
 }
 
 export async function onRequestPost(context) {

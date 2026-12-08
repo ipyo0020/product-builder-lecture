@@ -591,9 +591,9 @@ document.addEventListener("submit",async event=>{
  state.generating=true;
  document.querySelector("#dream-error").hidden=true;
  updateDreamSubmit(form);
- const endRitual=beginRitual();
+ let endRitual;
  try {
-  const session=await globalUi.initial(input);
+  const session=await globalUi.initial(input,()=>{endRitual=beginRitual()});
   state.active={...session,createdAt:Date.now()};
   state.answers=[];
   dreamView="result";
@@ -602,7 +602,7 @@ document.addEventListener("submit",async event=>{
   const message=globalUi.dreamError(error);
   if(location.hash==="#home"||!location.hash)showDreamError(globalUi.copy(message));
  } finally {
-  endRitual();
+  endRitual?.();
   state.generating=false;
   if(location.hash==="#home"||!location.hash)updateDreamSubmit(root.querySelector("#dream-form"));
  }

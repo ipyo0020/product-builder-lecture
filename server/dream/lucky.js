@@ -1,8 +1,25 @@
-import {games,generate} from '../../app/lottery.js';
+import {games,generate,ruleFor,validNumbers} from '../../app/lottery.js';
+import {symbolPairs} from '../../app/locales/symbol-data.js';
 
-export function dreamNumbers(game,readingId,dream,report) {
-  const seed=JSON.stringify([game,readingId,dream,report.symbols.map(symbol=>symbol.name)]);
-  const {numbers:main,special:ball}=generate(games[game],seed);
+export function dreamNumbers(game,readingId,dream,report,generator=generate) {
+  const lottery=games[game];
+  const rule=ruleFor(lottery);
+  const tags=report.symbols.map(symbol=>symbol.name.trim()).filter(Boolean);
+  const seed=JSON.stringify([game,readingId,dream,tags]);
+  const valid=result=>validNumbers(result?.numbers,rule.count,rule.max) &&
+    (rule.special==='ball' ? validNumbers([result.special],1,rule.specialMax) : result.special===null);
+
+  let result;
+  if (tags.length) {
+    try { result=generator(lottery,seed); } catch {}
+  }
+  if (!valid(result)) {
+    const symbols=symbolPairs.filter(({korean,english})=>korean.pattern.test(dream) || english.pattern.test(dream))
+      .slice(0,8).map(({korean})=>korean.name);
+    result=generate(lottery,JSON.stringify(['catalog',game,readingId,dream,symbols]));
+  }
+
+  const {numbers:main,special:ball}=result;
   const special=ball===null ? [] : [ball];
   const korean=report.locale==='ko';
   const generationSummary=korean

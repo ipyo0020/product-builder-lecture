@@ -50,3 +50,58 @@
 .dream-game {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;margin:0 0 .9rem;color:var(--muted);font-size:.875rem}
 .dream-game select {max-width:100%;min-height:40px;padding:.35rem .55rem;border:1px solid var(--line);border-radius:.55rem;background:var(--surface);color:var(--ink)}
 .display-ad {margin:clamp(1.5rem,5vw,3rem) auto}
+
+.lucky-reveal-body {
+  position:relative;
+  display:grid;
+  justify-items:center;
+  gap:.75rem;
+  padding:clamp(.25rem,2vw,.85rem);
+}
+.lucky-reveal-body h2 {justify-content:center}
+.lucky-reveal-status {min-height:1.7em;color:#e5d2f2}
+.lucky-open {background:#e4c58d;color:#2b1b37;min-width:min(14rem,100%)}
+.lucky-open:hover:not(:disabled) {background:#f2d9a5}
+.lucky-panel .lucky-question {
+  background:radial-gradient(circle at 35% 25%,#4d3864,#2a2041 75%);
+  border-color:#bd96e285;
+  color:#f1d6a1;
+}
+.lucky-reveal-body.is-casting {
+  animation:lucky-aura 1.15s ease-in-out both;
+}
+.lucky-reveal-body.is-casting::before,
+.lucky-reveal-body.is-casting::after {
+  content:"✦";
+  position:absolute;
+  pointer-events:none;
+  inset-block-start:36%;
+  inset-inline-start:14%;
+  color:#f3d79c;
+  text-shadow:0 0 14px #d8b8ff, 1.3rem .8rem 10px #cfadeb;
+  animation:lucky-stardust 1.15s ease-out both;
+}
+.lucky-reveal-body.is-casting::after {
+  inset-block-start:20%;
+  inset-inline-start:auto;
+  inset-inline-end:15%;
+  color:#e1baff;
+  animation-delay:.1s;
+}
+.lucky-arriving {animation:lucky-arrive .2s ease-out both}
+@keyframes lucky-aura {
+  45% {background-color:#d2a6ff0c;box-shadow:0 0 1.7rem #c093ee38}
+}
+@keyframes lucky-stardust {
+  from {opacity:0;transform:translateY(.8rem) scale(.65)}
+  35% {opacity:1}
+  to {opacity:0;transform:translateY(-1rem) scale(1.15)}
+}
+@keyframes lucky-arrive {
+  from {opacity:.55;transform:translateY(.2rem) scale(.88)}
+  to {opacity:1;transform:translateY(0) scale(1)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .lucky-reveal-body.is-casting,.lucky-arriving {animation:none}
+  .lucky-reveal-body.is-casting::before,.lucky-reveal-body.is-casting::after {display:none}
+}
