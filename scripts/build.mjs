@@ -25,10 +25,13 @@ const preview=localPreview || pagesCardPreview;
 const noindex=preview || (process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH!=='main');
 const output=localPreview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
-const assetVersion=async path=>createHash('sha256').update(await readFile(path)).digest('hex').slice(0,12);
-const [squareVersion,globalVersion,globalStyleVersion]=await Promise.all([
-  assetVersion('app/dream-square.js'),assetVersion('app/global.js'),assetVersion('app/global.css')
+const version=content=>createHash('sha256').update(content).digest('hex').slice(0,12);
+const assetVersion=async path=>version(await readFile(path));
+const [squareVersion,shareVersion,globalStyleVersion,globalSource]=await Promise.all([
+  assetVersion('app/dream-square.js'),assetVersion('app/share.js'),assetVersion('app/global.css'),readFile('app/global.js','utf8')
 ]);
+const globalScript=globalSource.replace('./share.js',`./share.js?v=${shareVersion}`);
+const globalVersion=version(globalScript);
 const analyticsTemplate=/<template id="optional-analytics">[\s\S]*?<\/template>/;
 const optionalAnalytics=noindex?'':template.match(analyticsTemplate)?.[0]??'';
 const adsText=noindex?'':await readFile('ads.txt','utf8');
@@ -124,6 +127,7 @@ const sourceLink=(key,code)=>`<a href="${references[key].url}">${escape(referenc
 await rm(output,{force:true,recursive:true});
 await mkdir(output);
 for(const relative of ['dream-sky.webp','mongmongi-mascot.webp','app','words','word-index.js']) await cp(relative,output+'/'+relative,{recursive:true});
+await writeFile(output+'/app/global.js',globalScript);
 await mkdir(output+'/pwa');
 for(const asset of ['icon-192','icon-512','maskable-512','apple-touch-icon','social-preview']){
   await cp(`pwa/${asset}.png`,`${output}/pwa/${asset}.png`);
@@ -143,6 +147,7 @@ for(const [code,locale] of Object.entries(languages)){
     .replace(analyticsTemplate,()=>optionalAnalytics)
     .replace('/app/dream-square.js',`/app/dream-square.js?v=${squareVersion}`)
     .replace('/app/global.js',`/app/global.js?v=${globalVersion}`)
+    .replace('/app/share.js',`/app/share.js?v=${shareVersion}`)
     .replace('/app/global.css',`/app/global.css?v=${globalStyleVersion}`)
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)
     .replace('<!-- brand-label -->몽몽이 홈',escape(labels.text3))

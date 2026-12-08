@@ -39,6 +39,20 @@ const copy = {
   }
 };
 
+function shareButtons(text,actions) {
+  return `<div class="share-buttons">
+    ${actions.map(action=>`<button type="button" class="share-action share-action-${action}" data-share-action="${action}" title="${text.actions[action]}">
+      <span class="share-circle">${shareIcon(action==='image'?'card':action)}</span>
+      <span class="share-label">${text.actions[action]}</span>
+    </button>`).join('')}
+  </div>`;
+}
+
+function shareFeedback(text) {
+  return `<p class="share-status" data-share-status role="status" hidden></p>
+    <input class="share-manual" data-share-manual aria-label="${text.actions.copy}" readonly hidden>`;
+}
+
 export function shareControls(locale,{result=false,compact=false,article=false}={}) {
   const text=copy[locale]??copy.en;
   const surface=result?'result':article?'dictionary':'home';
@@ -47,15 +61,24 @@ export function shareControls(locale,{result=false,compact=false,article=false}=
   return `<section class="share-block${compact?' share-block-compact':''}${result?' share-block-result':''}" data-share-block="${surface}" aria-label="${heading}">
     ${compact?'':`<h2>${heading}</h2>`}
     ${result?`<p class="share-description">${text.dreamDescription}</p>`:''}
-    <div class="share-buttons">
-      ${actions.map(action=>`<button type="button" class="share-action share-action-${action}" data-share-action="${action}" title="${text.actions[action]}">
-        <span class="share-circle">${shareIcon(action==='image'?'card':action)}</span>
-        <span class="share-label">${text.actions[action]}</span>
-      </button>`).join('')}
-    </div>
-    <p class="share-status" data-share-status role="status" hidden></p>
-    <input class="share-manual" data-share-manual aria-label="${text.actions.copy}" readonly hidden>
+    ${shareButtons(text,actions)}
+    ${shareFeedback(text)}
   </section>`;
+}
+
+export function luckyShareControls(locale) {
+  const text=copy[locale]??copy.en;
+  const korean=locale==='ko';
+  return `<div class="share-block lucky-share-tools" data-share-block="result" aria-label="${text.dreamHeading}">
+    <button type="button" class="primary lucky-card-cta" data-share-action="image">${shareIcon('card')}
+      ${korean?'나만의 꿈 카드 만들기':'Create my dream card'}
+    </button>
+    <details class="lucky-share-picker">
+      <summary class="secondary">${shareIcon('native')}${korean?'공유하기':'Share'}</summary>
+      ${shareButtons(text,[...platforms,'copy','native'])}
+    </details>
+    ${shareFeedback(text)}
+  </div>`;
 }
 
 export function makeShareUrl(locale,platform,articlePath='') {

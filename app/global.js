@@ -13,6 +13,7 @@ import {hallStats} from './service-stats.js';
 import {clearStatsVisitor} from './stats-visitor.js';
 import {mockDream, testAd} from './mock.js';
 import {luckyRevealText} from './lucky-reveal-copy.js';
+import {luckyShareControls} from './share.js';
 
 export {analytics};
 
@@ -316,7 +317,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const count=session.revealedCount??0;
     const total=rule.count+(rule.special==='ball'?1:0);
     const reveal=session.revealing && count===0;
-    const done=count===total && Boolean(entry);
+    const done=count===total && Boolean(entry) && !session.revealing;
     const numbers=entry ? [...entry.numbers,...(entry.special===null?[]:[entry.special])] : [];
     const drawLabel=session.round ? (session.game==='lotto645'
       ? (getLanguage()==='ko' ? `제 ${session.round}회` : `Draw ${session.round}`)
@@ -339,8 +340,9 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       <ul class="lotto-numbers" aria-label="${esc(game.name)}">${tiles}</ul>
       ${done?`<p>${game.name}${drawLabel?' · '+esc(drawLabel):''}</p>
         ${entry.generation_summary?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p></details>`:''}
-        <p class="lucky-disclaimer">${revealCopy('luckyRevealDisclaimer')}</p>
-        <div class="actions">${button('copy','copy')}${session.management?button('hallCopyCode','hall-copy-code'):''}</div>`:
+        ${luckyShareControls(getLanguage())}
+        <button type="button" class="text-button lucky-copy" data-global="copy">${getLanguage()==='ko'?'행운번호 복사':'Copy lucky numbers'}</button>
+        <p class="lucky-disclaimer">${copy('luckyDisclaimer')}</p>`:
         `<button type="button" class="primary lucky-open" data-global="open-lucky"${session.revealing||(!entry&&!session.hallReceipt)?' disabled':''}>${revealCopy('luckyOpen')}</button>`}
     </div>`;
   }
@@ -616,15 +618,19 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       filters.page=Math.max(0,filters.page+(action==='hall-next'?1:-1));
       return render();
     }
-    if (action==='hall-copy-code' && session?.management) {
-      try {await navigator.clipboard.writeText(session.management);notice(copy('copied'));}
-      catch {notice(copy('copyError'));}
+    if (action==='hall-copy-code') {
+      const code=dialog.querySelector('#hall-code')?.value.trim();
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        notice(getLanguage()==='ko'?'관리 코드를 복사했어요.':'Management code copied.');
+      } catch {notice(copy('copyError'));}
       return;
     }
     if (action==='hall-manage') {
       modal(copy('hallManage'),`<label>${copy('hallCode')} <input id="hall-code" type="password"
         value="${esc(session?.management || read('hallManagement') || '')}" autocomplete="off"></label><p>${copy('hallPolicy')}</p>
-        <div class="actions">${button('hallWithdraw','hall-withdraw')}${button('hallDelete','hall-delete')}</div>`);
+        <div class="actions">${button('hallCopyCode','hall-copy-code')}${button('hallWithdraw','hall-withdraw')}${button('hallDelete','hall-delete')}</div>`);
       return;
     }
     if (action==='hall-withdraw' || action==='hall-delete') {

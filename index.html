@@ -441,7 +441,7 @@ function render(){
    ${r.message?panel(advice,`<p class="message">${esc(r.message)}</p>`):""}
    ${live?`<p class="reading-disclaimer">${esc(globalUi.copy("reportNotice"))}</p>`:""}
    ${globalUi.lucky(a)}
-   ${shareControls(language,{result:true})}
+   ${!live || (!a.entry && !a.hallReceipt)?shareControls(language,{result:true}):""}
    <div class="result-next-actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>
   </div>
   ${globalUi.ads("result")}`;
