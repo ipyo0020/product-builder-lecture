@@ -310,7 +310,16 @@ async function testTypography(browser,options,language) {
     }
     const lucky=page.locator('.lucky-panel');
     await lucky.waitFor();
-    const displayed=(await lucky.locator('.lotto-numbers li:not(.lotto-plus)').allTextContents()).map(Number);
+    const tiles=lucky.locator('.lotto-numbers li');
+    assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
+    await lucky.locator('[data-global="open-lucky"]').click();
+    assert.equal(await lucky.locator('.lucky-reveal-status').textContent(),
+      language==='ko'?'수리수리 당첨되라, 얏!':'A little magic. May luck find you!');
+    assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
+    await page.waitForFunction(()=>document.querySelectorAll('.lucky-panel .lotto-numbers li:not(.lucky-question)').length===1);
+    assert.equal((await tiles.allTextContents()).filter(value=>value==='?').length,5);
+    await lucky.locator('.lucky-disclaimer').waitFor();
+    const displayed=(await tiles.allTextContents()).map(Number);
     assert.deepEqual(displayed,game==='lotto645'?numbers:[...numbers,8]);
     assert.equal(initialRequests,1);
     assert.equal(await page.locator('[data-global="generate-lucky"], .lucky-locked, .display-ad').count(),0);

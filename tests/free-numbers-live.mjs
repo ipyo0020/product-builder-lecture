@@ -4,7 +4,8 @@ import {siteOrigin} from '../app/site.js';
 import {validNumbers} from '../app/lottery.js';
 
 const {chromium,devices}=createRequire(import.meta.url)(process.argv[2]);
-const browser=await chromium.launch();
+const browser=await chromium.launch({headless:false});
+const pickleKey=(process.env.PICKLE_CREDENTIAL??'').split('.')[0];
 let page;
 let stage='open_public_form';
 try {
@@ -24,14 +25,28 @@ try {
     if (url.origin===siteOrigin || url.hostname==='challenges.cloudflare.com') return route.continue();
     return route.abort();
   });
+  if (/^[a-f0-9]{64}$/.test(pickleKey)) {
+    stage='configured_pickle_login';
+    const login=siteOrigin+'/api/pickle/login';
+    await page.goto(login,{waitUntil:'domcontentloaded',timeout:25000});
+    await page.locator('input[name="key"]').fill(pickleKey);
+    const [loggedIn]=await Promise.all([
+      page.waitForResponse(response=>response.url()===login && response.request().method()==='POST',{timeout:15000}),
+      page.locator('button[type="submit"]').click()
+    ]);
+    assert.equal(loggedIn.status(),303);
+    console.log('Using a scoped Pickle browser session for the live test.');
+  }
   await page.goto(siteOrigin+'/ko/',{waitUntil:'domcontentloaded',timeout:25000});
   await page.locator('#dream-game').selectOption('lotto645',{timeout:15000});
   await page.locator('#dream').fill('달빛이 비치는 조용한 호수에서 작은 나무배를 타고 있었어요. 물결이 잔잔해서 마음이 평온했어요.');
   stage='public_challenge_and_initial_request';
   const posted=page.waitForResponse(response=>response.url()===siteOrigin+'/api/dream' &&
-    response.request().method()==='POST',{timeout:145000});
+    response.request().method()==='POST',{timeout:185000});
+  const formError=page.locator('#dream-error:not([hidden])').waitFor({timeout:185000}).then(()=>null);
   await page.locator('#dream-form button[type="submit"]').click();
-  const response=await posted;
+  const response=await Promise.race([posted,formError]);
+  if (!response) throw Error('The form reported an error before the reading response');
   if (response.status()!==200) {
     const trace=await response.headerValue('x-mongmong-dream-trace');
     console.error('Initial reading HTTP '+response.status()+(/^[a-f0-9-]{36}$/.test(trace??'')?' (trace '+trace+')':''));
@@ -52,7 +67,19 @@ try {
   const panel=page.locator('.lucky-panel');
   await panel.waitFor({timeout:10000});
   assert.equal(await panel.locator('h2').textContent(),'내 꿈에 맞는 행운번호');
-  assert.deepEqual((await panel.locator('.lotto-numbers li').allTextContents()).map(Number),lucky.main_numbers);
+  const tiles=panel.locator('.lotto-numbers li');
+  assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
+  assert.equal(await panel.locator('.lucky-reveal-status').textContent(),'몽몽이가 당신의 꿈속 행운을 모으고 있어요');
+  stage='open_and_reveal_saved_numbers';
+  await panel.getByRole('button',{name:'행운번호 열어보기'}).click();
+  assert.equal(await panel.locator('.lucky-reveal-status').textContent(),'수리수리 당첨되라, 얏!');
+  assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
+  await page.waitForFunction(()=>document.querySelectorAll('.lucky-panel .lotto-numbers li:not(.lucky-question)').length===1);
+  assert.equal((await tiles.allTextContents()).filter(value=>value==='?').length,5);
+  await panel.locator('.lucky-disclaimer').waitFor();
+  assert.equal(await panel.locator('.lucky-reveal-status').textContent(),'몽몽이가 전한 오늘의 행운 숫자예요');
+  assert.deepEqual((await tiles.allTextContents()).map(Number),lucky.main_numbers);
+  assert.equal(initialCount,1);
   assert.equal(await page.locator('[data-global="generate-lucky"], .lucky-locked').count(),0);
 
   stage='persisted_numbers_readback';
@@ -68,11 +95,12 @@ try {
   assert.equal(stored.game,lucky.game);
   assert.deepEqual(stored.numbers,lucky.main_numbers);
   assert.equal(stored.round,result.record.round);
-  console.log('A single public reading immediately displayed six numbers. D1 read-back matched the display and round.');
+  console.log('One live reading displayed the closed card, spell, and sequential numbers. D1 read-back matched the display and round.');
 } catch {
   console.error('Production verification stopped at '+stage+'.');
   if (stage==='public_challenge_and_initial_request') {
     const errorVisible=await page.locator('#dream-error').isVisible().catch(()=>false);
+    if (errorVisible) console.error('Public UI: '+(await page.locator('#dream-error').textContent()).trim().slice(0,180));
     const challengeVisible=await page.locator('#turnstile-host').isVisible().catch(()=>false);
     console.error('Public form error visible: '+errorVisible+'. Turnstile host visible: '+challengeVisible+'.');
   }

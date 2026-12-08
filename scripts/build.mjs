@@ -25,7 +25,10 @@ const preview=localPreview || pagesCardPreview;
 const noindex=preview || (process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH!=='main');
 const output=localPreview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
-const squareVersion=createHash('sha256').update(await readFile('app/dream-square.js')).digest('hex').slice(0,12);
+const assetVersion=async path=>createHash('sha256').update(await readFile(path)).digest('hex').slice(0,12);
+const [squareVersion,globalVersion,globalStyleVersion]=await Promise.all([
+  assetVersion('app/dream-square.js'),assetVersion('app/global.js'),assetVersion('app/global.css')
+]);
 const analyticsTemplate=/<template id="optional-analytics">[\s\S]*?<\/template>/;
 const optionalAnalytics=noindex?'':template.match(analyticsTemplate)?.[0]??'';
 const adsText=noindex?'':await readFile('ads.txt','utf8');
@@ -139,6 +142,8 @@ for(const [code,locale] of Object.entries(languages)){
     .replace(/<meta name="description"[^>]*>\s*<title>[^<]*<\/title>/,()=>landingHead)
     .replace(analyticsTemplate,()=>optionalAnalytics)
     .replace('/app/dream-square.js',`/app/dream-square.js?v=${squareVersion}`)
+    .replace('/app/global.js',`/app/global.js?v=${globalVersion}`)
+    .replace('/app/global.css',`/app/global.css?v=${globalStyleVersion}`)
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)
     .replace('<!-- brand-label -->몽몽이 홈',escape(labels.text3))
     .replace('<!-- navigation-label -->주 메뉴',escape(labels.text4))

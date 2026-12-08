@@ -255,6 +255,7 @@ jobs:
     needs: deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    environment: production
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -262,12 +263,14 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - name: Verify one public reading and its saved numbers without loading ads
+      - name: Verify one live reading, reveal animation, and its saved numbers
+        env:
+          PICKLE_CREDENTIAL: ${{ secrets.PICKLE_CREDENTIAL }}
         run: |
           browser_dir="$RUNNER_TEMP/free-numbers-live"
           npm install --prefix "$browser_dir" --no-save playwright@1.57.0
           "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium
-          node tests/free-numbers-live.mjs "$browser_dir/node_modules/playwright"
+          xvfb-run -a node tests/free-numbers-live.mjs "$browser_dir/node_modules/playwright"
 
   live-pickle:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[verify-pickle-live]')

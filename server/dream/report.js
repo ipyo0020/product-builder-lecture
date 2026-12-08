@@ -76,6 +76,10 @@ export function parseReport(response,{type,locale,game,rule}={}) {
     .map(item=>item.text).join('');
   if (!text.trim()) throw Error('invalid_missing_output_text');
   const report=JSON.parse(text);
+  if (report?.request_type==='initial') {
+    report.lucky_numbers={status:'disabled',game:'',main_numbers:[],special_numbers:[],
+      generation_summary:'',explanations:[]};
+  }
   if (!isReport(report)) throw Error('invalid_report_shape');
   if (type && report.request_type!==type) throw Error('invalid_request_type');
   if (locale && report.locale!==locale) throw Error('invalid_locale');
