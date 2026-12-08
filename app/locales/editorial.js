@@ -55,13 +55,13 @@ export const faq = {
     ['AI 해몽은 어떻게 작성되나요?', '요청하면 입력한 꿈과 선택한 감정을 바탕으로 AI가 가능한 해석을 작성해요. 꿈 사전은 별도로 제공돼요. AI 해석은 틀릴 수 있으니 자신의 경험과 비교해 참고해 주세요. 실명과 연락처는 입력하지 마세요.'],
     ['전통 해몽과 심리적 관점은 어떻게 다른가요?', '전통 해몽은 특정 문화와 시대에 전해진 믿음을 소개해요. 심리적 관점은 꿈에서 느낀 감정과 최근 경험을 비교해 보는 질문을 제공해요. 꿈으로 미래나 건강 상태를 확인할 수 없어요.'],
     ['꿈 카드나 댓글을 공개할 때 무엇을 확인하나요?', '꿈 카드에 개인을 알아볼 수 있는 내용이 있는지 확인하고 공유 대상을 선택하세요. 꿈 광장에 올린 댓글과 첨부는 다른 방문자가 볼 수 있고, 문제 있는 글은 신고할 수 있어요.'],
-    ['행운번호와 공식 추첨 결과는 어떤 관계인가요?', '행운번호는 오락용이에요. 공정한 추첨에서 같은 게임의 유효한 조합은 모두 같은 당첨 확률을 가져요. 명예의 전당은 번호 일치 기록이며 실제 구매나 당첨을 확인하지 않아요.']
+    ['행운번호와 공식 추첨 결과는 어떤 관계인가요?', '해몽 결과 하단에서 별도의 광고나 버튼 없이 행운번호를 볼 수 있어요. 행운번호는 오락용이에요. 공정한 추첨에서 같은 게임의 유효한 조합은 모두 같은 당첨 확률을 가져요. 명예의 전당은 번호 일치 기록이며 실제 구매나 당첨을 확인하지 않아요.']
   ],
   en: [
     ['Can I visit without submitting a dream?', 'Browse symbols, scenarios and references in the dictionary without an account or a dream submission. Start with an object or scene you remember clearly.'],
     ['How are AI readings written?', 'When you request a reading, AI uses the dream and any emotions you select to suggest possible interpretations. The dictionary is available separately. AI can make mistakes, so compare its suggestions with your own experience. Leave out real names and contact details.'],
     ['How do folklore and psychological perspectives differ?', 'Folklore describes beliefs passed down in a particular culture and period. The psychological perspective offers questions for comparing dream emotions with recent experiences. Dreams cannot establish future events or health conditions.'],
     ['What should I check before sharing a card or comment?', 'Check your dream card for identifying details and choose who can see it. Dream Square comments and attachments may be visible to other visitors. You can report a post that causes concern.'],
-    ['How do lucky numbers relate to official results?', 'Lucky numbers are for entertainment. In a fair draw, every valid combination in the same game has equal odds. The Hall of Fame records number matches. It does not verify ticket purchases or prizes.']
+    ['How do lucky numbers relate to official results?', 'Lucky numbers appear below your reading automatically and are for entertainment. In a fair draw, every valid combination in the same game has equal odds. The Hall of Fame records number matches. It does not verify ticket purchases or prizes.']
   ]
 };

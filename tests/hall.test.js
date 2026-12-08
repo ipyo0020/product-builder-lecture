@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {cleanupHall,hallRetentionStatus} from '../server/hall-retention.js';
-import {hallEnvironment,rewardDream} from './hall-fixture.js';
+import {hallEnvironment,legacyReward} from './hall-fixture.js';
 import {koreaTarget,recordEntry,syncKorea,verify} from '../server/hall.js';
 import {onRequestGet as hall} from '../functions/api/hall.js';
 import {onRequestPost as manage,onRequestPut as review} from '../functions/api/hall/manage.js';
@@ -39,9 +39,7 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   const now=new Date();
   const target=koreaTarget(now);
   const makeEntry = async (dream,consent,eventId,result=report,publicationScope) => {
-    const rewarded=await rewardDream(env,dream,story,eventId);
-    assert.equal(rewarded.response.status,200);
-    assert.equal((await rewarded.callback(rewarded.event)).status,200);
+    const rewarded=await legacyReward(env,dream,story,eventId);
     const receipt=await verify(env.HALL_SESSION_SECRET,rewarded.receipt);
     const input={receipt,target,dream,initial:story,archive:true,consent,publicationScope,report:result,generatedAt:now.toISOString(),now:new Date()};
     const record=await recordEntry(env,input);
@@ -141,8 +139,7 @@ test('only enrolled winners can publish catalog copy, and owner deletion preserv
   const now=new Date();
   const target=koreaTarget(now);
   const make=async(event,dream,anonymous)=>{
-    const reward=await rewardDream(env,dream,story,event);
-    assert.equal((await reward.callback(reward.event)).status,200);
+    const reward=await legacyReward(env,dream,story,event);
     const receipt=await verify(env.HALL_SESSION_SECRET,reward.receipt);
     return recordEntry(env,{receipt,target,dream,initial:story,archive:true,anonymous,report,
       generatedAt:now.toISOString(),now:new Date()});

@@ -1,6 +1,6 @@
 import {siteOrigin} from '../../app/site.js';
 import {dreamEnabled} from './dream.js';
-import {rewardedAdsConfigured} from '../../server/hall.js';
+import {freeNumbersConfigured} from '../../server/hall.js';
 import {getPickleSession} from '../../server/pickle.js';
 import {getSession,securityConfigured,sessionCookie} from '../../server/security.js';
 
@@ -10,7 +10,8 @@ export async function onRequestGet({request,env}) {
   const country=request.cf?.country;
   const enabled=dreamEnabled(env);
   const secured=securityConfigured(env);
-  const dreamReports=enabled && secured;
+  const pickle=await getPickleSession(request,env);
+  const dreamReports=enabled && secured && (Boolean(pickle) || freeNumbersConfigured(env));
   if (!dreamReports && !readinessLogged && request.url?.startsWith(siteOrigin+'/')) {
     readinessLogged=true;
     console.warn('Mongmong dream readiness',{
@@ -24,13 +25,12 @@ export async function onRequestGet({request,env}) {
     });
   }
   const headers=new Headers({'Cache-Control':'no-store'});
-  const pickle=await getPickleSession(request,env);
   if (!pickle && env.MONGMONG_SESSION_SECRET && !await getSession(request,env)) {
     headers.append('Set-Cookie',await sessionCookie(env));
   }
   return Response.json({country:/^[A-Z]{2}$/.test(country ?? '') ? country : null,
     liveLottery:env.LOTTERY_LIVE==='true',dreamReports,
     retentionCapture:!pickle && env.HALL_RETENTION_CAPTURE==='true',
-    dreamLucky:!pickle && secured && rewardedAdsConfigured(env),turnstileSiteKey:secured && !pickle ? env.TURNSTILE_SITE_KEY : null},
+    dreamLucky:!pickle && dreamReports,turnstileSiteKey:secured && !pickle ? env.TURNSTILE_SITE_KEY : null},
     {headers});
 }

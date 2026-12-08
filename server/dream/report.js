@@ -96,7 +96,7 @@ export function parseReport(response,{type,locale,game,rule}={}) {
     if (lucky.main_numbers.length || lucky.special_numbers.length || lucky.explanations.length ||
         lucky.status==='complete') throw Error('invalid_locked_numbers');
     if (report.request_type==='initial' && report.status==='ok' &&
-        (lucky.status!=='locked' || report.scenario_interpretations.length<3 ||
+        (!['disabled','locked'].includes(lucky.status) || report.scenario_interpretations.length<3 ||
          report.scenario_interpretations.length>5 || report.symbols.length>5 ||
          report.life_areas.length>3)) throw Error('invalid_initial_report_limits');
     return report;

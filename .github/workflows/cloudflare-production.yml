@@ -65,6 +65,8 @@ jobs:
           CF_PAGES: '1'
           CF_PAGES_BRANCH: main
           KAKAO_JAVASCRIPT_KEY: ${{ vars.KAKAO_JAVASCRIPT_KEY }}
+          ADSENSE_DISPLAY_APPROVED: ${{ vars.ADSENSE_DISPLAY_APPROVED }}
+          ADSENSE_DISPLAY_SLOT: ${{ vars.ADSENSE_DISPLAY_SLOT }}
 
       - name: Check production branch, Pages settings, and D1 schema
         env:
@@ -91,6 +93,10 @@ jobs:
           if [[ "$status" != 200 ]] || ! jq -e '.success == true' "$project_response" >/dev/null; then
             codes=$(jq -r '[.errors[]?.code | numbers] | join(", ")' "$project_response" 2>/dev/null || true)
             echo "::error::Cloudflare Pages project lookup failed (HTTP $status; API error codes: ${codes:-unknown}). Verify the Account ID, project name, and token access."
+            exit 1
+          fi
+          if ! jq -e '.result.deployment_configs.production.env_vars.HALL_SESSION_SECRET.type == "secret_text"' "$project_response" >/dev/null; then
+            echo "::error::The existing HALL_SESSION_SECRET binding is required to sign and recover free number issuances."
             exit 1
           fi
           if ! jq -e '.result.production_branch == "main"' "$project_response" >/dev/null; then
@@ -192,10 +198,10 @@ jobs:
               jq -e '(.items | type == "array" and length <= 10) and (.hasMore | type == "boolean")' >/dev/null
           done
 
-      - name: Read the live dream and reward feature status
+      - name: Verify automatic free numbers are active
         run: |
           curl --fail --silent --show-error --retry 3 --max-time 15 https://mongmongai.com/api/context |
-            jq -e 'select((.dreamReports | type) == "boolean" and .dreamLucky == false) | {dreamReports, dreamLucky}'
+            jq -e 'select(.dreamReports == true and .dreamLucky == true) | {dreamReports, dreamLucky}'
 
       - name: Verify public dictionary and FAQ in both languages
         run: |
@@ -243,9 +249,29 @@ jobs:
                   assert robots.can_fetch(crawler, path), crawler + ' is blocked at ' + path
                   assert html.split('</head>', 1)[0].count(verification) == 1, path + ' ownership tag missing or duplicated'
                   assert not re.search(r'(?im)^x-robots-tag:.*(?:noindex|none)', headers), path + ' blocks indexing'
-                  assert 'adsbygoogle.js' not in html, path + ' unexpectedly loads ads'
+                  expected_html = Path(f'dist/{language}/index.html').read_text()
+                  assert ('adsbygoogle.js' in html) == ('adsbygoogle.js' in expected_html), path + ' display ad activation mismatch'
           print('Both AdSense crawler user agents received the correct ads.txt and one ownership tag on each language homepage.')
           PY
+
+  live-free-numbers:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[verify-free-numbers-live]')
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Verify one public reading and its saved numbers without loading ads
+        run: |
+          browser_dir="$RUNNER_TEMP/free-numbers-live"
+          npm install --prefix "$browser_dir" --no-save playwright@1.57.0
+          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium
+          node tests/free-numbers-live.mjs "$browser_dir/node_modules/playwright"
 
   live-pickle:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[verify-pickle-live]')
