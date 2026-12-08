@@ -28,7 +28,7 @@ jobs:
         run: |
           browser_dir="$RUNNER_TEMP/pickle-browser"
           npm install --prefix "$browser_dir" --no-save playwright@1.57.0
-          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium firefox
+          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
             -keyout "$browser_dir/key.pem" -out "$browser_dir/cert.pem"
           node tests/pickle-browser.mjs "$browser_dir/node_modules/playwright" \
@@ -37,6 +37,8 @@ jobs:
         env:
           CF_PAGES: '1'
           CF_PAGES_BRANCH: main
+      - name: Verify mobile swipe navigation in Chromium and WebKit
+        run: node tests/page-swipe-browser.mjs "$RUNNER_TEMP/pickle-browser/node_modules/playwright"
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
