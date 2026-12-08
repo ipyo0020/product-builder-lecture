@@ -1,6 +1,7 @@
 import {siteOrigin} from '../../app/site.js';
 import {dreamEnabled} from './dream.js';
 import {rewardedAdsConfigured} from '../../server/hall.js';
+import {getPickleSession} from '../../server/pickle.js';
 import {getSession,securityConfigured,sessionCookie} from '../../server/security.js';
 
 let readinessLogged = false;
@@ -23,12 +24,13 @@ export async function onRequestGet({request,env}) {
     });
   }
   const headers=new Headers({'Cache-Control':'no-store'});
-  if (env.MONGMONG_SESSION_SECRET && !await getSession(request,env)) {
+  const pickle=await getPickleSession(request,env);
+  if (!pickle && env.MONGMONG_SESSION_SECRET && !await getSession(request,env)) {
     headers.append('Set-Cookie',await sessionCookie(env));
   }
   return Response.json({country:/^[A-Z]{2}$/.test(country ?? '') ? country : null,
     liveLottery:env.LOTTERY_LIVE==='true',dreamReports,
-    retentionCapture:env.HALL_RETENTION_CAPTURE==='true',
-    dreamLucky:secured&&rewardedAdsConfigured(env),turnstileSiteKey:secured?env.TURNSTILE_SITE_KEY:null},
+    retentionCapture:!pickle && env.HALL_RETENTION_CAPTURE==='true',
+    dreamLucky:!pickle && secured && rewardedAdsConfigured(env),turnstileSiteKey:secured && !pickle ? env.TURNSTILE_SITE_KEY : null},
     {headers});
 }

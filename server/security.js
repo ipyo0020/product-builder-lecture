@@ -171,7 +171,7 @@ export async function purgeSecurity(db,now=time()) {
   ]);
 }
 
-export async function readJson(request,maxBodyBytes) {
+export async function readText(request,maxBodyBytes) {
   if (!request.body || Number(request.headers.get('content-length'))>maxBodyBytes) throw Error('too large');
   const reader=request.body.getReader();
   const decoder=new TextDecoder('utf-8',{fatal:true});
@@ -184,13 +184,16 @@ export async function readJson(request,maxBodyBytes) {
       if (bytes>maxBodyBytes) throw Error('too large');
       raw+=decoder.decode(value,{stream:true});
     }
-    return JSON.parse(raw+decoder.decode());
+    return raw+decoder.decode();
   } catch (error) {
     void reader.cancel().catch(()=>{});
     throw error;
   }
 }
 
+export async function readJson(request,maxBodyBytes) {
+  return JSON.parse(await readText(request,maxBodyBytes));
+}
 
 export async function allowSquareRate(request,env,session,write,now=time()) {
   const bucket=Math.floor(now/60);

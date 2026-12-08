@@ -161,6 +161,18 @@ jobs:
               --output /dev/null "https://mongmongai.com$path"
           done
 
+      - name: Verify Pickle login isolation
+        run: |
+          url=https://mongmongai.com/api/pickle/login
+          curl --fail --silent --show-error --retry 3 --max-time 15 \
+            --dump-header "$RUNNER_TEMP/pickle-login.headers" "$url" > "$RUNNER_TEMP/pickle-login.html"
+          grep -Fiq 'Cache-Control: no-store' "$RUNNER_TEMP/pickle-login.headers"
+          grep -Fq 'name="key" type="password"' "$RUNNER_TEMP/pickle-login.html"
+          status=$(curl --silent --show-error --max-time 15 \
+            --output /dev/null --write-out '%{http_code}' \
+            --header 'Origin: https://mongmongai.com' --data 'key=invalid' "$url")
+          test "$status" = 403
+
       - name: Verify the public Dream Square reads
         run: |
           for lang in ko en; do

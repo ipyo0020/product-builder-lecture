@@ -39,3 +39,25 @@ npx wrangler d1 migrations list mongmong-production --env production --remote
 - 명예의 전당 번호 기록과 보상 감사 정보는 별도로 관리한다. 실적에 연결되지 않은 오래된 보상 이벤트는 30일 후 삭제한다. 공개 신청한 이야기는 일치 및 익명화 검토 전에는 공개하지 않으며, 기록 관리 코드로 철회하거나 삭제할 수 있다. 번호·회차 등 검증 정보와 검토 대상 꿈의 보관 규칙은 [명예의 전당 운영 문서](hall-of-fame.md)를 참고한다.
 
 [Cloudflare Turnstile 서버 검증](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) · [OpenAI GPT-6 Luna 요율](https://developers.openai.com/api/docs/models/gpt-6-luna) · [OpenAI API 데이터 정책](https://developers.openai.com/api/docs/guides/your-data)
+
+## 피클 전용 브라우저 인증
+
+Cloudflare Pages의 `product-builder-lecture` 프로젝트에서 Production 환경에만
+`PICKLE_CREDENTIAL`을 암호화된 Secret으로 추가합니다. 값의 형식은
+`<32바이트 난수의 소문자 16진수>.<만료 시각의 Unix 초>`입니다. 예를 들어 키는
+`openssl rand -hex 32`로 생성합니다. 피클에는 점 앞의 키만 비밀 저장소로 전달합니다.
+
+피클용 브라우저 프로필에서 `https://mongmongai.com/api/pickle/login`을 열고 인증키를 입력합니다.
+같은 탭에서 해몽을 진행하고 결과 화면에서 꿈 카드를 생성합니다. 로그인은 HTTPS POST 양식을
+사용하며 브라우저는 최대 1시간 또는 키 만료까지 유효한 HttpOnly 세션 쿠키를 받습니다.
+쿠키를 받는 데 별도의 요청 헤더 설정이 필요하지 않습니다.
+
+피클 해몽 한도는 세션·브라우저·키 교체와 관계없이 UTC 자정에 초기화되는 하루 30회입니다.
+검증을 마치고 일일 한도를 예약한 해몽 시도를 집계하며 상위 서비스 호출이 실패해도 예약을
+유지합니다. 서비스 전체 비용 한도도 적용됩니다. 피클 세션은 일반 해몽과 꿈 카드 생성에
+사용할 수 있으며 보상, 명예의 전당 기록, 관리자 인증, DB 접속 권한을 부여하지 않습니다.
+
+운영에서 키를 폐기하려면 Production의 `PICKLE_CREDENTIAL`을 제거합니다.
+교체할 때는 새 난수 키와 만료 시각을 하나의 Secret 값으로 저장합니다. 변경된 Secret이
+운영 배포에 반영되면 기존 브라우저 쿠키도 무효화됩니다. 필요하면 GitHub Actions의
+**Cloudflare production** 워크플로로 최신 `main`을 재배포합니다.

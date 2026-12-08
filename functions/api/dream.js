@@ -2,6 +2,7 @@ import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
 import {dreamReceipt,eligibleReward,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,matchesInitial,sign,rewardedAdsConfigured} from '../../server/hall.js';
 import {allowRate,claimJob,finishJob,getSession,maxOutputTokens,readJson,reserveBudget,securityConfigured,settleBudget,verifyTurnstile} from '../../server/security.js';
+import {allowPickleReading,getPickleSession} from '../../server/pickle.js';
 import {hallNoticeVersion} from '../../server/hall-anonymous.js';
 import {games, ruleFor} from '../../app/lottery.js';
 
@@ -47,10 +48,11 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   if (!dreamEnabled(env) || !securityConfigured(env)) return json({error:'disabled'},503);
   if (request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??'')) return json({error:'invalid'},415);
-  const session=await getSession(request,env);
+  const pickle=await getPickleSession(request,env);
+  const session=pickle ?? await getSession(request,env);
   if (!session) return json({error:'session'},403);
   try {
-    if (!await allowRate(request,env,session,'dream')) return json({error:'rate_limited'},429);
+    if (!pickle && !await allowRate(request,env,session,'dream')) return json({error:'rate_limited'},429);
   } catch { return json({error:'unavailable'},503); }
   let input;
   try { input=await readJson(request,65536); } catch { return json({error:'invalid'},400); }
@@ -70,7 +72,8 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     return json({error:'invalid'},400);
   }
 
-  const lotteryEnabled=rewardedAdsConfigured(env);
+  if (pickle && type!=='initial') return json({error:'disabled'},403);
+  const lotteryEnabled=!pickle && rewardedAdsConfigured(env);
   if (type==='lucky_numbers' && !lotteryEnabled) {
     return json({error:'disabled',lucky_numbers:{status:'disabled',game:'',main_numbers:[],
       special_numbers:[],generation_summary:'',explanations:[]}},403);
@@ -107,7 +110,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     const fingerprint=type==='initial' ? [type,locale,dream,[...new Set(moods)].sort()] : [type,receipt.id];
     job=await claimJob(env,session,fingerprint);
     if (!job) return json({error:'duplicate'},409);
-    if (!await verifyTurnstile(request,env,input?.turnstile_token,type,turnstileFetcher)) {
+    if (!pickle && !await verifyTurnstile(request,env,input?.turnstile_token,type,turnstileFetcher)) {
       return json({error:'turnstile'},403);
     }
 
@@ -122,6 +125,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
         lottery_enabled:lotteryEnabled,lottery_rules:lotteryRules,verified_number_candidates:[]}),
       text:{verbosity:'high',format:{type:'json_schema',name:'dream_report',strict:true,schema:reportSchema}}
     });
+    if (pickle && !await allowPickleReading(db)) return json({error:'daily_limit'},429);
     const reservation=await reserveBudget(db,body);
     if (!reservation) return json({error:'daily_limit'},429);
 
@@ -178,7 +182,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       const hall=lotteryEnabled ? await dreamReceipt(env,dream,report,new Date(),session,input.hall_notice).catch(()=>null) : null;
       const result=json({report,hall});
       completed=true;
-      countReading=new URL(request.url).origin===siteOrigin;
+      countReading=!pickle && new URL(request.url).origin===siteOrigin;
       return result;
     }
     const capture=env.HALL_RETENTION_CAPTURE==='true';

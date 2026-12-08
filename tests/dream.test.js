@@ -1,8 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {siteOrigin} from '../app/site.js';
+import {allowPickleReading,getPickleSession} from '../server/pickle.js';
+import {onRequestGet as pickleForm,onRequestPost as pickleLogin} from '../functions/api/pickle/login.js';
 import {finishJob} from '../server/security.js';
 import {dreamResponse as securedDreamResponse,onRequestPost} from '../functions/api/dream.js';
+import {onRequestGet as readSecurity} from '../functions/api/security.js';
 import {onRequestGet as readContext} from '../functions/api/context.js';
 import {onRequestPost as priorNumbers} from '../functions/api/hall/numbers.js';
 import {browser,hallEnvironment,rewardDream} from './hall-fixture.js';
@@ -514,4 +518,88 @@ test('reward availability requires positive verification of the production provi
   };
   assert.equal(rewardedAdsConfigured(env),false);
   assert.equal(rewardedAdsConfigured({...env,HALL_REWARDED_PROVIDER_VERIFIED:'true'}),true);
+});
+
+test('Pickle browser login grants only initial dream readings and can be revoked', async t=>{
+  t.mock.method(console,'log',()=>{});
+  const {env,sqlite}=hallEnvironment();
+  env.HALL_RETENTION_CAPTURE='true';
+  const key='ab'.repeat(32);
+  const now=Math.floor(Date.now()/1000);
+  env.PICKLE_CREDENTIAL=key+'.'+(now+7200);
+  const loginUrl=siteOrigin+'/api/pickle/login';
+  const contextUrl=siteOrigin+'/api/context';
+  const login=(value,origin=siteOrigin,url=loginUrl)=>pickleLogin({env,request:new Request(url,{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({key:value})
+  })});
+  const page=pickleForm({request:new Request(loginUrl)});
+  assert.equal(page.status,200);
+  assert.match(page.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
+  assert.match(await page.text(),/type="password"/);
+  for (const response of await Promise.all([
+    login('ef'.repeat(32)),login(key,'https://example.test'),
+    login(key,siteOrigin,'https://preview.pages.dev/api/pickle/login')
+  ])) {
+    assert.equal(response.status,403);
+    assert.equal(response.headers.has('Set-Cookie'),false);
+  }
+  assert.equal((await login('a'.repeat(257))).status,400);
+
+  const signedIn=await login(key);
+  assert.equal(signedIn.status,303);
+  assert.equal(signedIn.headers.get('Location'),'/ko/');
+  const setCookie=signedIn.headers.get('Set-Cookie');
+  assert.match(setCookie,/Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=3600$/);
+  assert.ok(!setCookie.includes(key));
+  const cookie=setCookie.split(';')[0];
+  const contextRequest=new Request(contextUrl,{headers:{Cookie:cookie}});
+  const publicContext=await readContext({env,request:new Request(contextUrl)});
+  assert.equal((await publicContext.json()).turnstileSiteKey,env.TURNSTILE_SITE_KEY);
+  const pickleContext=await readContext({env,request:contextRequest});
+  assert.equal(pickleContext.headers.has('Set-Cookie'),false);
+  const info=await pickleContext.json();
+  assert.equal(info.dreamReports,true);
+  assert.equal(info.dreamLucky,false);
+  assert.equal(info.turnstileSiteKey,null);
+  assert.equal(info.retentionCapture,false);
+  const adminRequest=new Request(siteOrigin+'/api/security',{headers:{Cookie:cookie,Authorization:'Bearer '+key}});
+  assert.equal((await readSecurity({env,request:adminRequest})).status,403);
+  assert.equal(await getPickleSession(contextRequest,env,now+3601),null);
+  const forged=contextRequest.clone();
+  forged.headers.set('Cookie',cookie+'f');
+  assert.equal(await getPickleSession(forged,env),null);
+
+  const request=(body,session=cookie)=>new Request(siteOrigin+'/api/dream',{
+    method:'POST',headers:{Origin:siteOrigin,Cookie:session,'Content-Type':'application/json'},
+    body:JSON.stringify(body)
+  });
+  const unexpected=()=>assert.fail('unexpected upstream call');
+  const fetchReport=async (_url,{body})=>{
+    assert.equal(JSON.parse(JSON.parse(body).input).lottery_enabled,false);
+    return Response.json(envelope(sample));
+  };
+  const reading=await securedDreamResponse({env,request:request(input)},fetchReport,unexpected);
+  assert.equal(reading.status,200);
+  assert.deepEqual(await reading.json(),{report:sample,hall:null});
+  assert.equal((await securedDreamResponse({env,request:request({...input,request_type:'lucky_numbers'})},
+    unexpected,unexpected)).status,403);
+  assert.equal(sqlite.prepare("SELECT hits FROM security_rate WHERE scope='pickle:dream'").get().hits,1);
+  assert.equal((await securedDreamResponse({env,request:request(input,(await browser(env)).cookie)},
+    unexpected,unexpected)).status,403);
+
+  const attempts=await Promise.all(Array.from({length:35},()=>allowPickleReading(env.HALL_DB,now)));
+  assert.equal(attempts.filter(Boolean).length,29);
+  const newCookie=(await login(key)).headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await securedDreamResponse({env,request:request(input,newCookie)},unexpected,unexpected)).status,429);
+  assert.equal(await allowPickleReading(env.HALL_DB,now+86400),true);
+
+  env.PICKLE_CREDENTIAL='cd'.repeat(32)+'.'+(now+7200);
+  assert.equal(await getPickleSession(contextRequest,env),null);
+  assert.equal((await login(key)).status,403);
+  env.PICKLE_CREDENTIAL=key+'.'+(now-1);
+  assert.equal((await login(key)).status,403);
+  delete env.PICKLE_CREDENTIAL;
+  assert.equal(await getPickleSession(contextRequest,env),null);
+  assert.equal((await securedDreamResponse({env,request:request(input)},unexpected,unexpected)).status,403);
 });
