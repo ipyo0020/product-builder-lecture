@@ -245,6 +245,29 @@ jobs:
           print('Both AdSense crawler user agents received the correct ads.txt and one ownership tag on each language homepage.')
           PY
 
+  live-pickle:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[verify-pickle-live]')
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install test browsers
+        run: |
+          browser_dir="$RUNNER_TEMP/pickle-live"
+          npm install --prefix "$browser_dir" --no-save playwright@1.57.0
+          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium firefox
+      - name: Verify two production Pickle sessions and readings
+        env:
+          PICKLE_CREDENTIAL: ${{ secrets.PICKLE_CREDENTIAL }}
+        run: node tests/pickle-live.mjs "$RUNNER_TEMP/pickle-live/node_modules/playwright"
+
   live-square-post:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-dream-square-live]')
     needs: deploy
