@@ -32,6 +32,7 @@ export function siteFooter(language, {interactive=false, languages=true, develop
         <h2 id="footer-support">${t('고객지원','Support')}</h2>
         <ul>
           ${page('about',t('서비스 소개','About Mongmong'))}
+          ${page('faq',t('자주 묻는 질문','Frequently asked questions'))}
           ${page('contact')}
           ${page('ads')}
         </ul>

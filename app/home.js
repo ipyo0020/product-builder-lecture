@@ -1,7 +1,7 @@
 export function homeHero(t,labels){
  return `<div class="hero-art"></div>
  <section class="hero site-width">
-  <img class="hero-mascot" src="/mongmongi-mascot.webp" width="1170" height="1344" alt="${labels.text12}">
+  <img class="hero-mascot" src="/mongmongi-mascot.webp" width="1170" height="1344" fetchpriority="high" alt="${labels.text12}">
   <h1>${t("몽몽이와 함께하는","Free AI dream")}<br><em>${t("무료 AI 꿈 해몽","interpretation")}</em></h1>
   <p>${t("당신의 꿈에는 어떤 이야기가 숨어 있을까요?","What story is hidden in your dream?")}<br>${labels.text17}</p>
  </section>`;
@@ -9,22 +9,22 @@ export function homeHero(t,labels){
 
 export function serviceIntroduction(t){
  const cards=[
-  ["📖",t("전통 문헌 기반 해석","Traditional dream interpretation"),t(
-   "고전 해몽에 전해 내려오는 상징을 참고해 꿈에 담긴 의미를 살펴봅니다.",
-   "Explore what your dream may mean through symbols passed down in traditional dream interpretation.")],
-  ["✦",t("AI 심층 상징 분석","In-depth AI symbol analysis"),t(
-   "꿈속 장면과 감정을 종합해 재물, 일, 인간관계 등 다양한 관점에서 해석합니다.",
-   "AI considers the scenes and emotions in your dream from several angles, including finances, work, and relationships.")],
+  ["📖",t("한국 민속의 꿈 해석","Traditional dream interpretation"),t(
+   "꿈 사전에서 출처와 함께 한국 민속의 해몽 사례를 읽을 수 있어요.",
+   "Read examples of Korean dream folklore with sources in the dream dictionary.")],
+  ["✦",t("AI 꿈 해몽","AI dream readings"),t(
+   "AI가 꿈속 장면과 감정을 바탕으로 자신의 경험을 돌아볼 질문과 가능한 해석을 제안해요.",
+   "AI uses the scenes and emotions in your dream to suggest interpretations and questions for reflection.")],
   ["🎲",t("꿈속 행운의 숫자","Dream-inspired lucky numbers"),t(
    "광고 보상이 확인되는 경우 내 꿈에 맞는 행운번호와 선정 이유를 볼 수 있어요.",
    "When an ad reward can be verified, you can see your dream-inspired numbers for entertainment and why they were chosen.")],
   ["🏆",t("명예의 전당","Hall of Fame"),t(
-   "몽몽이가 제공한 번호와 공식 당첨번호의 일치 기록을 확인할 수 있어요.",
-   "See verified matches between numbers from Mongmong and official lottery draws when records are available.")]
+   "몽몽이가 제공한 번호와 공식 추첨 결과의 일치 기록을 확인할 수 있어요. 이 기록은 실제 구매나 당첨을 확인하지 않아요.",
+   "See matches between Mongmong numbers and official draw results. These records do not verify ticket purchases or prizes.")]
  ];
  return `<section class="service-intro site-width" aria-labelledby="service-title">
   <div class="service-overview">
-   <h2 id="service-title">${t("고전 해몽 문헌과 현대 AI의 정교한 만남","Classic dream interpretation meets modern AI")}</h2>
+   <h2 id="service-title">${t("몽몽이에서 꿈 돌아보기","Explore your dreams with Mongmong")}</h2>
    <p>${t("단순한 키워드 풀이를 넘어, 꿈의 맥락과 감정까지 깊이 있게 읽어냅니다.",
         "Go beyond keywords and explore the context and emotions of your dream.")}</p>
    <div class="service-cards">${cards.map(([icon,title,description])=>`<article class="panel service-card">

@@ -505,3 +505,13 @@ test('the integrated rollout archives and compares rewarded entries for all thre
   assert.equal(preview.log.length,0);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_private_payloads').get().total,3);
 });
+
+test('reward availability requires positive verification of the production provider', async () => {
+  const {rewardedAdsConfigured}=await import('../server/hall.js');
+  const env={
+    DREAM_LUCKY_ENABLED:'true',HALL_REWARDED_ADS_ENABLED:'true',
+    HALL_SESSION_SECRET:'test-session',HALL_REWARD_SECRET:'test-reward'
+  };
+  assert.equal(rewardedAdsConfigured(env),false);
+  assert.equal(rewardedAdsConfigured({...env,HALL_REWARDED_PROVIDER_VERIFIED:'true'}),true);
+});

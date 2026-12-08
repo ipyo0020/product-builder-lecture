@@ -4,6 +4,7 @@ import {siteOrigin as origin,socialCaption,socialPreviewAlt} from '../app/site.j
 import ko from '../app/locales/ko.js';
 import en from '../app/locales/en.js';
 import {articles} from '../app/locales/symbol-pages.js';
+import {faq,interpretations,references} from '../app/locales/editorial.js';
 import {symbolGuides} from '../app/locales/symbol-guides.js';
 import {symbols,englishSymbols,categoryNames} from '../app/locales/symbol-data.js';
 import legacyKo from '../app/locales/legacy-ko.js';
@@ -102,6 +103,7 @@ ${translated?`<meta property="og:locale:alternate" content="${otherLocale}">`:''
 <meta name="twitter:image:alt" content="${escape(imageAlt)}">`;
 };
 const urls=['/'];
+const sourceLink=(key,code)=>`<a href="${references[key].url}">${escape(references[key][code])}</a>`;
 await rm(output,{force:true,recursive:true});
 await mkdir(output);
 for(const relative of ['dream-sky.webp','mongmongi-mascot.webp','app','words','word-index.js']) await cp(relative,output+'/'+relative,{recursive:true});
@@ -163,13 +165,23 @@ for(const [code,locale] of Object.entries(languages)){
   };
   await writeFile(`${output}/manifest-${code}.webmanifest`,JSON.stringify(manifest,null,2));
   urls.push(`/${code}/`);
-  for(const key of ['about','contact','terms','privacy','ads']){
+  for(const key of ['about','faq','contact','terms','privacy','ads']){
     const path=key+'/';
-    const title=locale[key];
-    const description=locale[key+'Body'];
+    const title=key==='faq'?t('자주 묻는 질문','Frequently asked questions'):locale[key];
+    const description=key==='faq'?t('꿈 사전, AI 해몽, 꿈 카드와 행운번호 이용 안내','How to use the dream dictionary, AI readings, dream cards and lucky numbers'):
+      key==='ads'?t('배너 광고와 보상형 광고는 별도로 운영합니다. 보상형 광고는 승인과 실제 광고 제공사 연동을 확인한 뒤 제공할 수 있어요. 일반 광고 클릭이나 구매로 보상이 지급되지는 않아요.','Banner ads and rewarded ads are handled separately. Rewarded ads can become available after approval and verified provider integration. Clicking a standard ad or making a purchase does not earn a reward.') :
+      locale[key+'Body'];
+    const faqLink=`<a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a>`;
+    const details=key==='faq'?faq[code].map(([question,answer])=>`<section><h2>${escape(question)}</h2><p>${escape(answer)}</p></section>`).join(''):'';
+    const links=key==='about'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a> · ${faqLink}</p>`:
+      key==='faq'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a></p>`:
+      key==='contact'?`<p><a href="/${code}/#dream-square">${t('꿈 광장에서 게시물 신고하기','Report a post in Dream Square')}</a></p><p><a href="/${code}/privacy/">${escape(locale.privacy)}</a></p>`:'';
+    const advertising=key==='ads'?`<p>${t('선택적 방문 통계 설정은 광고 동의와 별개예요. 행운번호는 당첨 확률을 높이지 않아요.','Optional visit analytics preferences are separate from advertising consent. Lucky numbers do not improve the odds of winning.')}</p>`:'';
+    const draft=['privacy','terms'].includes(key)?`<p>${escape(locale.legalDraft)}</p>`:'';
+    const switchLanguage=`<p><a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a></p>`;
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,
-      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1><p>${escape(locale.legalDraft)}</p><p>${escape(description)}</p>${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}</article></main></body></html>`);
+      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${draft}<p>${escape(description)}</p>${details}${links}${advertising}${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}${switchLanguage}</article></main></body></html>`);
     urls.push(`/${code}/${path}`);
   }
   const entries=entryMaps[code];
@@ -189,7 +201,7 @@ for(const [code,locale] of Object.entries(languages)){
   }
   const categoryLabel=category=>category?(code==='ko'?category:categoryNames[category]??category):t('기타 상징','Other symbols');
   const groupedLinks=[...categories].map(([category,slugs])=>`<section class="dictionary-category"><h2>${escape(categoryLabel(category))}</h2><ul class="dictionary-links">${slugs.map(articleLink).join('')}</ul></section>`).join('\n');
-  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p>${groupedLinks}</main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
+  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p><section><h2>${t('사전의 해석 기준','How to read the dictionary')}</h2><p>${t('출처를 확인한 전통 해몽은 한국 민속의 사례로 소개합니다. 심리적 관점과 상황별 질문은 꿈의 감정과 일상 경험을 비교하는 데 쓰세요. 꿈으로 미래나 건강 상태를 판단할 수 없어요.','Sourced traditional readings describe examples from Korean folklore. Use psychological perspectives and scenario questions to compare dream emotions with waking experiences. Dreams cannot establish future events or health conditions.')}</p><ul><li>${sourceLink('folklore',code)}</li><li>${sourceLink('research',code)}</li></ul><p><a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a></p></section>${groupedLinks}</main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
   urls.push(hubPath);
 
   for(const slug of articleSlugs[code]){
@@ -205,6 +217,9 @@ for(const [code,locale] of Object.entries(languages)){
     const guide=localGuides?.length ? `<section class="dream-scenarios"><h2>${t('상황에 따라 살펴보기','Consider what happened in the dream')}</h2>${
       localGuides.map(([heading,paragraph])=>`<h3>${escape(heading)}</h3><p>${escape(paragraph)}</p>`).join('')
     }</section>` : '';
+    const context=interpretations[slug];
+    const perspectives=context?`<section><h2>${t('한국 민속에서의 해석','Interpretation in Korean folklore')}</h2><p>${escape(context[code][0])}</p><p>${sourceLink(context.source,code)}</p></section>
+<section><h2>${t('심리적 관점','A psychological perspective')}</h2><p>${escape(context[code][1])}</p><p>${t('다음 글은 꿈과 깨어 있을 때의 경험을 다루는 일반 연구이며, 개별 상징의 뜻을 입증하지는 않아요.','This research discusses dreams and waking experience in general. It does not validate a meaning for this symbol.')} ${sourceLink('research',code)}</p></section>`:'';
     const categoryEntries=categories.get(item?.category??'')??[];
     const index=categoryEntries.indexOf(slug);
     const related=categoryEntries.slice(index+1).concat(categoryEntries.slice(0,index)).slice(0,4);
@@ -217,7 +232,7 @@ for(const [code,locale] of Object.entries(languages)){
 ${optionalAnalytics}</head>
 <body><main>${breadcrumbs(trail,navLabel)}
 <article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header>
-<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${guide}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
+<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${perspectives}${guide}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
 ${relatedLinks}
 ${shareControls(code,{article:true})}
 ${translated?`<a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a>`:''}

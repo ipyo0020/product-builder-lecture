@@ -49,6 +49,7 @@ export function configured(env) {
 
 export function rewardedAdsConfigured(env) {
   return env.DREAM_LUCKY_ENABLED==='true' && env.HALL_REWARDED_ADS_ENABLED==='true' &&
+    env.HALL_REWARDED_PROVIDER_VERIFIED==='true' &&
     Boolean(env.HALL_SESSION_SECRET && env.HALL_REWARD_SECRET);
 }
 

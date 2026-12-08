@@ -172,7 +172,23 @@ jobs:
       - name: Read the live dream and reward feature status
         run: |
           curl --fail --silent --show-error --retry 3 --max-time 15 https://mongmongai.com/api/context |
-            jq -e 'select((.dreamReports | type) == "boolean" and (.dreamLucky | type) == "boolean") | {dreamReports, dreamLucky}'
+            jq -e 'select((.dreamReports | type) == "boolean" and .dreamLucky == false) | {dreamReports, dreamLucky}'
+
+      - name: Verify public dictionary and FAQ in both languages
+        run: |
+          for lang in ko en; do
+            for path in faq/ dictionary/ dictionary/snake/; do
+              url="https://mongmongai.com/$lang/$path"
+              curl --fail --silent --show-error --retry 3 --max-time 15 -A Googlebot "$url" \
+                > "$RUNNER_TEMP/mongmong-page.html"
+              grep -Fq "<html lang=\"$lang\"" "$RUNNER_TEMP/mongmong-page.html"
+              grep -Fq "<link rel=\"canonical\" href=\"$url\">" "$RUNNER_TEMP/mongmong-page.html"
+            done
+            grep -Fq 'https://encykorea.aks.ac.kr/Article/E0058917' "$RUNNER_TEMP/mongmong-page.html"
+          done
+          status=$(curl --silent --show-error --retry 3 --max-time 15 --output /dev/null \
+            --write-out '%{http_code}' 'https://mongmongai.com/en/dictionary/missing-production-check/')
+          test "$status" = 404
 
       - name: Verify AdSense ownership and crawler access
         run: |

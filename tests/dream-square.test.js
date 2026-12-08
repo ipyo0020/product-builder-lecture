@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {clean, needsSquareReview} from '../server/dream-square.js';
 import {browser,hallEnvironment} from './hall-fixture.js';
 import {onRequestGet as feed,squareWrite} from '../functions/api/dream-square.js';
 import {onRequestGet as review,onRequestPost as moderate} from '../functions/api/security/dream-square.js';
@@ -151,4 +152,13 @@ test('card attachments publish only after successful content and personal-inform
     '/v1/moderations','/v1/responses','/v1/moderations',
     '/v1/moderations','/v1/responses','/v1/moderations','/v1/responses'
   ]);
+});
+
+
+test('Dream Square filters direct contact details and queues contact handles', () => {
+  assert.equal(clean('제 집 주소는 여기에 있어요',500),null);
+  assert.equal(clean('Contact me on my other account',500),null);
+  assert.equal(needsSquareReview('별빛','카카오톡 아이디는 여기예요'),true);
+  assert.equal(needsSquareReview('Starlight','Discord: starlight'),true);
+  assert.equal(needsSquareReview('Starlight','I dreamed about playing a game with my friends.'),false);
 });
