@@ -46,7 +46,7 @@ async function swipe(page,{selector='#content',x=305,y=350,dx=-165,dy=0}={}) {
 
 const active=async (page,route,menu=route)=>{
   await page.waitForURL(origin+'/en/#'+route);
-  assert.equal(await page.locator('#navigation [aria-current="page"]').getAttribute('href'),'#'+menu);
+  await page.locator('#navigation a[href="#'+menu+'"][aria-current="page"]').waitFor();
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://mongmongai.com/en/');
 };
 
