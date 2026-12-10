@@ -5,15 +5,35 @@ export function setupInstall() {
   const inApp = /KAKAOTALK|FBAN|FBAV|FB_IAB|Instagram|NAVER|Line\/|; wv\)|TikTok|BytedanceWebview/i.test(navigator.userAgent);
   let deferredPrompt;
   let installed = false;
+  let detectedInstall = false;
+  let checkingInstall = false;
+  let prompting = false;
 
   function updateVisibility() {
-    section.hidden = installed || standalone.matches || navigator.standalone === true;
+    section.hidden = installed || detectedInstall || standalone.matches || navigator.standalone === true;
     if (section.hidden && dialog.open) dialog.close();
   }
 
+  async function checkInstalled() {
+    if (checkingInstall || installed || inApp || !navigator.getInstalledRelatedApps) return;
+    checkingInstall = true;
+    try {
+      const apps = await navigator.getInstalledRelatedApps();
+      detectedInstall = apps.some(app=>app.platform==='webapp');
+      updateVisibility();
+    } catch {
+      // Standalone and appinstalled detection remain available.
+    } finally {
+      checkingInstall = false;
+    }
+  }
+
+  window.addEventListener('focus', checkInstalled);
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     deferredPrompt = event;
+    detectedInstall = false;
+    updateVisibility();
   });
   window.addEventListener('appinstalled', () => {
     installed = true;
@@ -37,6 +57,7 @@ export function setupInstall() {
         <button class="secondary" type="button" data-install="iphone">${ko ? 'iPhone 바로가기 설치' : 'Install iPhone shortcut'}</button>
       </div>`;
     updateVisibility();
+    void checkInstalled();
   }
 
   function showGuide(iphone) {
@@ -62,25 +83,30 @@ export function setupInstall() {
 
   section.addEventListener('click', async event => {
     const platform = event.target.closest('[data-install]')?.dataset.install;
-    if (!platform) return;
+    if (!platform || prompting || section.hidden) return;
     if (platform === 'android' && deferredPrompt && !inApp) {
       const prompt = deferredPrompt;
       deferredPrompt = undefined;
+      prompting = true;
       try {
-        await prompt.prompt();
+        const choice = await prompt.prompt();
+        const result = choice?.outcome ? choice : await prompt.userChoice;
+        if (result?.outcome === 'accepted') void checkInstalled();
         return;
       } catch {
         // The browser may invalidate a deferred prompt. Offer the manual steps.
+      } finally {
+        prompting = false;
       }
     }
     showGuide(platform === 'iphone');
   });
 
   if (window.isSecureContext && 'serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js', {updateViaCache:'none'})
-        .catch(error => console.warn('Service worker registration failed', error));
-    }, {once:true});
+    const register=()=>navigator.serviceWorker.register('/sw.js', {updateViaCache:'none'})
+      .catch(error => console.warn('Service worker registration failed', error));
+    if (document.readyState==='complete') void register();
+    else window.addEventListener('load',register,{once:true});
   }
 
   return updateInstall;

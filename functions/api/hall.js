@@ -24,6 +24,20 @@ async function published(db,rows,language) {
   }
 }
 
+async function hasPublishedStory(db,game) {
+  const match=game==='lotto645'
+    ? 'SELECT entry_id AS id FROM hall_matches'
+    : us(game);
+  try {
+    const query=db.prepare(`SELECT 1 AS found FROM hall_anonymous_publications p JOIN (${match}) m ON m.id=p.entry_id
+      WHERE p.game=? AND p.state='published' ${game==='lotto645'?'':'AND m.tier>0'} LIMIT 1`);
+    return Boolean(await (game==='lotto645'?query.bind(game):query.bind(game,game)).first());
+  } catch (error) {
+    if (String(error).includes('no such table: hall_anonymous_publications')) return false;
+    throw error;
+  }
+}
+
 const korea = `SELECT e.id,e.round,e.numbers,e.revealed_at,NULL AS special,
   d.numbers AS winning,d.bonus,d.date,m.tier,m.matched,m.bonus_matched
   FROM hall_matches m JOIN hall_entries e ON e.id=m.entry_id
@@ -79,8 +93,10 @@ export async function onRequestGet({request,env}) {
         ...Object.fromEntries(Object.entries(data.byTier).map(([key,value])=>['t'+key,value]))};
     }
     const results=rows.results.slice(0,20);
-    const summaries=env.HALL_ANONYMOUS_PUBLICATION==='true' ? await published(db,results,query.get('lang')) : new Map();
-    return json({game,active:Boolean(await ready(env)),stats,hasMore:rows.results.length>20,
+    const publicationEnabled=env.HALL_ANONYMOUS_PUBLICATION==='true';
+    const summaries=publicationEnabled ? await published(db,results,query.get('lang')) : new Map();
+    const hasPublishedStories=publicationEnabled && (summaries.size>0 || await hasPublishedStory(db,game));
+    return json({game,active:Boolean(await ready(env)),stats,hasPublishedStories,hasMore:rows.results.length>20,
       latest:latest ? {...latest,numbers:JSON.parse(latest.numbers)} : null,
       records:results.map(row=>({
         round:row.round,tier:row.tier,date:row.date,special:row.special,bonus:row.bonus,bonus_matched:row.bonus_matched,

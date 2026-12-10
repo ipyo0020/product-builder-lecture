@@ -364,7 +364,7 @@ test('unavailable reading totals do not affect results or the duplicate guard',a
   assert.equal(duplicate.status,409);
 });
 
-test('the integrated rollout archives and compares free entries for all three games without publication consent',async t=>{
+test('the integrated rollout archives and compares free entries for all three games with optional publication consent',async t=>{
   const {sqlite,env}=hallEnvironment();
   t.after(()=>sqlite.close());
   t.mock.method(console,'log',()=>{});
@@ -381,7 +381,7 @@ test('the integrated rollout archives and compares free entries for all three ga
 
   for (const game of ['lotto645','powerball','mega']) {
     const {cookie}=await browser(env);
-    const issued=await dreamResponse(context({...input,game,hall_notice:'anonymous-hall-v1'},host,env,cookie),
+    const issued=await dreamResponse(context({...input,game,hall_notice:'anonymous-hall-v1',hall_public_consent:game!=='mega'},host,env,cookie),
       async()=>Response.json(envelope(sample)));
     assert.equal(issued.status,200);
     const {report,record}=await issued.json();
@@ -400,7 +400,7 @@ test('the integrated rollout archives and compares free entries for all three ga
     assert.ok(stored.round>0 && Number.isFinite(Date.parse(stored.cutoff)));
   }
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_stories').get().total,0);
-  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_anonymous_publications').get().total,3);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_anonymous_publications').get().total,2);
 
   const kr=sqlite.prepare('SELECT round,cutoff FROM hall_entries').get();
   const koreanDate=kr.cutoff.slice(0,10);
@@ -425,7 +425,7 @@ test('the integrated rollout archives and compares free entries for all three ga
   for (const game of Object.keys(combinations)) assert.equal(stats.byGame[game].byTier[1],1);
 
   // Exercise accepted and withheld publication decisions without calling a production model.
-  const decisions=['water',null,'calm'];
+  const decisions=['water','calm'];
   for (const theme of decisions) await publishAnonymous(env,comparisonTime,async()=>theme);
   for (const game of Object.keys(combinations)) {
     const response=await viewHall({env,request:new Request(host+'/api/hall?game='+game+'&lang=en')});
@@ -434,6 +434,7 @@ test('the integrated rollout archives and compares free entries for all three ga
     assert.equal(page.stats.matches,1);
     assert.equal(page.records[0].tier,1);
     assert.deepEqual(page.records[0].numbers,combinations[game].numbers);
+    assert.equal(Boolean(page.records[0].summary),game!=='mega');
     for (const key of ['dream','report','reasons','owner_key','revealed_at']) assert.ok(!(key in page.records[0]));
   }
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM hall_anonymous_publications WHERE state='published'").get().total,2);

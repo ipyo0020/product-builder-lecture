@@ -164,6 +164,11 @@ test('only enrolled winners can publish catalog copy, and owner deletion preserv
   assert.equal(calls,2);
   const page=await query(env,'?lang=ko');
   assert.equal(page.stats.matches,3);
+  assert.equal(page.hasPublishedStories,true);
+  const otherTier=await query(env,'?tier=5');
+  assert.deepEqual(otherTier.records,[]);
+  assert.equal(otherTier.hasPublishedStories,true);
+  assert.equal((await query(env,'?game=mega')).hasPublishedStories,false);
   const publication=page.records.find(row=>row.summary);
   assert.equal(publication.summary.title,'물의 흐름');
   assert.equal(page.records.filter(row=>row.summary).length,1);
@@ -174,6 +179,7 @@ test('only enrolled winners can publish catalog copy, and owner deletion preserv
   })});
   assert.equal(remove.status,200);
   assert.ok((await query(env)).records.every(row=>row.summary===null));
+  assert.equal((await query(env)).hasPublishedStories,false);
   assert.equal((await query(env)).stats.matches,3);
   assert.equal(await classifyAnonymous(env,'고요한 꿈',async()=>Response.json({
     status:'completed',output:[{content:[{type:'output_text',text:'{"theme":"water","name":"private"}'}]}]

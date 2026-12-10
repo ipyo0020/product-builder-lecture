@@ -69,13 +69,14 @@ test('concurrent responses remain usable when one metric fails',async()=>{
 test('mobile styles use two columns and initial views show placeholders rather than numbers',async()=>{
   const ko=homeStats('ko');
   const en=homeStats('en');
-  assert.equal((ko.match(/data-stat-value=/g)??[]).length,4);
+  assert.equal((ko.match(/data-stat-value=/g)??[]).length,2);
   assert.match(ko,/몽몽이와 함께하는 꿈 이야기/);
   assert.match(en,/href="#hall"/);
   assert.match(en,/do not indicate a ticket purchase or a prize claim/);
-  assert.match(hallStats('ko'),/data-stat-value="powerball\.9"/);
-  assert.doesNotMatch(hallStats('ko'),/data-stat-value="lotto645\.6"/);
+  assert.match(hallStats('ko','powerball'),/data-stat-value="powerball\.9"/);
+  assert.doesNotMatch(hallStats('ko','powerball'),/data-stat-value="lotto645/);
+  assert.doesNotMatch(ko,/data-stat-value="(?:todayVisitors|totalVisits)"/);
   const css=await readFile(new URL('../app/service-stats.css',import.meta.url),'utf8');
-  assert.match(css,/\.service-stats-grid\s*\{[^}]*repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.service-stats-grid\s*\{[^}]*repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(css,/@media\(max-width:680px\)\s*\{\s*\.service-stats-grid[^}]*repeat\(2,minmax\(0,1fr\)\)/);
 });
