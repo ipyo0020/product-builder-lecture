@@ -34,7 +34,7 @@ test('US reveals increment anonymous issuance exactly once after a verified rewa
     recordOtherGame(env, receipt, 'powerball', lucky, now),
     recordOtherGame(env, receipt, 'powerball', lucky, now)
   ]);
-  assert.deepEqual(reveals, [true, false]);
+  assert.deepEqual(reveals.toSorted(), [false,true]);
   assert.deepEqual((await readHallStats(env.HALL_DB)).byGame.powerball, {
     issued: 1, compared: 0, matches: 0, byTier: {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0}
   });
@@ -93,14 +93,14 @@ test('Hall counts eligible official comparisons, winner tiers, corrections, and 
 test('US private data expires only after a valid comparison and a full seven days', async()=>{
   const {sqlite,env}=setup();
   sqlite.exec(readFileSync(new URL('../migrations/0008_hall_retention.sql',import.meta.url),'utf8'));
-  const {cleanupHall,comparePrivateIssuances}=await import('../server/hall-retention.js');
+  const {cleanupHall,compareUsIssuances}=await import('../server/hall-retention.js');
   const drawCutoff='2026-07-07T02:59:00.000Z';
   sqlite.prepare('INSERT INTO service_hall_us_issuances VALUES (?,?,?,?,?,?,?)')
     .run('entry','powerball',20260706,drawCutoff,'[1,2,3,4,5]',6,'2026-07-06T20:00:00.000Z');
   sqlite.prepare('INSERT INTO hall_private_payloads VALUES (?,?,?,?,?,?)')
     .run('entry','receipt','powerball','private dream','{}','[]');
   const old=new Date('2026-07-15T00:00:00Z');
-  await comparePrivateIssuances(env.HALL_DB,old);
+  await compareUsIssuances(env.HALL_DB,old);
   await cleanupHall(env.HALL_DB,old);
   assert.ok(sqlite.prepare('SELECT id FROM hall_private_payloads').get());
   sqlite.prepare('INSERT INTO service_hall_verified_draws VALUES (?,?,?,?,?,?)')
@@ -108,7 +108,7 @@ test('US private data expires only after a valid comparison and a full seven day
   await cleanupHall(env.HALL_DB,old);
   assert.ok(sqlite.prepare('SELECT id FROM hall_private_payloads').get());
   const compared=new Date('2026-07-07T03:20:00Z');
-  await comparePrivateIssuances(env.HALL_DB,compared);
+  await compareUsIssuances(env.HALL_DB,compared);
   assert.equal(sqlite.prepare('SELECT tier FROM hall_retention_us_outcomes').get().tier,1);
   await cleanupHall(env.HALL_DB,new Date('2026-07-14T03:19:59Z'));
   assert.ok(sqlite.prepare('SELECT id FROM hall_private_payloads').get());

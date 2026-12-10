@@ -1,6 +1,6 @@
-import {games,scheduledDraw,compare} from '../app/lottery.js';
+import {games,scheduledDraw,compare,validNumbers} from '../app/lottery.js';
 import {lotto645} from './providers/lotto645.js';
-import {usHallTarget} from './stats-hall.js';
+import {usHallTarget,validNumberArray} from './stats-hall.js';
 import {privatePayload} from './hall-retention.js';
 import {enrollAnonymous,hallNoticeVersion} from './hall-anonymous.js';
 
@@ -188,18 +188,38 @@ export async function syncKorea(db,now=new Date(),fetcher=fetch,latestDraws) {
   const latest = latestDraws ?? await lotto645.load({id:'lotto645',fetcher});
   const draws = new Map();
   for (const draw of latest) draws.set(Number(draw.id),draw);
-  const pending = await db.prepare(`SELECT DISTINCT e.round FROM hall_entries e
-    LEFT JOIN hall_draws d ON e.game=d.game AND e.round=d.round
-    WHERE e.game='lotto645' AND d.round IS NULL AND e.round < ?
-    ORDER BY e.round LIMIT 12`).bind(Math.max(...draws.keys())).all();
-  for (const {round} of pending.results) {
-    if (draws.has(round)) continue;
-    const before = iso(new Date(first+(round-1)*week+86400000)).slice(0,10);
-    try {
-      const historical = await lotto645.load({id:'lotto645',before,fetcher});
-      for (const draw of historical) if (!draws.has(Number(draw.id))) draws.set(Number(draw.id),draw);
-    } catch {
-      console.warn('Official history unavailable for Lotto 6/45 round',round);
+  if (latestDraws === undefined) {
+    const pending = await db.prepare(`SELECT DISTINCT e.round FROM hall_entries e
+      LEFT JOIN hall_draws d ON e.game=d.game AND e.round=d.round
+      WHERE e.game='lotto645' AND d.round IS NULL AND e.round < ?
+      ORDER BY e.round LIMIT 12`).bind(Math.max(...draws.keys())).all();
+    for (const {round} of pending.results) {
+      if (draws.has(round)) continue;
+      const before = iso(new Date(first+(round-1)*week+86400000)).slice(0,10);
+      try {
+        const historical = await lotto645.load({id:'lotto645',before,fetcher});
+        for (const draw of historical) if (!draws.has(Number(draw.id))) draws.set(Number(draw.id),draw);
+      } catch {
+        console.warn('Official history unavailable for Lotto 6/45 round',round);
+      }
+    }
+  } else {
+    // The service draw queue rotates attempted rounds, so one unavailable historical
+    // result cannot hold up every round after it.
+    const {results}=await db.prepare(`SELECT v.round,v.cutoff,v.numbers,v.bonus
+      FROM service_hall_verified_draws v
+      WHERE v.game='lotto645' AND v.numbers IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM hall_draws d WHERE d.game=v.game AND d.round=v.round)
+        AND ${validNumberArray('v.numbers',6,45)}
+        AND v.bonus BETWEEN 1 AND 45
+      ORDER BY v.round LIMIT 21`).all();
+    for (const row of results) {
+      const date=row.cutoff.slice(0,10);
+      const numbers=JSON.parse(row.numbers);
+      if (row.round===roundFor(date) && row.cutoff===cutoff(date) && !draws.has(row.round) &&
+          validNumbers([row.bonus],1,45) && !numbers.includes(row.bonus)) {
+        draws.set(row.round,{id:row.round,date,numbers,special:row.bonus});
+      }
     }
   }
   const published = [...draws.values()].filter(draw=>iso(now)>=draw.date+'T11:35:00.000Z');
@@ -210,6 +230,10 @@ export async function syncKorea(db,now=new Date(),fetcher=fetch,latestDraws) {
   const entries = await db.prepare(`SELECT e.*, d.date, d.numbers AS winning, d.bonus
     FROM hall_entries e JOIN hall_draws d ON e.game=d.game AND e.round=d.round AND e.cutoff=d.cutoff
     WHERE e.game='lotto645' AND NOT EXISTS (SELECT 1 FROM hall_outcomes o WHERE o.entry_id=e.id)
+      AND ${validNumberArray('e.numbers',6,45)}
+      AND ${validNumberArray('d.numbers',6,45)}
+      AND typeof(d.bonus)='integer' AND d.bonus BETWEEN 1 AND 45
+      AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(d.numbers) THEN d.numbers ELSE '[]' END) WHERE value=d.bonus)
     ORDER BY e.round,e.id LIMIT 250`).all();
   const statements = [];
   for (const entry of entries.results) {
