@@ -150,6 +150,8 @@ async function testSwipeScroll(browser,device,{standalone=false}={}) {
       window.scrollTo=(...args)=>{
         const [x,y]=args;
         window.swipeScrollCalls.push(typeof x==='object' ? x.top : y);
+        const scroll=document.scrollingElement;
+        window.swipeMaxAtRestore=scroll.scrollHeight-scroll.clientHeight;
         scrollTo(...args);
       };
     });
@@ -196,10 +198,10 @@ async function testSwipeScroll(browser,device,{standalone=false}={}) {
     await waitForScroll(shortPageMax+240);
     await swipe(page);
     await active(page,'info');
-    // The destination can grow after navigation as the mobile viewport settles.
-    // The swipe clamps against the laid-out destination at the moment it restores scroll.
-    await waitForScroll(shortPageMax);
-    assert.ok(await maxScroll()>=shortPageMax);
+    // Mobile emulation can resize the viewport while the destination renders.
+    const maxAtRestore=await page.evaluate(()=>window.swipeMaxAtRestore);
+    assert.ok(maxAtRestore>0);
+    await waitForScroll(Math.min(shortPageMax+240,maxAtRestore));
   } finally {
     await page.close();
   }
