@@ -56,7 +56,17 @@ h1,h2,p,dl,dd,ul{margin:0}
 .brand-word{font-size:22px;font-weight:600;letter-spacing:-.025em}
 .brand-word small{color:#b6a1d6;font-size:10px;letter-spacing:.14em;font-weight:550;margin-left:4px}
 .navigation{display:flex;align-items:center;gap:5px}
-.navigation-primary{display:flex;gap:inherit}
+@media(min-width:761px){
+ .top-inner{position:relative;display:grid;grid-template-columns:1fr auto 1fr;gap:0 12px;height:auto;padding-top:10px}
+ .top-inner .brand{grid-column:2;justify-self:center;color:#e9c98a}
+ .top-inner .top-controls{grid-column:3;grid-row:1;justify-self:end}
+ #navigation{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;max-width:760px;width:100%;justify-self:center;border-top:1px solid #42334e;padding:12px 0;margin-top:10px}
+ #navigation .navigation-demo{display:none}
+}
+.navigation-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.navigation-primary a{flex-direction:column;gap:.3rem;min-height:60px;background:#211a2e;border-radius:12px}
+.navigation-primary a[aria-current=page]{background:#393044;color:#f0cf8d;font-weight:700}
+.nav-icon svg{display:block;width:20px;height:20px}
 .nav-info-icon{display:none}
 .navigation a{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;padding:8px 11px;font-size:14px;font-weight:500;color:#bcb5cf;white-space:nowrap}
 .navigation a:hover,.navigation a[aria-current=page]{color:#edddff;background:#b99be921}
@@ -224,7 +234,7 @@ dialog .actions{justify-content:flex-end}
  :root{--mobile-nav-space:calc(62px + env(safe-area-inset-bottom,0px))}
  body{padding-bottom:var(--mobile-nav-space)}
  #navigation{display:contents}
- #navigation .navigation-primary{position:fixed;z-index:25;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ #navigation .navigation-primary{position:fixed;z-index:25;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
   min-height:var(--mobile-nav-space);gap:.25rem;padding:.28rem max(.6rem,env(safe-area-inset-right)) calc(.28rem + env(safe-area-inset-bottom,0px)) max(.6rem,env(safe-area-inset-left));
   border-top:1px solid #9579b674;background:#151122f5;box-shadow:0 -5px 22px #08051175}
  #navigation a{flex-direction:column;gap:.25rem;border:0;min-height:47px;padding:.2rem .3rem;line-height:1.15}
@@ -275,7 +285,7 @@ dialog .actions{justify-content:flex-end}
     <header class="topbar"><div class="top-inner">
       <a class="brand" href="#home" aria-label="<!-- brand-label -->몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
       <nav class="navigation" aria-label="<!-- navigation-label -->주 메뉴" id="navigation">
-        <!-- static-navigation --><div class="navigation-primary"><a href="#home" aria-current="page">꿈 해몽</a><a href="#dictionary">꿈 해몽 사전</a><a href="#hall">명예의 전당</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">서비스 안내</span></a><!-- /static-navigation -->
+        <!-- static-navigation --><div class="navigation-primary"><a href="#home" aria-current="page">꿈 해몽</a><a href="#dictionary">꿈 해몽 사전</a><a href="#hall">명예의 전당</a><a href="#dream-square">꿈 광장</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">서비스 안내</span></a><!-- /static-navigation -->
       </nav>
       <div class="top-controls">
         <a class="language-toggle" data-action="language" href="/en/" lang="en">English</a>
@@ -292,7 +302,7 @@ dialog .actions{justify-content:flex-end}
       <!-- /static-home -->
     </main>
     <section class="site-width panel app-install" id="app-install" aria-labelledby="app-install-title" hidden></section>
-    <section class="dream-square" id="dream-square" aria-labelledby="dream-square-title" data-clarity-mask="true">
+    <section class="dream-square" id="dream-square" hidden aria-labelledby="dream-square-title" data-clarity-mask="true">
       <div class="square-inner"><header class="square-heading"><h2 id="dream-square-title"><!-- square-title -->몽몽이의 꿈 광장</h2></header></div>
     </section>
     <script type="module" src="/app/dream-square.js"></script>
@@ -314,7 +324,7 @@ dialog .actions{justify-content:flex-end}
   <script type="module">
 import {initialLanguage, metadata, analytics, installGlobal} from '/app/global.js';
 import {siteFooter} from '/app/footer.js';
-import {shareControls,setupSharing} from '/app/share.js';
+import {luckyShareControls,setupSharing} from '/app/share.js';
 import {homeStats,createStatsDisplay} from '/app/service-stats.js';
 import {setupInstall} from '/app/install.js';
 import {symbolSlug} from '/app/dictionary-links.js';
@@ -337,7 +347,7 @@ const formatCount=count=>count.toLocaleString(locale());
 const wordCount=count=>t(formatCount(count)+"개",formatCount(count)+" words");
 const moodLabel=name=>t(name,moodNames[name]);
 const key="dream-gyeol.records.v1";
-const pages=["home","dictionary","result","lottery","info","demo","hall","admin"];
+const pages=["home","dictionary","result","lottery","info","demo","hall","dream-square","admin"];
 const state={dream:"",moods:[],active:null,search:"",category:"전체",shown:24,answers:[],recognition:null,
  wordMode:false,wordInitial:0,wordAnimals:false,wordPage:0,selectedWord:"",generating:false};
 let wordSearchTimer;
@@ -399,6 +409,13 @@ function render(){
   if(link.hash==="#"+activeMenu)link.setAttribute("aria-current","page");
   else link.removeAttribute("aria-current");
  });
+ const square=document.querySelector("#dream-square");
+ root.hidden=view==="dream-square";
+ square.hidden=!root.hidden;
+ if(root.hidden){
+  document.dispatchEvent?.(new Event("mongmong:square-view"));
+  return;
+ }
  root.className=view==="home"?"home":"inner view-"+view;
  if(view==="lottery" || view==="hall" || view==="info"){
   root.innerHTML=view==="info"?globalUi.info():globalUi.hall();
@@ -462,7 +479,7 @@ function render(){
    ${r.message?panel(advice,`<p class="message">${esc(r.message)}</p>`):""}
    ${live?`<p class="reading-disclaimer">${esc(globalUi.copy("reportNotice"))}</p>`:""}
    ${globalUi.lucky(a)}
-   ${!live || (!a.entry && !a.hallReceipt)?shareControls(language,{result:true}):""}
+   ${luckyShareControls(language)}
    <div class="result-next-actions"><button class="primary" data-action="new-dream">${legacy("text43")}</button></div>
   </div>
   ${globalUi.ads("result")}`;
@@ -734,6 +751,7 @@ document.addEventListener("visibilitychange",()=>{
  statsDisplay.onVisibility();
  if(document.visibilityState==="visible")analytics();
 });
+document.addEventListener("mongmong:square-open",()=>navigate("dream-square"));
 renderChrome();
 render();
 installPageSwipe(document.querySelector("#page-swipe-surface"),{getView:()=>location.hash.slice(1)||"home",getDreamView:()=>dreamView,navigate});

@@ -226,8 +226,11 @@ jobs:
         run: |
           for lang in ko en; do
             curl --fail --silent --show-error --retry 3 --max-time 15 \
-              "https://mongmongai.com/api/dream-square?lang=$lang" |
-              jq -e '(.items | type == "array" and length <= 10) and (.hasMore | type == "boolean")' >/dev/null
+              "https://mongmongai.com/api/dream-square?lang=$lang&filter=all" |
+              jq -e '(.items | type == "array" and length <= 10) and (.hasMore | type == "boolean") and
+                (.total | type == "number") and (.filtered == .total) and (.pageSize == 10)' >/dev/null
+            curl --fail --silent --show-error --retry 3 --max-time 15 "https://mongmongai.com/$lang/" > "$RUNNER_TEMP/mongmong-square-$lang.html"
+            grep -Fq 'href="#dream-square"' "$RUNNER_TEMP/mongmong-square-$lang.html"
           done
 
       - name: Verify automatic free numbers are active
@@ -360,6 +363,8 @@ jobs:
             let created;
             try {
               await page.goto('https://mongmongai.com/ko/',{waitUntil:'domcontentloaded',timeout:25000});
+              await page.locator('#navigation a[href="#dream-square"]').click();
+              await page.locator('#dream-square [data-square-action="write"]').click();
               const form=page.locator('#dream-square form.square-composer');
               const message='운영 배포 확인용 댓글입니다. 확인 후 삭제합니다.';
               await form.locator('input[name="nickname"]').fill('별빛 점검');

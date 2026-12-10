@@ -83,7 +83,7 @@ test('generated public pages expose localized metadata, discoverable content and
     const hub=pages.get(origin+'/'+language+'/dictionary/');
     const navigation=home.match(/<nav class="navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
     assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
-      ['#home',`/${language}/dictionary/`,'#hall','#info']);
+      ['#home',`/${language}/dictionary/`,'#hall','#dream-square','#info']);
     assert.match(navigation,/href="#home" aria-current="page"/);
     assert.doesNotMatch(home,/menu-toggle|navigation\.expanded/);
     assert.match(home,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);

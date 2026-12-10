@@ -13,7 +13,6 @@ import {hallStats} from './service-stats.js';
 import {clearStatsVisitor} from './stats-visitor.js';
 import {mockDream, testAd} from './mock.js';
 import {luckyRevealText} from './lucky-reveal-copy.js';
-import {luckyShareControls} from './share.js';
 
 export {analytics};
 
@@ -389,7 +388,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       <ul class="lotto-numbers" aria-label="${esc(game.name)}">${tiles}</ul>
       ${done?`<p>${game.name}${drawLabel?' · '+esc(drawLabel):''}</p>
         ${entry.generation_summary?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p></details>`:''}
-        ${luckyShareControls(getLanguage())}
         <button type="button" class="text-button lucky-copy" data-global="copy">${getLanguage()==='ko'?'행운번호 복사':'Copy lucky numbers'}</button>
         <p class="lucky-disclaimer">${copy('luckyDisclaimer')}</p>`:
         `<button type="button" class="primary lucky-open" data-global="open-lucky"${session.revealing||(!entry&&!session.hallReceipt)?' disabled':''}>${revealCopy('luckyOpen')}</button>`}
@@ -516,9 +514,14 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
        </div>`);
   }
   function navigation() {
-    const links=[['home','homeMenu','☾'],['dictionary','dictionary','▤'],['hall','hall','🏆']];
-    const primary=links.map(([route,key,icon])=>
-      `<a href="#${route}"><span class="nav-icon" aria-hidden="true">${icon}</span><span>${copy(key)}</span></a>`).join('');
+    const links=[
+      ['home',copy('homeMenu'),'<path d="M19 15a7 7 0 0 1-10-10 7.5 7.5 0 1 0 10 10ZM17 3v6m-3-3h6"/>'],
+      ['dictionary',copy('dictionary'),'<path d="M12 19V6M3 5c3-1 6 0 9 1 3-1 6-2 9-1v13c-3-1-6 0-9 1-3-1-6-2-9-1Z"/>'],
+      ['hall',copy('hall'),'<path d="M8 4h8v6a4 4 0 0 1-8 0Zm0 2H5v2a4 4 0 0 0 3 4m8-6h3v2a4 4 0 0 1-3 4m-4 2v5m-4 1h8"/>'],
+      ['dream-square',getLanguage()==='ko'?'꿈 광장':'Dream Square','<path d="M4 4h12v8H9l-5 4Zm9 12h3l4 4V9h-1"/>']
+    ];
+    const primary=links.map(([route,label,icon])=>
+      `<a href="#${route}"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span><span>${label}</span></a>`).join('');
     return `<div class="navigation-primary">${primary}</div>
       <a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">${copy('menuMore')}</span></a>
       ${development?`<a class="navigation-demo" href="#demo">${copy('demo')}</a>`:''}`;

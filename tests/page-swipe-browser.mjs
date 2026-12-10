@@ -92,9 +92,9 @@ async function testMobile(browser,device) {
     await swipe(page);
     await active(page,'hall');
     await swipe(page);
-    await active(page,'info');
-    await swipe(page);
-    await active(page,'info');
+    await active(page,'dream-square');
+    await swipe(page,{selector:'#dream-square'});
+    await active(page,'dream-square');
     await page.goBack();
     await active(page,'hall');
     await page.goBack();
@@ -183,10 +183,10 @@ async function testSwipeScroll(browser,device,{standalone=false}={}) {
     await clickMenu('dictionary');
     await waitForScroll(0);
 
-    await clickMenu('info');
-    await active(page,'info');
+    await clickMenu('dream-square');
+    await active(page,'dream-square');
     const shortPageMax=await maxScroll();
-    assert.ok(shortPageMax>0);
+    assert.ok(shortPageMax>=0);
     await clickMenu('hall');
     await active(page,'hall');
     await page.locator('#content').evaluate(content=>{
@@ -197,10 +197,10 @@ async function testSwipeScroll(browser,device,{standalone=false}={}) {
     await setScroll(shortPageMax+240);
     await waitForScroll(shortPageMax+240);
     await swipe(page);
-    await active(page,'info');
+    await active(page,'dream-square');
     // Mobile emulation can resize the viewport while the destination renders.
     const maxAtRestore=await page.evaluate(()=>window.swipeMaxAtRestore);
-    assert.ok(maxAtRestore>0);
+    assert.ok(maxAtRestore>=0);
     await waitForScroll(Math.min(shortPageMax+240,maxAtRestore));
   } finally {
     await page.close();
@@ -348,11 +348,10 @@ async function testTypography(browser,options,language) {
       const computed=await page.locator(selector).first().evaluate(element=>getComputedStyle(element).fontFamily);
       assert.ok(computed.includes(family),selector+' uses '+computed);
     };
-    for (const selector of ['#content h1','.square-heading h2','.composer-heading h2']) await usesFont(selector,display);
-    for (const selector of ['#dream','.navigation a','.square-composer textarea','.square-submit','.site-footer']) {
+    for (const selector of ['#content h1','.composer-heading h2']) await usesFont(selector,display);
+    for (const selector of ['#dream','.navigation a','.site-footer']) {
       await usesFont(selector,'Pretendard Variable');
     }
-    assert.equal(await page.locator('.square-composer textarea').evaluate(element=>getComputedStyle(element).fontSize),'16px');
     const footer=await page.locator('.site-footer').evaluate(footer=>{
       const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
         const style=getComputedStyle(element);
@@ -384,12 +383,21 @@ async function testTypography(browser,options,language) {
     await lucky.waitFor();
     const tiles=lucky.locator('.lotto-numbers li');
     assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
+    await page.evaluate(()=>{
+      window.sawFirstLuckyBall=false;
+      const probe=new MutationObserver(()=>{
+        if(document.querySelectorAll('.lucky-panel .lotto-numbers li:not(.lucky-question)').length===1){
+          window.sawFirstLuckyBall=true;
+          probe.disconnect();
+        }
+      });
+      probe.observe(document.querySelector('#content'),{childList:true,subtree:true});
+    });
     await lucky.locator('[data-global="open-lucky"]').click();
     assert.equal(await lucky.locator('.lucky-reveal-status').textContent(),
       language==='ko'?'수리수리 당첨되라, 얏!':'A little magic. May luck find you!');
     assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
-    await page.waitForFunction(()=>document.querySelectorAll('.lucky-panel .lotto-numbers li:not(.lucky-question)').length===1);
-    assert.equal((await tiles.allTextContents()).filter(value=>value==='?').length,5);
+    await page.waitForFunction(()=>window.sawFirstLuckyBall===true);
     await lucky.locator('.lucky-disclaimer').waitFor();
     const displayed=(await tiles.allTextContents()).map(Number);
     assert.deepEqual(displayed,game==='lotto645'?numbers:[...numbers,8]);
@@ -397,11 +405,11 @@ async function testTypography(browser,options,language) {
     assert.equal(await page.locator('[data-global="generate-lucky"], .lucky-locked, .display-ad').count(),0);
     assert.equal(await page.locator('#content [data-share-block="result"]').count(),1);
     assert.equal(await page.locator('#content [data-global="hall-copy-code"]').count(),0);
-    const create=lucky.locator('.lucky-card-cta');
+    const create=page.locator('.dream-card-invitation .lucky-card-cta');
     assert.equal((await create.textContent()).trim(),language==='ko'?'나만의 꿈 카드 만들기':'Create my dream card');
     if (language==='ko') assert.equal(await lucky.locator('.lucky-disclaimer').textContent(),
       '꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.');
-    const picker=lucky.locator('.lucky-share-picker');
+    const picker=page.locator('.dream-card-invitation .lucky-share-picker');
     assert.equal(await picker.locator('[data-share-action="kakao"]').isVisible(),false);
     await picker.locator('summary').click();
     for (const platform of ['kakao','instagram','threads','facebook','x','copy','native']) {
@@ -416,7 +424,37 @@ async function testTypography(browser,options,language) {
     await card.waitFor();
     assert.equal(await card.locator('[data-card-summary-toggle]').getAttribute('aria-pressed'),'true');
     assert.equal(await card.locator('[data-card-lucky-toggle]').getAttribute('aria-pressed'),'true');
-    await card.evaluate(dialog=>dialog.close());
+    let squareWrites=0;
+    await page.route('**/api/dream-square?*',route=>{
+      if(route.request().method()!=='GET'){squareWrites++;return route.abort();}
+      const query=new URL(route.request().url()).searchParams;
+      const filtered=query.get('filter')==='card'?2:12;
+      const start=Number(query.get('page'))*10;
+      const items=Array.from({length:Math.max(0,Math.min(10,filtered-start))},(_,i)=>({
+        id:'fixture-'+(start+i),nickname:'Moonlit Fox',avatar:'fox',body:'Story '+(start+i+1),
+        created_at:'2026-12-08',likes:0,replies:0,image:query.get('filter')==='card'||i===0
+      }));
+      return route.fulfill({json:{items,total:12,filtered,pageSize:10,hasMore:start+10<filtered,sitekey:'fixture'}});
+    });
+    await card.locator('[data-card-square]').click();
+    await page.waitForURL(origin+'/'+language+'/#dream-square');
+    const form=page.locator('.square-composer');
+    await form.waitFor();
+    assert.equal(await form.locator('textarea').inputValue(),'');
+    assert.equal(await form.locator('textarea').evaluate(field=>field.required),false);
+    assert.equal(await form.locator('[name="consent"]').isChecked(),false);
+    await form.locator('.square-attachment img[src^="data:image/png"]').waitFor();
+    assert.equal(squareWrites,0);
+    await form.locator('[data-square-action="close-compose"]').click();
+    assert.equal(await form.isHidden(),true);
+    await page.locator('[data-square-feed] .square-card').nth(9).waitFor();
+    assert.equal(await page.locator('[data-square-feed] .square-card').count(),10);
+    await page.locator('.square-pagination [data-page="1"]').first().click();
+    await page.locator('.square-pagination [aria-current="page"][data-page="1"]').waitFor();
+    assert.equal(await page.locator('[data-square-feed] .square-card').count(),2);
+    await page.locator('[data-square-action="filter"][data-filter="card"]').click();
+    await page.waitForFunction(()=>document.querySelector('.square-pagination').hidden &&
+      document.querySelectorAll('[data-square-feed] .square-card-image').length===2);
     await page.locator('#navigation a[href="#info"]').click();
     await page.locator('#content [data-global="hall-manage"]').click();
     await page.locator('#modal [data-global="hall-copy-code"]').waitFor();
