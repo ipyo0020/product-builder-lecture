@@ -196,7 +196,10 @@ async function testSwipeScroll(browser,device,{standalone=false}={}) {
     await waitForScroll(shortPageMax+240);
     await swipe(page);
     await active(page,'info');
-    await waitForScroll(await maxScroll());
+    // The destination can grow after navigation as the mobile viewport settles.
+    // The swipe clamps against the laid-out destination at the moment it restores scroll.
+    await waitForScroll(shortPageMax);
+    assert.ok(await maxScroll()>=shortPageMax);
   } finally {
     await page.close();
   }
