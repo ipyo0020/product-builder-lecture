@@ -5,18 +5,65 @@
 .global-example{border-top:1px solid var(--line);padding-block:1rem}
 .lotto-numbers .matched{outline:2px solid var(--lavender);outline-offset:2px}
 
-/* Opt in on a card to highlight only the balls marked as matched. */
+/* Both Hall card types opt in; the matching class comes from the existing renderer. */
 .lottery-match-emphasis .lotto-numbers .matched {
+  position:relative;
   border-color:#eed3a9;
   outline:1px solid #f7d8a0a6;
   outline-offset:1px;
-  box-shadow:0 0 7px #f4ca8552;
-  scale:1.045;
+  box-shadow:0 0 6px #f4ca8540;
 }
-.lottery-match-emphasis .hall-match-summary {
-  margin-block:.6rem .45rem;
+.lottery-match-emphasis .lotto-numbers .matched::before,
+.lottery-match-emphasis .lotto-numbers .matched::after {
+  content:"";
+  position:absolute;
+  pointer-events:none;
 }
-.lottery-match-emphasis .hall-match-count {
+.lottery-match-emphasis .lotto-numbers .matched::before {
+  inset:-3px;
+  border-radius:46% 55% 49% 53% / 54% 46% 56% 45%;
+  background:conic-gradient(from 20deg, transparent 4%, #ffbf525e 13%, #fff0bb 23%, #d8903220 33%,
+    transparent 40%, #f7bb655c 49%, #fff3c5e8 57%, transparent 70%, #ffb94165 84%, #fff1c2ab 91%, transparent 98%);
+  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,transparent 80%,#000 90%,transparent 99%);
+  mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,transparent 80%,#000 90%,transparent 99%);
+  opacity:.78;
+}
+.lottery-match-emphasis .lotto-numbers .matched::after {
+  inset:-5px;
+  background:
+    radial-gradient(circle at 20% 12%,#fff5cc 0 1px,#ffc6638f 1.4px,transparent 2.55px),
+    radial-gradient(circle at 82% 90%,#ffe4a7 0 .65px,#fbb6587a 1px,transparent 2px);
+  opacity:.6;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .lottery-match-emphasis .lotto-numbers .matched::before {
+    animation:lottery-aura-turn 4.8s linear infinite, lottery-aura-pulse 2.45s ease-in-out infinite;
+  }
+  .lottery-match-emphasis .lotto-numbers .matched::after {
+    animation:lottery-aura-stars 3.25s ease-in-out infinite;
+  }
+  .lottery-match-emphasis .lotto-numbers .matched:nth-child(2n)::before { animation-delay:-1.7s,-.65s; }
+  .lottery-match-emphasis .lotto-numbers .matched:nth-child(2n)::after { animation-delay:-1.35s; }
+  @keyframes lottery-aura-turn {
+    0% { transform:rotate(0turn) scale(.97,1.03); }
+    33% { transform:rotate(.33turn) scale(1.02,.97); }
+    66% { transform:rotate(.66turn) scale(.96,1.02); }
+    100% { transform:rotate(1turn) scale(.97,1.03); }
+  }
+  @keyframes lottery-aura-pulse {
+    0%,100% { opacity:.5; }
+    46% { opacity:.95; }
+    71% { opacity:.72; }
+  }
+  @keyframes lottery-aura-stars {
+    0%,100% { opacity:.25; }
+    37% { opacity:.86; }
+    62% { opacity:.37; }
+    78% { opacity:.62; }
+  }
+}
+.hall-celebration .hall-match-summary { margin-block:.6rem .45rem; }
+.hall-celebration .hall-match-count {
   display:inline-block;
   padding:.15rem .55rem;
   border:1px solid #d8ae7170;
