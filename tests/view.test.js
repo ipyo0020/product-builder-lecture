@@ -13,7 +13,7 @@ async function setupView(fetcher,language='en'){
   const node=selector=>{
     if(!nodes.has(selector)) nodes.set(selector,{
       innerHTML:'',textContent:'',dataset:{},style:{},classList:{remove(){}},
-      querySelector:node,querySelectorAll:()=>[],getAttribute(){},setAttribute(){},addEventListener(){},insertAdjacentHTML(){},remove(){},focus(){},showModal(){},close(){}
+      querySelector:node,querySelectorAll:()=>[],getAttribute(){},setAttribute(){},addEventListener(type,listener){if(type==='click')this.onClick=listener;},insertAdjacentHTML(){},remove(){},focus(){},showModal(){},close(){}
     });
     return nodes.get(selector);
   };
@@ -24,8 +24,8 @@ async function setupView(fetcher,language='en'){
     addEventListener:(event,fn)=>handlers.set(event,[...(handlers.get(event)??[]),fn])};
   globalThis.fetch=fetcher;
   globalThis.localStorage={getItem:()=>null};
-  const dispatch=async (event,target)=>{
-    for(const listener of handlers.get(event)??[]) await listener({target,preventDefault(){}});
+  const dispatch=async (event,target,fields={})=>{
+    for(const listener of handlers.get(event)??[]) await listener({target,preventDefault(){},...fields});
   };
   await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')+'#'+crypto.randomUUID());
   await new Promise(resolve=>setImmediate(resolve));
@@ -46,7 +46,7 @@ test('browser entry module renders development home, creates a result, and keeps
   assert.match(node('#app-install').innerHTML,/Install iPhone shortcut/);
   await dispatch('window:appinstalled');
   assert.equal(node('#app-install').hidden,true);
-  assert.match(node('#navigation').innerHTML,/href="#hall">Hall of Fame/);
+  assert.match(node('#navigation').innerHTML,/href="#hall">.*Hall of Fame/);
   assert.match(node('#navigation').innerHTML,/Try the demo/);
   assert.doesNotMatch(node('#content').innerHTML,/id="global-lottery"/);
   location.hash='#hall';
@@ -54,7 +54,7 @@ test('browser entry module renders development home, creates a result, and keeps
   await new Promise(resolve=>setImmediate(resolve));
   assert.match(node('#content').innerHTML,/Mongmong Hall of Fame/);
   assert.match(node('#content').innerHTML,/id="global-lottery"/);
-  assert.match(node('#content').innerHTML,/Fictional data/);
+  assert.match(node('#content').innerHTML,/Fictional example/);
   assert.doesNotMatch(node('#content').innerHTML,/data-global="hall-manage"/);
   location.hash='#info';
   await dispatch('window:hashchange',node('#content'));
@@ -62,11 +62,11 @@ test('browser entry module renders development home, creates a result, and keeps
   assert.match(node('#content').innerHTML,/data-global="hall-manage"/);
   location.hash='#hall';
   await dispatch('window:hashchange',node('#content'));
-  assert.match(node('#content').innerHTML,/<option value="lotto645" selected>/);
+  assert.match(node('#content').innerHTML,/id="hall-tab-lotto645"[^>]*aria-selected="true"/);
   await dispatch('click',{closest:selector=>selector==='[data-global]'?
     {dataset:{global:'hall-game',game:'powerball'}}:null});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.match(node('#content').innerHTML,/<option value="powerball" selected>/);
+  assert.match(node('#content').innerHTML,/id="hall-tab-powerball"[^>]*aria-selected="true"/);
   location.hash='#demo';
   await dispatch('window:hashchange',node('#content'));
   assert.match(node('#content').innerHTML,/data-action="demo-example"/);
@@ -199,7 +199,7 @@ test('the initial live result immediately shows and shares its saved numbers and
     await dispatch('input',{id:'dream',value});
     await dispatch('submit',{id:'dream-form',querySelector:node});
   };
-  assert.match(node('#content').innerHTML,/id="dream-game"/);
+  assert.match(node('#content').innerHTML,/type="radio" name="dream-game"/);
   await submit('A dream about a sunflower');
   assert.match(node('#content').innerHTML,/lucky-panel/);
   assert.doesNotMatch(node('#content').innerHTML,/generate-lucky|lucky-lock|Watch an ad/);
@@ -248,3 +248,20 @@ for(const [language,advice,disclaimer] of [
     assert.equal(cardResult(),null);
   });
 }
+
+test('Android prompt runs in the install click and hides after appinstalled',async()=>{
+  const {node,dispatch}=await setupView(async()=>Response.json({}));
+  const install=node('#app-install');
+  let shown=0;
+  let intercepted=false;
+  await dispatch('window:beforeinstallprompt',null,{
+    preventDefault(){intercepted=true;},
+    async prompt(){shown++;return {outcome:'accepted'};}
+  });
+  assert.equal(intercepted,true);
+  // The fake DOM supplies the installed button handler via a captured listener.
+  await install.onClick({target:{closest:()=>({dataset:{install:'android'}})}});
+  assert.equal(shown,1);
+  await dispatch('window:appinstalled');
+  assert.equal(install.hidden,true);
+});

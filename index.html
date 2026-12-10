@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090b14">
   <link rel="manifest" href="/manifest-ko.webmanifest">
   <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
@@ -56,6 +56,8 @@ h1,h2,p,dl,dd,ul{margin:0}
 .brand-word{font-size:22px;font-weight:600;letter-spacing:-.025em}
 .brand-word small{color:#b6a1d6;font-size:10px;letter-spacing:.14em;font-weight:550;margin-left:4px}
 .navigation{display:flex;align-items:center;gap:5px}
+.navigation-primary{display:flex;gap:inherit}
+.nav-info-icon{display:none}
 .navigation a{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;padding:8px 11px;font-size:14px;font-weight:500;color:#bcb5cf;white-space:nowrap}
 .navigation a:hover,.navigation a[aria-current=page]{color:#edddff;background:#b99be921}
 .navigation .premium-nav{color:var(--gold);border:1px solid #ae86554e;margin-left:8px;background:#b68b4210}
@@ -218,7 +220,26 @@ dialog .actions{justify-content:flex-end}
 .word-pagination span{font-size:14px;color:var(--muted)}
 .result-grid,.result-panel{grid-template-columns:minmax(0,1fr)}
   .dictionary-categories{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;scrollbar-width:thin}.dictionary-categories .chip{flex:none}.dictionary-count{font-size:13px;color:var(--muted);margin:1px 0 11px}.more-button{display:flex;margin:20px auto 0}.dictionary .result-panel{min-height:176px;align-content:space-between}.dictionary .text-button{margin-top:8px}@media(max-width:580px){.dictionary .result-panel{min-height:0}}
-  </style>
+  @media(max-width:760px){
+ :root{--mobile-nav-space:calc(62px + env(safe-area-inset-bottom,0px))}
+ body{padding-bottom:var(--mobile-nav-space)}
+ #navigation{display:contents}
+ #navigation .navigation-primary{position:fixed;z-index:25;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  min-height:var(--mobile-nav-space);gap:.25rem;padding:.28rem max(.6rem,env(safe-area-inset-right)) calc(.28rem + env(safe-area-inset-bottom,0px)) max(.6rem,env(safe-area-inset-left));
+  border-top:1px solid #9579b674;background:#151122f5;box-shadow:0 -5px 22px #08051175}
+ #navigation a{flex-direction:column;gap:.25rem;border:0;min-height:47px;padding:.2rem .3rem;line-height:1.15}
+ #navigation a[aria-current=page]{color:#fff0d1;background:#49345d;box-shadow:inset 0 -2px #dfbb83}
+ #navigation a[data-route=info]{position:absolute;top:.55rem;right:5.9rem;width:42px;min-height:44px;font-size:1.4rem}
+ .brand-word small{display:none}
+ #navigation .nav-info-icon{display:block}
+ #navigation .nav-info-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #navigation .navigation-demo{display:none}
+ .topbar{padding-top:env(safe-area-inset-top,0px)}
+ #navigation a[data-route=info]{top:calc(.55rem + env(safe-area-inset-top,0px))}
+ .dream-square{scroll-margin-bottom:var(--mobile-nav-space)}
+ .toast{bottom:calc(12px + var(--mobile-nav-space));z-index:26}
+}
+</style>
 <template id="optional-analytics">
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TRV8J7XW"></script>
 <script>
@@ -254,7 +275,7 @@ dialog .actions{justify-content:flex-end}
     <header class="topbar"><div class="top-inner">
       <a class="brand" href="#home" aria-label="<!-- brand-label -->몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
       <nav class="navigation" aria-label="<!-- navigation-label -->주 메뉴" id="navigation">
-        <!-- static-navigation --><a href="#home" aria-current="page">꿈 해몽</a><a href="#dictionary">꿈 해몽 사전</a><a href="#hall">명예의 전당</a><a href="#info">서비스 안내</a><!-- /static-navigation -->
+        <!-- static-navigation --><div class="navigation-primary"><a href="#home" aria-current="page">꿈 해몽</a><a href="#dictionary">꿈 해몽 사전</a><a href="#hall">명예의 전당</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">서비스 안내</span></a><!-- /static-navigation -->
       </nav>
       <div class="top-controls">
         <a class="language-toggle" data-action="language" href="/en/" lang="en">English</a>
@@ -381,7 +402,7 @@ function render(){
  root.className=view==="home"?"home":"inner view-"+view;
  if(view==="lottery" || view==="hall" || view==="info"){
   root.innerHTML=view==="info"?globalUi.info():globalUi.hall();
-  if(view==="hall")statsDisplay.mount(root.querySelector("[data-service-stats]"));
+  if(view==="hall" || view==="lottery")statsDisplay.mount(root.querySelector("[data-service-stats]"));
   return;
  }
  if(view==="demo"){
@@ -394,7 +415,7 @@ function render(){
   root.innerHTML=globalUi.admin();
   return;
  }
- if(view==="home")root.innerHTML=`${homeHero(t,t(legacyKo,legacyEn))}<div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset>${globalUi.readingGameField()}<button class="primary w-full" type="submit"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button><p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p><p class="composer-note">${globalUi.copy("hallInputNotice")} <a href="/${language}/privacy/">${globalUi.copy("privacy")}</a></p>${globalUi.previousLucky()}</form>${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>${serviceIntroduction(t)}`;
+ if(view==="home")root.innerHTML=`${homeHero(t,t(legacyKo,legacyEn))}<div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset>${globalUi.readingGameField()}${globalUi.liveReports()?'<label class="composer-note"><input type="checkbox" name="hall-public-consent"> '+esc(globalUi.copy("hallScope_summary"))+'</label>':""}<button class="primary w-full" type="submit"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button><p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p><p class="composer-note">${globalUi.copy("hallInputNotice")} <a href="/${language}/privacy/">${globalUi.copy("privacy")}</a></p>${globalUi.previousLucky()}</form>${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>${serviceIntroduction(t)}`;
  if(view==="home")statsDisplay.mount(root.querySelector("[data-service-stats]"));
  if(view==="home"&&!globalUi.flags.interpretation){
   const form=root.querySelector("#dream-form");
@@ -587,7 +608,7 @@ document.addEventListener("submit",async event=>{
   document.querySelector("#dream").focus();
   return;
  }
- const input={text:text.slice(0,globalUi.settings.maxInput),moods:[...state.moods],word:state.selectedWord};
+ const input={text:text.slice(0,globalUi.settings.maxInput),moods:[...state.moods],word:state.selectedWord,game:form.querySelector?.('input[name="dream-game"]:checked')?.value,hallPublicConsent:form.elements?.["hall-public-consent"]?.checked===true};
  state.generating=true;
  document.querySelector("#dream-error").hidden=true;
  updateDreamSubmit(form);

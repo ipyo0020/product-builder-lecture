@@ -155,7 +155,7 @@ for(const [code,locale] of Object.entries(languages)){
     .replaceAll('<span data-brand-name>몽몽이</span>',`<span data-brand-name>${escape(labels.text2)}</span>`)
     .replace('href="/en/" lang="en">English</a>',`href="/${other}/" lang="${other}">${escape(labels.text10)}</a>`)
     .replace(/<!-- static-navigation -->[\s\S]*?<!-- \/static-navigation -->/,
-      `<a href="#home" aria-current="page">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a><a href="#hall">${locale.hall}</a><a href="#info">${locale.menuMore}</a>`)
+      `<div class="navigation-primary"><a href="#home" aria-current="page">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a><a href="#hall">${locale.hall}</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">${locale.menuMore}</span></a>`)
     .replace('<!-- startup-title -->꿈과 현실이 만나는 순간',t('꿈과 현실이 만나는 순간','Where dreams meet reality'))
     .replace('<!-- startup-status -->꿈의 세계를 준비하고 있어요…',t('꿈의 세계를 준비하고 있어요…','Getting your dream space ready…'))
     .replace(/<!-- static-home -->[\s\S]*?<!-- \/static-home -->/,
@@ -182,6 +182,7 @@ for(const [code,locale] of Object.entries(languages)){
     id:'/', name:'몽몽이 MONGMONG AI', short_name:'몽몽이', lang:code,
     description:locale.description, start_url:`/${code}/`, scope:'/', display:'standalone',
     theme_color:'#090b14', background_color:'#090b14',
+    related_applications:[{platform:'webapp',id:origin+'/',url:origin+'/manifest-'+code+'.webmanifest'}],
     icons:[
       {src:'/pwa/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
       {src:'/pwa/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},
@@ -197,6 +198,7 @@ for(const [code,locale] of Object.entries(languages)){
       key==='ads'?t('광고 승인 후 본문 흐름에 맞춰 일반 디스플레이 광고를 표시할 수 있어요. 해몽과 행운번호는 광고 시청이나 클릭 없이 무료로 제공해요.','After approval, the site may display standard ads within page content. Dream readings and lucky numbers are free and require no ad views or clicks.') :
       locale[key+'Body'];
     const faqLink=`<a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a>`;
+    const hallGuide=key==='about' || key==='privacy' ? hallGuideSection(code,key) : '';
     const details=key==='faq'?faq[code].map(([question,answer])=>`<section><h2>${escape(question)}</h2><p>${escape(answer)}</p></section>`).join(''):'';
     const links=key==='about'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a> · ${faqLink}</p>`:
       key==='faq'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a></p>`:
@@ -206,7 +208,7 @@ for(const [code,locale] of Object.entries(languages)){
     const switchLanguage=`<p><a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a></p>`;
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,
-      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${draft}<p>${escape(description)}</p>${details}${links}${advertising}${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}${switchLanguage}</article></main></body></html>`);
+      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${draft}<p>${escape(description)}</p>${details}${hallGuide}${links}${advertising}${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}${switchLanguage}</article></main></body></html>`);
     urls.push(`/${code}/${path}`);
   }
   const entries=entryMaps[code];
@@ -273,6 +275,21 @@ analytics();
     urls.push(`/${code}/${path}`);
   }
 }
+function hallGuideSection(code,page){
+  const ko=code==='ko';
+  const sections=page==='about' ? [
+    ko?'행운번호와 명예의 전당':'Lucky numbers and the Hall of Fame',
+    ko?'해몽에서 선택한 복권의 발급 번호를 해당 회차 공식 추첨 번호와 비교합니다. 복권별 판정 기준을 적용하고, 일치 등급별로 집계합니다.':'We compare the numbers issued for the lottery you chose against the official results for that draw, using that lottery’s match rules.',
+    ko?'번호가 일치하면 꿈 이야기의 공개 여부와 관계없이 통계에 포함되며, 번호·회차·등수는 익명으로 표시됩니다. 몽몽이는 복권을 판매하지 않습니다. 번호가 일치해도 복권을 구매하거나 당첨금을 수령했다는 뜻은 아닙니다.':'Matches count regardless of whether a dream story is published. Numbers, draw and tier can appear anonymously. Mongmong does not sell tickets. A match does not establish a ticket purchase or prize claim.'
+  ] : [
+    ko?'행운번호와 꿈 자료 처리':'Lucky numbers and dream data',
+    ko?'발급 번호와 회차·시각은 공식 결과 대조, 중복 방지 및 통계 집계에 사용됩니다. 꿈과 해몽 자료는 기존 보관 설정에 따라 비공개로 보관될 수 있습니다.':'Issued numbers, draw and timestamps support official comparisons, deduplication and statistics. Dreams and readings may be stored privately under the service’s retention settings.',
+    ko?'새 기록의 익명 꿈 요약은 별도 공개 동의와 재식별 위험 검증을 통과해야 게시됩니다. 꿈 원문과 전체 해몽은 공개하지 않습니다. 개인정보 관리에서 꿈 요약을 내리거나 개인 자료를 삭제할 수 있으며, 개인과 연결되지 않는 번호와 합계는 유지됩니다.':'New anonymous story summaries require your separate permission and a privacy review. Original dreams and full readings stay private. You can remove a summary or delete personal material in Privacy management. Anonymous numbers and totals are retained.'
+  ];
+  const [title,...paragraphs]=sections;
+  return `<section id="hall-guide"><h2>${escape(title)}</h2>${paragraphs.map(text=>`<p>${escape(text)}</p>`).join('')}</section>`;
+}
+
 for(const code of Object.keys(languages)){
   const ko=code==='ko';
   const title=ko?'페이지를 찾을 수 없어요':'This page could not be found';

@@ -171,7 +171,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     let issued;
     try {
       issued=await issueNumbers(env,{session,fingerprint,dream,report,game:requestedGame,
-        notice:pickle ? undefined : input.hall_notice,archive:!pickle && env.HALL_RETENTION_CAPTURE==='true'});
+        notice:!pickle && input.hall_public_consent===true ? input.hall_notice : undefined,archive:!pickle && env.HALL_RETENTION_CAPTURE==='true'});
     } catch {
       console.warn(JSON.stringify({component:'mongmong_lucky',traceId,event:'persistence_failed'}));
       return json({error:'unavailable'},503);

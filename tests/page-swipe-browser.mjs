@@ -228,6 +228,43 @@ async function testNativeTouch(browser) {
   }
 }
 
+async function testHallTabs(browser,options) {
+  const page=await browser.newPage(options);
+  await page.route('**/*',route=>route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
+  await page.route('**/api/context',route=>route.fulfill({json:{liveLottery:true}}));
+  await page.route('**/api/lottery?*',route=>{
+    const game=new URL(route.request().url()).searchParams.get('game');
+    return route.fulfill({json:{kind:'official',status:'ok',draws:[
+      {id:game+'-latest',date:'2026-12-05',numbers:[1,2,3,4,5]},
+      {id:game+'-older',date:'2026-11-28',numbers:[8,9,10,11,12]}
+    ]}});
+  });
+  await page.route('**/api/hall?*',route=>{
+    const game=new URL(route.request().url()).searchParams.get('game');
+    return route.fulfill({json:{game,stats:{matches:game==='mega'?1:0},records:[],hasPublishedStories:game==='mega'}});
+  });
+  try {
+    await page.goto(origin+'/en/#hall');
+    await page.locator('#hall-tab-lotto645[aria-selected="true"]').waitFor();
+    await page.getByText('lotto645-latest',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Older draws',exact:true}).click();
+    await page.getByText('lotto645-older',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Close previous draws'}).click();
+    assert.equal(await page.locator('#draw-history').isHidden(),true);
+    await page.locator('#hall-tab-powerball').click();
+    await page.getByText('powerball-latest',{exact:false}).waitFor();
+    assert.equal(await page.locator('#hall-game-panel [data-stat-value="powerball.9"]').count(),1);
+    assert.equal(await page.locator('#hall-game-panel [data-stat-value="lotto645.1"]').count(),0);
+    await page.locator('.hall-celebration').waitFor();
+    await page.locator('#hall-tab-mega').click();
+    await page.getByText('mega-latest',{exact:false}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('.hall-celebration') && !document.querySelector('.hall-empty-story'));
+    const nav=await page.locator('.navigation-primary').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
+    if (options.isMobile) {assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.height)<=1);}
+    else assert.notEqual(nav.position,'fixed');
+  } finally {await page.close();}
+}
+
 async function testTypography(browser,options,language) {
   const page=await browser.newPage({...options,serviceWorkers:"block"});
   page.on("pageerror",error=>console.error(error.message));
@@ -297,7 +334,8 @@ async function testTypography(browser,options,language) {
     assert.equal(footer.stacked,Boolean(options.isMobile));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
 
-    await page.locator('#dream-game').selectOption(game);
+    await page.locator(`input[name="dream-game"][value="${game}"] + .lottery-choice-content`).click();
+    assert.equal(await page.locator('input[name="dream-game"]:checked').count(),1);
     await page.locator('#dream').fill('A dream under a silver moon.');
     const requested=page.waitForResponse(response=>response.url()===origin+'/api/dream',{timeout:10000});
     await page.locator('#dream-form button[type="submit"]').click();
@@ -374,6 +412,8 @@ try {
   await active(desktop,'dictionary');
   await testTypography(browsers[1],devices['iPhone 13'],'ko');
   await testTypography(browsers[0],{viewport:{width:1366,height:900}},'en');
+  await testHallTabs(browsers[0],devices['Pixel 7']);
+  await testHallTabs(browsers[0],{viewport:{width:1280,height:900}});
   console.log('Mobile and desktop navigation, typography, and footer checks passed.');
 } finally {
   await Promise.allSettled(browsers.map(browser=>browser.close()));

@@ -146,3 +146,46 @@
 .lucky-share-picker .share-action {min-width:0;max-width:100%}
 .lucky-panel .lucky-copy {min-height:44px;font-size:.8rem;color:#e7d9ef}
 .lucky-panel .lucky-copy:hover {color:#f5dcac}
+
+/* Dream lottery selection and Hall of Fame */
+.lottery-choice { margin:1.25rem 0 1rem; padding:0; border:0; min-width:0; }
+.lottery-choice legend { padding:0; color:#f3eaff; font-size:clamp(1.08rem,2.7vw,1.32rem); font-weight:720; }
+.lottery-choice > p { margin:.3rem 0 .85rem; color:var(--muted,#c3b5d9); }
+.lottery-choice-grid,.hall-game-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; }
+.lottery-choice-card { position:relative; display:block; min-width:0; cursor:pointer; }
+.lottery-choice-card input { position:absolute; width:1px; height:1px; opacity:0; }
+.lottery-choice-content { position:relative; display:grid; justify-items:start; align-content:start; gap:.4rem; height:100%; min-height:118px;
+  padding:clamp(.55rem,2vw,1rem); border:1px solid #7c659963; border-radius:.95rem; color:#f2eaff; background:linear-gradient(145deg,#2d2341,#181629); }
+.lottery-choice-content strong { font-size:clamp(.73rem,2.6vw,1rem); line-height:1.25; overflow-wrap:anywhere; }
+.lottery-choice-check { position:absolute; top:.55rem; right:.55rem; color:#f4d7ab; visibility:hidden; }
+.lottery-choice-card input:checked + span { border-color:#d2abea; background:linear-gradient(150deg,#453058,#231b34); box-shadow:0 0 19px #b989e330,inset 0 0 12px #be9af323; }
+.lottery-choice-card input:checked + span .lottery-choice-check { visibility:visible; }
+.lottery-choice-card input:focus-visible + span { outline:2px solid #f0d5ff; outline-offset:3px; }
+.lottery-choice-balls { display:flex; gap:clamp(2px,.7vw,5px); }
+.lottery-choice-balls i { display:grid; place-items:center; width:clamp(17px,5vw,25px); aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 35% 25%,#ffedca,#cba165); color:#30203e; font-size:.66rem; font-style:normal; font-weight:760; }
+.lottery-choice-balls i:nth-child(2) { background:radial-gradient(circle at 35% 25%,#e4cfff,#ad92e7); }
+.lottery-choice-balls i:last-child { background:radial-gradient(circle at 35% 25%,#ffdedf,#e4a1bd); }
+.hall-game-tabs { margin-block:1rem; }
+.hall-game-tab { min-height:52px; padding:.5rem .3rem; border:1px solid #8875a477; border-radius:.8rem; background:#211a33;
+  color:#e8dbf5; cursor:pointer; font:inherit; font-size:clamp(.72rem,2.5vw,.94rem); line-height:1.25; overflow-wrap:anywhere; }
+.hall-game-tab[aria-selected="true"] { border-color:#d9b7f3; color:#fff1ff; background:#3d2e55; box-shadow:inset 0 -3px #c7a6ed; }
+.hall-empty-story { display:grid; grid-template-columns:minmax(100px,200px) minmax(0,1fr); align-items:center; gap:1rem;
+  margin-block:1.1rem; padding:clamp(.8rem,3vw,1.6rem); border:1px solid #806a9a88; border-radius:1.15rem;
+  background:radial-gradient(ellipse at 25% 22%,#554069a8,transparent 60%),radial-gradient(ellipse at 95% 90%,#64503144,transparent 58%),#181529; }
+.hall-empty-story img { width:100%; height:auto; filter:drop-shadow(0 0 14px #cbb0fe42); }
+.hall-empty-story strong { display:block; margin:.65rem 0 1rem; font-size:clamp(1.03rem,3vw,1.35rem); color:#ffdb98; text-shadow:0 0 14px #efbe6950; }
+.hall-empty-story a { display:inline-flex; min-height:44px; align-items:center; }
+.hall-celebration { border:1px solid #e4bc767a; background:radial-gradient(ellipse at 14% 0%,#8d65384d,transparent 65%),#251d32; }
+.hall-celebrate-heading { display:flex; align-items:center; gap:.75rem; }
+.hall-celebrate-heading > span { color:#ffdba0; font-size:2.1rem; filter:drop-shadow(0 0 .6rem #ffd47b75); }
+.hall-celebrate-heading h3 { color:#ffde9e; }
+.hall-fiction-label { font-size:.82rem; color:#f4c985; font-weight:700; }
+.hall-guide { margin-top:1rem; font-size:.88rem; }
+.hall-guide a { text-decoration:underline; text-underline-offset:3px; }
+#draw-history:not([hidden]) { display:grid; gap:.4rem; margin:.5rem 0; }
+.nav-icon { font-size:1rem; line-height:1; }
+@media (max-width:520px) {
+  .hall-empty-story { grid-template-columns:1fr; text-align:center; }
+  .hall-empty-story img { width:150px; margin-inline:auto; }
+}
