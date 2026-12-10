@@ -4,7 +4,7 @@ import {purgeSecurity} from '../server/security.js';
 import {syncServiceHallDraws} from '../server/stats-hall.js';
 import {lotteryState, refreshLottery} from '../server/lottery-sync.js';
 import {publishAnonymous} from '../server/hall-anonymous.js';
-import {cleanupHall, comparePrivateIssuances} from '../server/hall-retention.js';
+import {cleanupHall, compareUsIssuances} from '../server/hall-retention.js';
 
 export default {
   scheduled(event,env,context) {
@@ -16,9 +16,8 @@ export default {
     if (env.HALL_ANONYMOUS_PUBLICATION==='true' && env.OPENAI_API_KEY && env.HALL_SYNC_ENABLED!=='false') {
       context.waitUntil(draws.then(()=>publishAnonymous(env,now)));
     }
-    if (maintenance && (env.HALL_RETENTION_CAPTURE==='true' || env.HALL_RETENTION_CLEANUP==='true')) {
-      context.waitUntil(comparePrivateIssuances(env.HALL_DB,now)
-        .then(()=>env.HALL_RETENTION_CLEANUP==='true' ? cleanupHall(env.HALL_DB,now) : undefined));
+    if (maintenance && env.HALL_RETENTION_CLEANUP==='true') {
+      context.waitUntil(draws.then(()=>cleanupHall(env.HALL_DB,now)));
     }
   }
 };
@@ -29,12 +28,14 @@ async function updateDraws(env,now,maintenance) {
   for (const [index,result] of refreshed.entries()) {
     if (result.status==='rejected') console.error('Lottery sync failed',Object.keys(games)[index],result.reason);
   }
-  if (env.HALL_SYNC_ENABLED==='false' || (!maintenance && !refreshed.some(result=>result.value?.draws.length && !result.value.error))) return;
+  if (env.HALL_SYNC_ENABLED==='false') return;
+  if (maintenance || refreshed.some(result=>result.value?.draws.length && !result.value.error)) {
+    // A failed fetch leaves the comparison queues available for previously confirmed draws.
+    await syncServiceHallDraws(db,now).catch(error=>console.error('Hall draw sync failed',error));
+  }
   const saved = await lotteryState(db,'lotto645');
   await Promise.all([
-    syncKorea(db,now,fetch,saved?.draws ? JSON.parse(saved.draws) : undefined),
-    syncServiceHallDraws(db,now).catch(error=>{
-      if (!String(error).includes('no such table: service_hall_')) throw error;
-    })
+    syncKorea(db,now,fetch,saved?.draws ? JSON.parse(saved.draws) : []),
+    compareUsIssuances(db,now)
   ]);
 }

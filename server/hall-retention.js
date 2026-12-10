@@ -1,4 +1,4 @@
-import {compare,games} from '../app/lottery.js';
+import {usHallComparisons} from './stats-hall.js';
 
 const week = 7*86_400_000;
 const batchSize = 50;
@@ -11,30 +11,21 @@ export function privatePayload(db, {id,receipt,game,dream,initial,lucky}) {
     .bind(receipt.id,game,dream,JSON.stringify(initial),JSON.stringify(lucky.explanations),id);
 }
 
-export async function comparePrivateIssuances(db,now=new Date()) {
-  const {results}=await db.prepare(`SELECT i.*,d.numbers AS winning,d.bonus,r.confirmed_at
-    FROM hall_private_payloads p
-    JOIN service_hall_us_issuances i ON i.id=p.id AND i.game=p.game
-    JOIN service_hall_verified_draws d ON d.game=i.game AND d.round=i.round AND d.cutoff=i.cutoff
-    JOIN hall_retention_us_draws r ON r.game=i.game AND r.round=i.round AND r.cutoff=i.cutoff
-    LEFT JOIN hall_retention_us_outcomes o ON o.entry_id=i.id AND o.draw_confirmed_at=r.confirmed_at
-    WHERE d.numbers IS NOT NULL AND o.entry_id IS NULL
-    ORDER BY r.confirmed_at,i.id LIMIT ${batchSize}`).all();
-  const statements=[];
-  for (const row of results) {
-    const round=String(row.round);
-    const date=round.slice(0,4)+'-'+round.slice(4,6)+'-'+round.slice(6);
-    const match=compare(games[row.game],{game:row.game,drawId:round,createdAt:row.revealed_at,
-      numbers:JSON.parse(row.numbers),special:row.special},
-    {game:row.game,id:round,date,cutoff:row.cutoff,numbers:JSON.parse(row.winning),special:row.bonus});
-    if (!match) continue;
-    statements.push(db.prepare(`INSERT INTO hall_retention_us_outcomes VALUES (?,?,?,?)
-      ON CONFLICT(entry_id) DO UPDATE SET
-        draw_confirmed_at=excluded.draw_confirmed_at,compared_at=excluded.compared_at,tier=excluded.tier
-      WHERE excluded.draw_confirmed_at>hall_retention_us_outcomes.draw_confirmed_at`)
-      .bind(row.id,row.confirmed_at,now.toISOString(),match.tier));
-  }
-  if (statements.length) await db.batch(statements);
+export async function compareUsIssuances(db,now=new Date()) {
+  const pending=usHallComparisons(`EXISTS (
+    SELECT 1 FROM hall_retention_us_draws r
+    WHERE r.game=i.game AND r.round=i.round AND r.cutoff=i.cutoff
+      AND NOT EXISTS (SELECT 1 FROM hall_retention_us_outcomes o
+        WHERE o.entry_id=i.id AND o.draw_confirmed_at=r.confirmed_at)
+  )`, 'ORDER BY i.round,i.id LIMIT 250');
+  return db.prepare(`INSERT INTO hall_retention_us_outcomes (entry_id,draw_confirmed_at,compared_at,tier)
+    SELECT p.id,r.confirmed_at,MAX(?,r.confirmed_at),p.tier FROM (${pending}) p
+    JOIN hall_retention_us_draws r ON r.game=p.game AND r.round=p.round AND r.cutoff=p.cutoff
+    WHERE 1
+    ON CONFLICT(entry_id) DO UPDATE SET
+      draw_confirmed_at=excluded.draw_confirmed_at,compared_at=excluded.compared_at,tier=excluded.tier
+    WHERE excluded.draw_confirmed_at>hall_retention_us_outcomes.draw_confirmed_at`)
+    .bind(now.toISOString()).run();
 }
 
 export async function cleanupHall(db,now=new Date()) {

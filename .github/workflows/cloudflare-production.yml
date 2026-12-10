@@ -199,6 +199,13 @@ jobs:
           curl --fail --silent --show-error --retry 3 --max-time 15 https://mongmongai.com/api/context |
             jq -e 'select(.dreamReports == true and .dreamLucky == true) | {dreamReports, dreamLucky}'
 
+      - name: Audit Hall production data and scheduled runs
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit-hall]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/audit-hall-production.mjs
+
       - name: Verify public dictionary and FAQ in both languages
         run: |
           for lang in ko en; do

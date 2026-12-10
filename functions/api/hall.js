@@ -1,5 +1,5 @@
 import {configured,ready} from '../../server/hall.js';
-import {readHallStats} from '../../server/stats-hall.js';
+import {readHallStats,usHallComparisons} from '../../server/stats-hall.js';
 import {games} from '../../app/lottery.js';
 import {anonymousSummary} from '../../app/hall-anonymous-copy.js';
 
@@ -27,7 +27,7 @@ async function published(db,rows,language) {
 async function hasPublishedStory(db,game) {
   const match=game==='lotto645'
     ? 'SELECT entry_id AS id FROM hall_matches'
-    : us(game);
+    : usHallComparisons('i.game=?');
   try {
     const query=db.prepare(`SELECT 1 AS found FROM hall_anonymous_publications p JOIN (${match}) m ON m.id=p.entry_id
       WHERE p.game=? AND p.state='published' ${game==='lotto645'?'':'AND m.tier>0'} LIMIT 1`);
@@ -44,20 +44,6 @@ const korea = `SELECT e.id,e.round,e.numbers,e.revealed_at,NULL AS special,
   JOIN hall_draws d ON d.game=e.game AND d.round=e.round AND d.cutoff=e.cutoff
   WHERE e.game=?`;
 
-function us(game) {
-  const tiers=games[game].rules.at(-1).tiers.map(([count,extra],index)=>
-    `WHEN json_array_length(matched)=${count} AND bonus_matched=${Number(extra)} THEN ${index+1}`).join(' ');
-  return `SELECT *,CASE ${tiers} ELSE 0 END AS tier FROM (
-    SELECT i.id,i.round,i.numbers,i.special,i.revealed_at,d.numbers AS winning,d.bonus,
-      substr(i.round,1,4)||'-'||substr(i.round,5,2)||'-'||substr(i.round,7,2) AS date,
-      (SELECT json_group_array(value) FROM json_each(i.numbers)
-        WHERE value IN (SELECT value FROM json_each(d.numbers))) AS matched,
-      i.special=d.bonus AS bonus_matched
-    FROM service_hall_us_issuances i JOIN service_hall_verified_draws d
-      ON i.game=d.game AND i.round=d.round AND i.cutoff=d.cutoff
-    WHERE i.game=? AND i.revealed_at<i.cutoff AND d.numbers IS NOT NULL)`;
-}
-
 export async function onRequestGet({request,env}) {
   const query = new URL(request.url).searchParams;
   const game = query.get('game') || 'lotto645';
@@ -71,7 +57,7 @@ export async function onRequestGet({request,env}) {
   const db = env.HALL_DB;
   const isKorea=game==='lotto645';
   try {
-    const rows=await db.prepare(`SELECT * FROM (${isKorea?korea:us(game)})
+    const rows=await db.prepare(`SELECT * FROM (${isKorea?korea:usHallComparisons('i.game=?')})
       WHERE tier>0 AND (?='' OR tier=CAST(? AS INTEGER)) ORDER BY ${orders[sort]} LIMIT 21 OFFSET ?`)
       .bind(game,tier,tier,page*20).all();
     let latest=null;

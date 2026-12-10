@@ -375,7 +375,7 @@ test('the integrated rollout archives and compares free entries for all three ga
   const {syncKorea}=await import('../server/hall.js');
   const {onRequestGet:viewHall}=await import('../functions/api/hall.js');
   const {readHallStats,syncServiceHallDraws}=await import('../server/stats-hall.js');
-  const {comparePrivateIssuances,hallRetentionStatus}=await import('../server/hall-retention.js');
+  const {compareUsIssuances,hallRetentionStatus}=await import('../server/hall-retention.js');
   const {publishAnonymous}=await import('../server/hall-anonymous.js');
   const combinations={};
 
@@ -419,7 +419,7 @@ test('the integrated rollout archives and compares free entries for all three ga
   };
   await syncKorea(env.HALL_DB,comparisonTime,official);
   await syncServiceHallDraws(env.HALL_DB,comparisonTime,official);
-  await comparePrivateIssuances(env.HALL_DB,comparisonTime);
+  await compareUsIssuances(env.HALL_DB,comparisonTime);
   const stats=await readHallStats(env.HALL_DB);
   assert.equal(stats.matches,3);
   for (const game of Object.keys(combinations)) assert.equal(stats.byGame[game].byTier[1],1);
