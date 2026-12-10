@@ -153,6 +153,42 @@ jobs:
               '.success == true and ([.result.schedules[].cron] | sort) == ($config[0].triggers.crons | sort)' >/dev/null
 
 
+      - name: Enable public Hall number records
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[enable-number-hall]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const {CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token}=process.env;
+          assert.match(account??'',/^[a-f0-9]{32}$/i);
+          assert.ok(token,'Cloudflare API credentials are required');
+          const url='https://api.cloudflare.com/client/v4/accounts/'+account+'/pages/projects/product-builder-lecture';
+          const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+          async function settings(method='GET',body) {
+            const request=await fetch(url,{method,headers,body,signal:AbortSignal.timeout(20_000)});
+            const data=await request.json();
+            if (!request.ok || !data.success) throw Error('Pages settings '+method+' failed (HTTP '+request.status+')');
+            return data.result.deployment_configs.production;
+          }
+          const before=await settings();
+          if (before.env_vars?.HALL_ENABLED?.value!=='true') {
+            await settings('PATCH',JSON.stringify({deployment_configs:{production:{
+              env_vars:{HALL_ENABLED:{type:'plain_text',value:'true'}}
+            }}}));
+          }
+          const after=await settings();
+          assert.equal(after.env_vars?.HALL_ENABLED?.value,'true');
+          const envTypes=config=>Object.fromEntries(Object.entries(config.env_vars??{})
+            .filter(([key])=>key!=='HALL_ENABLED').map(([key,variable])=>[key,variable.type]));
+          assert.deepEqual(envTypes(after),envTypes(before),'Existing environment variables or secrets changed');
+          assert.deepEqual(after.d1_databases,before.d1_databases,'D1 bindings changed');
+          assert.ok(JSON.stringify(after.env_vars?.HALL_ANONYMOUS_PUBLICATION)===
+            JSON.stringify(before.env_vars?.HALL_ANONYMOUS_PUBLICATION),'Dream publication setting changed');
+          console.log('Verified HALL_ENABLED=true; other binding names, types and dream publication setting retained.');
+          JS
+
       - name: Deploy Pages production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
