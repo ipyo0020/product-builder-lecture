@@ -4,6 +4,29 @@
 .global-links{margin-block:.65rem;justify-content:flex-end}
 .global-example{border-top:1px solid var(--line);padding-block:1rem}
 .lotto-numbers .matched{outline:2px solid var(--lavender);outline-offset:2px}
+
+/* Opt in on a card to highlight only the balls marked as matched. */
+.lottery-match-emphasis .lotto-numbers .matched {
+  border-color:#eed3a9;
+  outline:1px solid #f7d8a0a6;
+  outline-offset:1px;
+  box-shadow:0 0 7px #f4ca8552;
+  scale:1.045;
+}
+.lottery-match-emphasis .hall-match-summary {
+  margin-block:.6rem .45rem;
+}
+.lottery-match-emphasis .hall-match-count {
+  display:inline-block;
+  padding:.15rem .55rem;
+  border:1px solid #d8ae7170;
+  border-radius:999px;
+  color:#f8dfb3;
+  background:#d8ae7114;
+  font-size:.84rem;
+  font-weight:700;
+}
+
 .global-admin{display:grid;gap:1rem;margin-block:1rem}.global-admin fieldset{border:1px solid var(--line);border-radius:.75rem;padding:1rem;min-width:0}
 .global-admin input:not([type=checkbox]){width:min(12rem,100%)}
 #global-lottery details{border-top:1px solid var(--line);padding:.55rem 0}

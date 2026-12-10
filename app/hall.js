@@ -25,7 +25,7 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
   const numbers = item=>`<p>${copy('hallProvided')}</p>${balls({numbers:item.numbers,special:item.special},
     game==='lotto645' && item.bonus_matched?[...item.matched,item.bonus]:item.matched,game!=='lotto645' && Boolean(item.bonus_matched),games[game])}
     <p>${copy('official')} · ${game==='lotto645'?copy('bonus'):game==='powerball'?'Powerball':'Mega Ball'} ${esc(item.bonus)}</p>${balls({numbers:item.winning,special:item.bonus},item.matched,Boolean(item.bonus_matched),games[game])}
-    <p>${copy('hallMatchCount').replace('{count}',item.matched.length)}${item.bonus_matched?' · '+copy('hallBonusMatch'):''}</p>`;
+    <p class="hall-match-summary"><span class="hall-match-count">${copy('hallMatchCount').replace('{count}',item.matched.length)}</span>${item.bonus_matched?' · '+copy('hallBonusMatch'):''}</p>`;
   const drawLabel=item=>`<p>${esc(lotteryLabel(game,language))} · ${copy('hallRound')} ${esc(item.round)}${item.date?` · <time datetime="${esc(item.date)}">${esc(item.date)}</time>`:''}</p>`;
   const card = item=>`<article class="global-example hall-card">
     <h3>${tierText(item.tier)} · ${esc(item.summary?.title || copy('hallAnonymous'))}</h3>
@@ -44,7 +44,7 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
     <div><h3>${copy((data?.stats?.matches ?? 0)>0?'hallNoStoryWithMatches':'hallNoStory')}</h3>
     <p>${copy('hallStoryGrowing')}</p><strong>${copy('hallFirstStory')}</strong>
     <a class="primary" href="#home">${copy('hallStartDream')}</a></div></section>`;
-  const example = `<article class="global-example hall-card hall-celebration">
+  const example = `<article class="global-example hall-card hall-celebration lottery-match-emphasis">
     <div class="hall-celebrate-heading"><span aria-hidden="true">🏆</span><div>
     <p class="hall-fiction-label">${copy('hallFictionLabel')}</p><h3>${copy('hallCongratulations')} · ${tierText(3)}</h3></div></div>
     ${drawLabel(sample)}${numbers(sample)}
