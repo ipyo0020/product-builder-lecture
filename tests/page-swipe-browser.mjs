@@ -233,6 +233,22 @@ async function testNativeTouch(browser) {
   }
 }
 
+async function verifyMatchAura(card) {
+  await card.locator('.lotto-numbers li').first().waitFor();
+  const states=await card.locator('.lotto-numbers li').evaluateAll(balls=>balls.map(ball=>({
+    matched:ball.classList.contains('matched'),
+    fixed:getComputedStyle(ball).transform==='none' && getComputedStyle(ball).scale==='none',
+    aura:getComputedStyle(ball,'::before').animationName,
+    stars:getComputedStyle(ball,'::after').animationName
+  })));
+  assert.ok(states.some(ball=>ball.matched) && states.some(ball=>!ball.matched));
+  assert.ok(states.every(ball=>ball.fixed));
+  for(const ball of states) {
+    assert.equal(ball.aura,ball.matched?'lottery-aura-turn, lottery-aura-pulse':'none');
+    assert.equal(ball.stars,ball.matched?'lottery-aura-stars':'none');
+  }
+}
+
 async function testHallTabs(browser,options) {
   const page=await browser.newPage(options);
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
@@ -246,12 +262,23 @@ async function testHallTabs(browser,options) {
   });
   await page.route('**/api/hall?*',route=>{
     const game=new URL(route.request().url()).searchParams.get('game');
-    return route.fulfill({json:{game,stats:{matches:game==='mega'?1:0},records:[],hasPublishedStories:game==='mega'}});
+    const korea=game==='lotto645';
+    const matched=korea?[1,2,3,4,5]:[1,2,3,4];
+    const record={round:korea?1254:20261212,tier:3,date:'2026-12-12',matched,
+      numbers:[...matched,8],winning:[...matched,6],special:korea?null:7,bonus:7,bonus_matched:!korea};
+    return route.fulfill({json:{game,stats:{matches:1},records:[record],hasPublishedStories:game==='mega'}});
   });
   try {
     await page.goto(origin+'/en/#hall');
     await page.locator('#hall-tab-lotto645[aria-selected="true"]').waitFor();
     await page.getByText('lotto645-latest',{exact:false}).waitFor();
+    await verifyMatchAura(page.locator('.hall-celebration'));
+    await verifyMatchAura(page.locator('.hall-cards .hall-card'));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const still=await page.locator('.hall-celebration .matched').first().evaluate(ball=>
+      [getComputedStyle(ball,'::before').animationName,getComputedStyle(ball,'::after').animationName]);
+    assert.deepEqual(still,['none','none']);
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.getByRole('button',{name:'Older draws',exact:true}).click();
     await page.getByText('lotto645-older',{exact:false}).waitFor();
     await page.getByRole('button',{name:'Close previous draws'}).click();
@@ -260,10 +287,12 @@ async function testHallTabs(browser,options) {
     await page.getByText('powerball-latest',{exact:false}).waitFor();
     assert.equal(await page.locator('#hall-game-panel [data-stat-value="powerball.9"]').count(),1);
     assert.equal(await page.locator('#hall-game-panel [data-stat-value="lotto645.1"]').count(),0);
-    await page.locator('.hall-celebration').waitFor();
+    await verifyMatchAura(page.locator('.hall-celebration'));
+    await verifyMatchAura(page.locator('.hall-cards .hall-card'));
     await page.locator('#hall-tab-mega').click();
     await page.getByText('mega-latest',{exact:false}).waitFor();
     await page.waitForFunction(()=>!document.querySelector('.hall-celebration') && !document.querySelector('.hall-empty-story'));
+    await verifyMatchAura(page.locator('.hall-cards .hall-card'));
     const nav=await page.locator('.navigation-primary').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
     if (options.isMobile) {assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.height)<=1);}
     else assert.notEqual(nav.position,'fixed');

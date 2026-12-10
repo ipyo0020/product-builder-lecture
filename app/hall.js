@@ -27,7 +27,7 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
     <p>${copy('official')} · ${game==='lotto645'?copy('bonus'):game==='powerball'?'Powerball':'Mega Ball'} ${esc(item.bonus)}</p>${balls({numbers:item.winning,special:item.bonus},item.matched,Boolean(item.bonus_matched),games[game])}
     <p class="hall-match-summary"><span class="hall-match-count">${copy('hallMatchCount').replace('{count}',item.matched.length)}</span>${item.bonus_matched?' · '+copy('hallBonusMatch'):''}</p>`;
   const drawLabel=item=>`<p>${esc(lotteryLabel(game,language))} · ${copy('hallRound')} ${esc(item.round)}${item.date?` · <time datetime="${esc(item.date)}">${esc(item.date)}</time>`:''}</p>`;
-  const card = item=>`<article class="global-example hall-card">
+  const card = item=>`<article class="global-example hall-card lottery-match-emphasis">
     <h3>${tierText(item.tier)} · ${esc(item.summary?.title || copy('hallAnonymous'))}</h3>
     ${drawLabel(item)}${numbers(item)}
     ${item.summary ? [
