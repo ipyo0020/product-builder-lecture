@@ -6,7 +6,7 @@ async function setupView(fetcher,language='en'){
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   let code=html.split('<script type="module">')[1].split('</script>')[0];
   code=code.replaceAll(/'(\/app\/[^']+)'/g,(_,path)=>JSON.stringify(new URL('..'+path,import.meta.url).href));
-  code=code.replace('import {shareControls,setupSharing}', 'import {shareControls,setupSharing as attachSharing}');
+  code=code.replace('import {luckyShareControls,setupSharing}', 'import {luckyShareControls,setupSharing as attachSharing}');
   code+='\nfunction setupSharing(config){window.testSharing=config;attachSharing(config);}';
   const nodes=new Map();
   const handlers=new Map();

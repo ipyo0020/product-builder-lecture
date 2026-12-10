@@ -83,6 +83,14 @@ test('public pagination returns ten rows and popular order gives the highest rea
   assert.equal((await read('sort=latest')).hasMore,true);
   assert.equal((await read('sort=latest&page=1')).items[0].id,'id-1');
   assert.equal((await read('sort=popular')).items[0].id,'id-1');
+  sqlite.prepare("UPDATE dream_square_posts SET image_png=? WHERE id='id-1'").run(samplePng);
+  const cards=await read('filter=card');
+  assert.equal(cards.total,11);
+  assert.equal(cards.filtered,1);
+  assert.equal(cards.items[0].id,'id-1');
+  assert.equal((await read('filter=story')).filtered,10);
+  assert.match(cards.items[0].posted_at,/T00:00:00Z$/);
+
 });
 
 
@@ -120,10 +128,10 @@ test('card attachments publish only after successful content and personal-inform
   const requests=[];
   let sequence=0;
   const post=(config)=>{
-    const {consent=true,flagged=false,safe=true,fail=false}=config;
+    const {consent=true,flagged=false,safe=true,fail=false,cardOnly=false}=config;
     return squareWrite({env,request:new Request(origin+'/api/dream-square?action=post',{
       method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},
-      body:JSON.stringify({lang:'ko',nickname:'달빛 여우',avatar:'fox',body:'달이 밝은 꿈 '+sequence,
+      body:JSON.stringify({lang:'ko',nickname:'달빛 여우',avatar:'fox',body:cardOnly?'':'달이 밝은 꿈 '+sequence,
         consent:true,image:samplePng,imageScanConsent:consent,token:'image-story-'+sequence++})
     })},siteverify,async(url,{body})=>{
       requests.push(new URL(url).pathname);
@@ -138,9 +146,10 @@ test('card attachments publish only after successful content and personal-inform
         content:[{type:'output_text',text:JSON.stringify({safe})}]}]});
     });
   };
-  const accepted=await (await post({})).json();
+  const accepted=await (await post({cardOnly:true})).json();
   assert.equal(accepted.status,'public');
   assert.equal(accepted.item.image,1);
+  assert.equal(accepted.item.body,'');
   const image=async id=>feed({env,request:new Request(origin+'/api/dream-square?image='+id)});
   assert.equal((await image(accepted.id)).status,200);
   for(const config of [{flagged:true},{safe:false},{fail:true},{consent:false}]){

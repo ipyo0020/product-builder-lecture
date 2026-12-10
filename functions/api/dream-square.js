@@ -20,21 +20,30 @@ export async function onRequestGet({request,env}) {
     const lang=query.get('lang');
     const sort=query.get('sort')??'latest';
     const parent=query.get('parent')||null;
+    const filter=query.get('filter')??'all';
     const page=Number(query.get('page')??'0');
     if(!['ko','en'].includes(lang) || !['latest','popular'].includes(sort) ||
-       (parent && !validId(parent)) || !Number.isInteger(page) || page<0 || page>1000) return json({error:'invalid'},400);
+       (parent && !validId(parent)) || !['all','card','story'].includes(filter) || (parent && filter!=='all') || !Number.isInteger(page) || page<0 || page>1000) return json({error:'invalid'},400);
     const session=await getSession(request,env);
     const actor=session ? await squareKey(env.MONGMONG_SESSION_SECRET,session.id) : '';
     const order=sort==='popular'?'likes DESC, p.created_at DESC, p.id DESC':'p.created_at DESC, p.id DESC';
-    const {results}=await db.prepare(`SELECT id,nickname,avatar,body,substr(created_at,1,10) AS created_at,likes,
-      author_key=? AS mine, image_png IS NOT NULL AS image,
-      EXISTS(SELECT 1 FROM dream_square_likes l WHERE l.post=p.id AND l.actor=?) AS liked,
-      (SELECT COUNT(*) FROM dream_square_posts r WHERE r.parent=p.id AND r.status='public') AS replies
-      FROM dream_square_posts p WHERE lang=? AND parent IS ? AND ${visible}
-      ORDER BY ${order} LIMIT ? OFFSET ?`)
-      .bind(actor,actor,lang,parent,pageSize+1,page*pageSize).all();
+    const mode=filter==='card'?' AND p.image_png IS NOT NULL':filter==='story'?' AND p.image_png IS NULL':'';
+    const where=`FROM dream_square_posts p WHERE lang=? AND parent IS ? AND ${visible}`;
+    const [rows,counts]=await db.batch([
+      db.prepare(`SELECT id,nickname,avatar,body,substr(created_at,1,10) AS created_at,
+        substr(created_at,1,16)||':00Z' AS posted_at,likes,
+        author_key=? AS mine,image_png IS NOT NULL AS image,
+        EXISTS(SELECT 1 FROM dream_square_likes l WHERE l.post=p.id AND l.actor=?) AS liked,
+        (SELECT COUNT(*) FROM dream_square_posts r WHERE r.parent=p.id AND r.status='public') AS replies
+        ${where}${mode} ORDER BY ${order} LIMIT ? OFFSET ?`)
+        .bind(actor,actor,lang,parent,pageSize,page*pageSize),
+      db.prepare(`SELECT COUNT(*) AS total,
+        COUNT(*) FILTER (WHERE ?='all' OR (?='card' AND p.image_png IS NOT NULL)
+          OR (?='story' AND p.image_png IS NULL)) AS filtered ${where}`).bind(filter,filter,filter,lang,parent)
+    ]);
+    const {total,filtered}=counts.results[0];
     const canWrite=securityConfigured(env);
-    return json({items:results.slice(0,pageSize),hasMore:results.length>pageSize,
+    return json({items:rows.results,total,filtered,pageSize,hasMore:(page+1)*pageSize<filtered,
       sitekey:canWrite?env.TURNSTILE_SITE_KEY:null});
   }catch{return json({error:'unavailable'},503);}
 }
@@ -60,11 +69,12 @@ export async function squareWrite({request,env},turnstileFetcher=fetch,imageFetc
     const now=new Date().toISOString();
     if(action==='post'){
       const nickname=clean(input.nickname,24);
-      const body=clean(input.body,500);
       const image=input.image?cleanCard(input.image):null;
+      const cardOnly=!input.parent && image && input.body==='';
+      const body=cardOnly?'':clean(input.body,500);
       if(input.consent!==true || !['ko','en'].includes(input.lang) || !Object.hasOwn(avatars,input.avatar) ||
          (input.parent!=null && !validId(input.parent)) || (input.image && !image))return json({error:'invalid'},400);
-      if(!nickname || !body || nickname.includes('\n'))return json({error:'filtered'},400);
+      if(!nickname || body===null || nickname.includes('\n'))return json({error:'filtered'},400);
       if(!await verifyTurnstile(request,env,input.token,'dream_square_post',turnstileFetcher))return json({error:'turnstile'},403);
       const id=crypto.randomUUID();
       const deleteCode=crypto.randomUUID();
@@ -79,16 +89,16 @@ export async function squareWrite({request,env},turnstileFetcher=fetch,imageFetc
           CASE WHEN ? OR EXISTS (
             SELECT 1 FROM dream_square_posts
             WHERE lang=? AND parent IS ? AND status IN ('pending','public') AND created_at>=?
-              AND author_key=? AND body=?
+              AND author_key=? AND body=? AND (body<>'' OR image_png=?)
           ) THEN 'pending' ELSE 'public' END
         WHERE ? IS NULL OR EXISTS
         (SELECT 1 FROM dream_square_posts WHERE id=? AND lang=? AND parent IS NULL AND status='public')
         RETURNING status`)
         .bind(id,input.lang,parent,actor,digest,nickname,input.avatar,body,image,now,
-          review,input.lang,parent,recent,actor,body,parent,parent,input.lang).first();
+          review,input.lang,parent,recent,actor,body,image,parent,parent,input.lang).first();
       if(!saved)return json({error:'missing'},404);
       const item=saved.status==='public'?{
-        id,nickname,avatar:input.avatar,body,created_at:now.slice(0,10),likes:0,mine:1,image:Number(Boolean(image)),liked:0,replies:0
+        id,nickname,avatar:input.avatar,body,created_at:now.slice(0,10),posted_at:now.slice(0,16)+':00Z',likes:0,mine:1,image:Number(Boolean(image)),liked:0,replies:0
       }:undefined;
       return json({id,deleteCode,status:saved.status,item},201);
     }

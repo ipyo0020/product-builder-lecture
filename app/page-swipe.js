@@ -1,4 +1,4 @@
-const pages=['home','dictionary','hall','info'];
+const pages=['home','dictionary','hall','dream-square'];
 const aliases={result:'home',lottery:'hall'};
 const exclusions=[
   'a', 'button', 'input', 'textarea', 'select', 'label', 'summary', 'form', 'dialog',

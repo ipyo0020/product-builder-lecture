@@ -296,7 +296,7 @@ test('the number option is absent without a reveal or when the numbers are inval
 test('Dream Square has a visible bilingual action that hands off the current canvas without a download',async t=>{
   const ui=mockStudio(t,{square:true});
   const result={title:'A dream under the moon',summary:'A quiet dream'};
-  for(const [language,label] of [['ko','꿈 광장에 공유하기'],['en','Share to Dream Square']]){
+  for(const [language,label] of [['ko','꿈 광장에 올리기'],['en','Post to Dream Square']]){
     openShareCard({language,result});
     await pause(125);
     const html=ui.dialog.innerHTML;

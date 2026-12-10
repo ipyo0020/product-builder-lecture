@@ -155,7 +155,7 @@ for(const [code,locale] of Object.entries(languages)){
     .replaceAll('<span data-brand-name>몽몽이</span>',`<span data-brand-name>${escape(labels.text2)}</span>`)
     .replace('href="/en/" lang="en">English</a>',`href="/${other}/" lang="${other}">${escape(labels.text10)}</a>`)
     .replace(/<!-- static-navigation -->[\s\S]*?<!-- \/static-navigation -->/,
-      `<div class="navigation-primary"><a href="#home" aria-current="page">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a><a href="#hall">${locale.hall}</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">${locale.menuMore}</span></a>`)
+      `<div class="navigation-primary"><a href="#home" aria-current="page">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a><a href="#hall">${locale.hall}</a><a href="#dream-square">${t('꿈 광장','Dream Square')}</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">${locale.menuMore}</span></a>`)
     .replace('<!-- startup-title -->꿈과 현실이 만나는 순간',t('꿈과 현실이 만나는 순간','Where dreams meet reality'))
     .replace('<!-- startup-status -->꿈의 세계를 준비하고 있어요…',t('꿈의 세계를 준비하고 있어요…','Getting your dream space ready…'))
     .replace(/<!-- static-home -->[\s\S]*?<!-- \/static-home -->/,

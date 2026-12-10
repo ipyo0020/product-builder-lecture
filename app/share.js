@@ -69,10 +69,15 @@ export function shareControls(locale,{result=false,compact=false,article=false}=
 export function luckyShareControls(locale) {
   const text=copy[locale]??copy.en;
   const korean=locale==='ko';
-  return `<div class="share-block lucky-share-tools" data-share-block="result" aria-label="${text.dreamHeading}">
+  return `<div class="share-block lucky-share-tools dream-card-invitation" data-share-block="result" aria-label="${text.dreamHeading}">
+    <div class="dream-card-emblem" aria-hidden="true"><span>☾</span><i></i><b>✦</b><em>✦</em></div>
+    <h2>${korean?'오늘의 꿈, 잊히기 전에 간직하세요.':'Keep today’s dream before it fades.'}</h2>
+    <p>${korean?'몽몽이가 풀어낸 소중한 꿈 이야기와 행운번호를 나만의 꿈 카드로 남겨보세요.':'Save your dream reading and lucky numbers on a card of your own.'}</p>
+    <p class="dream-card-retention">${korean?'이 기기에서 해몽 결과를 다시 보기 어려울 수 있어요. 간직하려면 꿈 카드를 이미지로 저장하세요.':'You may not be able to reopen this reading on this device. Save the dream card as an image to keep a copy.'}</p>
     <button type="button" class="primary lucky-card-cta" data-share-action="image">${shareIcon('card')}
       ${korean?'나만의 꿈 카드 만들기':'Create my dream card'}
     </button>
+    <p class="dream-card-free">${korean?'무료로 만들고 이미지로 간직할 수 있어요.':'Create a card for free and keep it as an image.'}</p>
     <details class="lucky-share-picker">
       <summary class="secondary">${shareIcon('native')}${korean?'공유하기':'Share'}</summary>
       ${shareButtons(text,[...platforms,'copy','native'])}
