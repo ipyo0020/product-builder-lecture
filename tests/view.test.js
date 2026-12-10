@@ -55,6 +55,16 @@ test('browser entry module renders development home, creates a result, and keeps
   assert.match(node('#content').innerHTML,/Mongmong Hall of Fame/);
   assert.match(node('#content').innerHTML,/id="global-lottery"/);
   assert.match(node('#content').innerHTML,/Fictional example/);
+  const example=node('#content').innerHTML.match(/<article[^>]*lottery-match-emphasis[\s\S]*?<\/article>/)?.[0];
+  assert.ok(example);
+  const rows=[...example.matchAll(/<ul class="lotto-numbers">([\s\S]*?)<\/ul>/g)];
+  assert.equal(rows.length,2);
+  for(const [,row] of rows) {
+    const highlights=[...row.matchAll(/<li class="[^"]*\bmatched\b[^"]*"[^>]*>(\d+)<\/li>/g)].map(match=>Number(match[1]));
+    assert.deepEqual(highlights,[4,11,18,26,32]);
+  }
+  assert.match(example,/5 main numbers matched/);
+
   assert.doesNotMatch(node('#content').innerHTML,/data-global="hall-manage"/);
   location.hash='#info';
   await dispatch('window:hashchange',node('#content'));
