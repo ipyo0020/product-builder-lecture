@@ -487,7 +487,7 @@ async function testTypography(browser,options,language) {
 
     await page.goto(origin+'/'+language+'/dictionary/dog/');
     await usesFont('.symbol-article h1',display);
-    await page.locator('.symbol-article .symbol-notes a').waitFor();
+    await page.locator('.symbol-article .symbol-notes a[href="https://www.mdpi.com/2297-7007/156/8/484"]').waitFor();
     assert.equal(await page.locator('.symbol-article h3').count(),2);
     assert.equal(await page.locator('.related-dreams a').count(),3);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
