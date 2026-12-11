@@ -1,6 +1,7 @@
 import {drawCard} from './share-card-art.js';
 import {cardThemes,recommendCardTheme} from './share-card-themes.js';
 import {shareIcon} from './share-icons.js';
+import {squareCardMaxEncodedBytes,squareCardMaxWidth} from './dream-square-card-limits.js';
 import {games,ruleFor,validNumbers} from './lottery.js';
 
 const formats = {square:[1080,'1:1'],feed:[1350,'4:5'],story:[1920,'9:16']};
@@ -351,12 +352,14 @@ export function openShareCard({language,result,initialPlatform,onSave=()=>{},onS
     try {
       const preview=document.createElement('canvas');
       let image;
-      for(const width of [480,360,270]){
+      const context=preview.getContext('2d');
+      for(const width of [squareCardMaxWidth,900,720,540,360]){
         preview.width=width;
         preview.height=Math.round(canvas.height*width/canvas.width);
-        preview.getContext('2d').drawImage(canvas,0,0,preview.width,preview.height);
+        context.imageSmoothingQuality='high';
+        context.drawImage(canvas,0,0,preview.width,preview.height);
         const data=preview.toDataURL('image/png').split(',')[1];
-        if(data && data.length<=360000){image=data;break;}
+        if(data && data.length<=squareCardMaxEncodedBytes){image=data;break;}
       }
       if(!image)throw Error('attachment');
       if(current!==file || !dialog.open)return;

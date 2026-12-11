@@ -1,3 +1,4 @@
+import {squareCardMaxEncodedBytes} from '../../app/dream-square-card-limits.js';
 import {squareCardIsSafe} from '../../server/dream-square-image.js';
 import {allowSquareRate,getSession,readJson,securityConfigured,verifyTurnstile} from '../../server/security.js';
 import {avatars,clean,deletedPostSql,idPattern,pageSize,pngResponse,squareKey,cleanCard,needsSquareReview,visible} from '../../server/dream-square.js';
@@ -63,7 +64,7 @@ export async function squareWrite({request,env},turnstileFetcher=fetch,imageFetc
   const db=env.HALL_DB;
   try{
     if(!await allowSquareRate(request,env,session,action==='post'))return json({error:'rate'},429);
-    const input=await readJson(request,action==='post'?367_000:2048).catch(()=>null);
+    const input=await readJson(request,action==='post'?squareCardMaxEncodedBytes+7_000:2048).catch(()=>null);
     if(!input)return json({error:'invalid'},400);
     const actor=await squareKey(env.MONGMONG_SESSION_SECRET,session.id);
     const now=new Date().toISOString();

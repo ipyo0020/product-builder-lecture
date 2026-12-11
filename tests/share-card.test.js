@@ -304,7 +304,7 @@ test('Dream Square has a visible bilingual action that hands off the current can
     assert.ok(html.indexOf('data-card-square')<html.indexOf('id="card-more-actions"'));
     const renders=ui.dimensions.length;
     await ui.controls['[data-card-square]'].trigger('click');
-    assert.equal(ui.copiedCanvases.at(-1)[0],ui.canvas);
+    assert.deepEqual(ui.copiedCanvases.at(-1),[ui.canvas,0,0,1080,1350]);
     assert.equal(ui.dimensions.length,renders);
     assert.equal(ui.squareEvents.at(-1).type,'mongmong:square-card');
     assert.equal(ui.squareEvents.at(-1).detail.image,'Y2FyZA==');
