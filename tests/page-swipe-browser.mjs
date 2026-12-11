@@ -428,11 +428,16 @@ async function testTypography(browser,options,language) {
     await page.route('**/api/dream-square?*',route=>{
       if(route.request().method()!=='GET'){squareWrites++;return route.abort();}
       const query=new URL(route.request().url()).searchParams;
+      if(query.has('image'))return route.fulfill({path:resolve(dist,'pwa/icon-512.png'),contentType:'image/png'});
+      if(query.has('parent'))return route.fulfill({json:{items:[{
+        id:'fixture-reply',nickname:'Stardust Rabbit',avatar:'rabbit',body:'An attached card in a reply',
+        created_at:'2026-12-08',likes:0,replies:0,image:true
+      }],hasMore:false}});
       const filtered=query.get('filter')==='card'?2:12;
       const start=Number(query.get('page'))*10;
       const items=Array.from({length:Math.max(0,Math.min(10,filtered-start))},(_,i)=>({
         id:'fixture-'+(start+i),nickname:'Moonlit Fox',avatar:'fox',body:'Story '+(start+i+1),
-        created_at:'2026-12-08',likes:0,replies:0,image:query.get('filter')==='card'||i===0
+        created_at:'2026-12-08',likes:0,replies:start+i===0?1:0,image:query.get('filter')==='card'||i===0
       }));
       return route.fulfill({json:{items,total:12,filtered,pageSize:10,hasMore:start+10<filtered,sitekey:'fixture'}});
     });
@@ -449,6 +454,20 @@ async function testTypography(browser,options,language) {
     assert.equal(await form.isHidden(),true);
     await page.locator('[data-square-feed] .square-card').nth(9).waitFor();
     assert.equal(await page.locator('[data-square-feed] .square-card').count(),10);
+    const post=page.locator('[data-square-feed] > .square-card').first();
+    await post.locator('[data-square-action="replies"]').click();
+    const replyPreview=post.locator('.square-reply .square-card-image');
+    await replyPreview.locator('img.square-card-thumbnail').waitFor();
+    await page.waitForFunction(()=>document.querySelector('.square-reply .square-card-thumbnail')?.naturalWidth===512);
+    const thumbnailWidth=(await replyPreview.locator('img').boundingBox()).width;
+    await replyPreview.click();
+    const enlarged=page.locator('.square-preview[open] img');
+    await enlarged.waitFor();
+    await page.waitForFunction(()=>document.querySelector('.square-preview[open] img')?.naturalWidth===512);
+    assert.ok((await enlarged.boundingBox()).width>thumbnailWidth);
+    assert.match(await enlarged.getAttribute('src'),/image=fixture-reply$/);
+    await page.locator('.square-preview[open] button').click();
+    await page.locator('.square-preview').waitFor({state:'hidden'});
     await page.locator('.square-pagination [data-page="1"]').first().click();
     await page.locator('.square-pagination [aria-current="page"][data-page="1"]').waitFor();
     assert.equal(await page.locator('[data-square-feed] .square-card').count(),2);

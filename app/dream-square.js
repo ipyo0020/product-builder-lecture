@@ -1,10 +1,11 @@
 import {turnstileToken} from './turnstile.js';
+import {squareCardMaxEncodedBytes} from './dream-square-card-limits.js';
 
 const animals={fox:'🦊',cat:'🐱',rabbit:'🐰',owl:'🦉',bear:'🐻',deer:'🦌'};
 const copy={
   ko:{
     title:'몽몽이의 꿈 광장',intro:'어젯밤의 꿈, 오늘의 작은 행운을 나눠 보세요.',
-    write:'이야기 쓰기',all:'전체',card:'꿈 카드',story:'자유 이야기',total:'전체 이야기 {n}개',close:'닫기',preview:'꿈 카드 미리보기',previous:'이전',next:'다음',pages:'게시글 페이지',comments:'댓글',cardTitle:'나만의 꿈 카드',cardDetails:'몽몽이의 해몽이 담긴 카드',
+    write:'이야기 쓰기',all:'전체',card:'꿈 카드',story:'자유 이야기',total:'전체 이야기 {n}개',close:'닫기',preview:'꿈 카드 미리보기',expand:'카드 확대',previous:'이전',next:'다음',pages:'게시글 페이지',comments:'댓글',cardTitle:'나만의 꿈 카드',
     latest:'최신순',popular:'인기순',nickname:'닉네임',message:'꿈 광장에 남길 이야기',
     consent:'닉네임, 댓글과 첨부 카드가 누구에게나 공개되는 데 동의합니다.',
     imageSafety:'첨부 카드는 개인정보와 유해 내용을 확인하기 위해 OpenAI의 자동 안전성 검사로 전송될 수 있습니다.',
@@ -20,7 +21,7 @@ const copy={
   },
   en:{
     title:'Mongmong Dream Square',intro:'Share a dream from last night or a little luck from today.',
-    write:'Write a story',all:'All',card:'Dream cards',story:'Free talk',total:'{n} stories in total',close:'Close',preview:'Preview dream card',previous:'Previous',next:'Next',pages:'Story pages',comments:'Comments',cardTitle:'My dream card',cardDetails:'A card with Mongmong’s dream reading',
+    write:'Write a story',all:'All',card:'Dream cards',story:'Free talk',total:'{n} stories in total',close:'Close',preview:'Preview dream card',expand:'Enlarge card',previous:'Previous',next:'Next',pages:'Story pages',comments:'Comments',cardTitle:'My dream card',
     latest:'Latest',popular:'Popular',nickname:'Nickname',message:'Your message for Dream Square',
     consent:'I agree that my nickname, comment, and attached card may be publicly visible.',
     imageSafety:'Attached cards may be sent to OpenAI for automated checks for personal information and harmful content.',
@@ -143,8 +144,10 @@ function card(item,isReply=false){
   return `<article class="square-card${isReply?' square-reply':''}">
     <header><span class="square-avatar" aria-hidden="true">${avatarIcon}</span><div><strong>${escape(item.nickname)}</strong><time datetime="${escape(item.posted_at??item.created_at)}" title="${item.posted_at?escape(new Date(item.posted_at).toLocaleString(lang)): ''}">${date(item)}</time></div></header>
     ${item.body?`<p class="square-body">${lines.length?`<strong>${escape(title)}</strong>\n${escape(lines.join('\n').trimStart())}`:escape(title)}</p>`:''}
-    ${item.image?button('preview',`<span>☾ ${text.cardTitle}</span><strong>${text.preview}</strong><small>${text.cardDetails}</small>`,
-      `class="square-card-image" data-id="${id}"`):''}
+    ${item.image?button('preview',`<img class="square-card-thumbnail" src="${api({image:item.id})}" alt="" loading="lazy" decoding="async">
+      <span class="square-card-caption"><strong>${text.cardTitle}</strong><small>${text.expand}</small></span>
+      <span class="square-card-zoom" aria-hidden="true">⤢</span>`,
+      `class="square-card-image" data-id="${id}" aria-label="${text.preview} · ${text.expand}"`):''}
     <div class="square-actions">
       ${button('like',`🍀 ${item.likes}`,`data-id="${id}" aria-pressed="${Boolean(item.liked)}" aria-label="${text.like} ${item.likes}"`)}
       ${isReply?'':button('reply',item.replies?text.reply:'♧ '+text.comments+' 0',`data-id="${id}"`)}
@@ -267,7 +270,7 @@ if(root){
   },true);
   document.addEventListener('mongmong:square-card',event=>{
     const value=event.detail?.image;
-    if(typeof value!=='string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length>360000)return;
+    if(typeof value!=='string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length>squareCardMaxEncodedBytes)return;
     if(root.hidden)document.dispatchEvent(new CustomEvent('mongmong:square-open'));
     if(root.hidden)return;
     mount();

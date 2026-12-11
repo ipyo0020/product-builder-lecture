@@ -88,3 +88,105 @@
   .dream-square .square-actions button { min-height:38px; }
   .dream-square .square-pagination button { min-height:40px; }
 }
+
+/* Quiet contrast between the square, its tools, and the individual stories. */
+.dream-square {
+  --square-gold:#f1d49b;
+  --square-muted:#c8bad6;
+  --square-line:#614a755c;
+  width:min(100% - 28px, 790px);
+  padding:clamp(.85rem,3vw,1.5rem);
+  border:1px solid #70568651;
+  background:radial-gradient(ellipse at 50% -12rem,#46325f 0,transparent 36rem),#191526;
+  box-shadow:0 18px 48px #0b081833;
+}
+.square-heading {
+  position:relative;
+  isolation:isolate;
+  padding:clamp(1.75rem,5vw,2.75rem) .8rem;
+  margin-bottom:1.05rem;
+  border:1px solid var(--square-line);
+  border-radius:1rem;
+  background:radial-gradient(ellipse at 50% 0%,#60487a66,transparent 75%),#231a34;
+}
+.square-heading::before {
+  content:"";
+  display:block;
+  width:1.5rem;
+  height:1.5rem;
+  margin:0 auto .6rem;
+  border-radius:50%;
+  box-shadow:-.33rem .2rem 0 0 var(--square-gold),-.45rem .35rem .65rem #e5b7652e;
+  transform:rotate(-18deg);
+}
+.square-heading::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  pointer-events:none;
+  background:radial-gradient(circle at 18% 36%,#eed49b 0 1px,transparent 2px),
+    radial-gradient(circle at 27% 21%,#ccb0f3 0 .8px,transparent 1.7px),
+    radial-gradient(circle at 78% 29%,#eed49b 0 1.25px,transparent 2.4px),
+    radial-gradient(circle at 86% 49%,#ccb0f3 0 .7px,transparent 1.7px);
+  opacity:.7;
+}
+.square-heading h2 { color:var(--square-gold); }
+.square-heading p { margin-top:.35rem; color:var(--square-muted); }
+.square-toolbar { margin-bottom:.65rem; }
+.square-toolbar [data-square-total]:not(:empty) {
+  padding:.3rem .65rem; border:1px solid var(--square-line); border-radius:999px;
+  color:var(--square-muted); background:#2c223e;
+}
+.dream-square .square-write {
+  min-height:44px; padding-inline:.9rem;
+  background:linear-gradient(145deg,#f5dca8,#dab577);
+  box-shadow:0 3px 14px #e8bf7327;
+}
+.square-browse { gap:.4rem; padding:.4rem 0 .75rem; }
+.square-filters { flex-wrap:wrap; gap:.22rem; }
+.dream-square .square-filters button,.square-sort { min-height:40px; padding:.3rem clamp(.3rem,1.7vw,.65rem); }
+.dream-square .square-filters button[aria-pressed=true] {
+  border-radius:.55rem; background:#47334f; color:var(--square-gold); box-shadow:inset 0 -2px #e8c17c;
+}
+.square-sort { flex:none; border:1px solid var(--square-line); border-radius:.55rem; background:#261d35; }
+.square-feed { gap:.85rem; }
+.square-card {
+  padding:clamp(.85rem,2.6vw,1.2rem);
+  border:1px solid var(--square-line);
+  background:linear-gradient(160deg,#2c223c,#241d32 65%);
+  box-shadow:0 6px 14px #0d091a30;
+}
+.square-card header { margin-bottom:.55rem; }
+.square-avatar { border:1px solid #765b8b66; background:radial-gradient(circle at 35% 25%,#574369,#332542); }
+.square-body { color:#ebe0f1; }
+.square-actions { border-top:1px solid #73578739; margin-top:.65rem; padding-top:.2rem; }
+.dream-square .square-card-image {
+  grid-template-columns:auto minmax(0,1fr) auto; justify-items:stretch; align-items:center; gap:.75rem;
+  padding:.55rem .65rem; border-color:#b38a5277; border-radius:10px; text-align:start;
+  background:linear-gradient(105deg,#372847,#30243f 65%,#37293e);
+}
+.square-card-thumbnail {
+  display:block; width:clamp(65px,23vw,100px); height:clamp(80px,28vw,125px);
+  object-fit:contain; border-radius:6px; background:#1c162a;
+}
+.square-card-caption { display:grid; min-width:0; gap:.24rem; }
+.square-card-caption strong { color:var(--square-gold); }
+.square-card-caption small { color:#d7c6e2; }
+.square-card-image .square-card-zoom {
+  display:grid; place-items:center; width:1.9rem; height:1.9rem; border:1px solid #c69d6480;
+  border-radius:50%; color:var(--square-gold); font-size:1.1rem;
+}
+.square-empty {
+  padding:clamp(1.4rem,5vw,2.5rem) .75rem; border:1px dashed var(--square-line); border-radius:.8rem;
+  text-align:center; background:#21192e; color:var(--square-muted);
+}
+.square-preview {
+  width:min(760px,calc(100% - 24px)); max-width:none;
+  border:1px solid #8c6ba8; border-radius:1rem; background:#1d162b;
+}
+.square-preview img { max-height:72dvh; }
+@media (hover:hover) {
+  .dream-square .square-card-image:hover { border-color:#e1bb79; background:#453451; }
+  .dream-square .square-write:hover { background:#f4dba3; }
+}

@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {crc32,deflateSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
-import {clean, needsSquareReview} from '../server/dream-square.js';
+import {cleanCard,clean, needsSquareReview} from '../server/dream-square.js';
 import {browser,hallEnvironment} from './hall-fixture.js';
 import {onRequestGet as feed,squareWrite} from '../functions/api/dream-square.js';
 import {onRequestGet as review,onRequestPost as moderate} from '../functions/api/security/dream-square.js';
@@ -170,4 +171,28 @@ test('Dream Square filters direct contact details and queues contact handles', (
   assert.equal(needsSquareReview('별빛','카카오톡 아이디는 여기예요'),true);
   assert.equal(needsSquareReview('Starlight','Discord: starlight'),true);
   assert.equal(needsSquareReview('Starlight','I dreamed about playing a game with my friends.'),false);
+});
+
+
+test('Dream Square accepts full-size PNG cards and rejects oversized dimensions',()=>{
+  const png=(width,height)=>{
+    const chunk=(name,data)=>{
+      const length=Buffer.alloc(4);
+      length.writeUInt32BE(data.length);
+      const content=Buffer.concat([Buffer.from(name),data]);
+      const crc=Buffer.alloc(4);
+      crc.writeUInt32BE(crc32(content));
+      return Buffer.concat([length,content,crc]);
+    };
+    const header=Buffer.alloc(13);
+    header.writeUInt32BE(width);
+    header.writeUInt32BE(height,4);
+    header[8]=8;
+    return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),
+      chunk('IDAT',deflateSync(Buffer.alloc((width+1)*height))),chunk('IEND',Buffer.alloc(0))
+    ]).toString('base64');
+  };
+  const card=png(1080,1920);
+  assert.equal(cleanCard(card),card);
+  assert.equal(cleanCard(png(1081,1920)),null);
 });

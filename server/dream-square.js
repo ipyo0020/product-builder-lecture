@@ -1,3 +1,5 @@
+import {squareCardMaxEncodedBytes,squareCardMaxWidth,squareCardMaxHeight} from '../app/dream-square-card-limits.js';
+
 export const avatars={fox:'🦊',cat:'🐱',rabbit:'🐰',owl:'🦉',bear:'🐻',deer:'🦌'};
 export const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const pageSize=10;
@@ -28,13 +30,13 @@ export async function squareKey(secret,value) {
 }
 
 export function cleanCard(value) {
-  if(typeof value!=='string' || value.length>360_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value))return null;
+  if(typeof value!=='string' || value.length>squareCardMaxEncodedBytes || !/^[A-Za-z0-9+/]+={0,2}$/.test(value))return null;
   try {
     const png=atob(value);
     if(png.slice(0,16)!=='\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR')return null;
     const size=offset=>png.charCodeAt(offset)*0x1000000+png.charCodeAt(offset+1)*0x10000+
       png.charCodeAt(offset+2)*0x100+png.charCodeAt(offset+3);
-    if(png.length<45 || !size(16) || size(16)>540 || !size(20) || size(20)>960)return null;
+    if(png.length<45 || !size(16) || size(16)>squareCardMaxWidth || !size(20) || size(20)>squareCardMaxHeight)return null;
     const safeChunks=new Set(['IHDR','PLTE','IDAT','IEND','tRNS']);
     let output=png.slice(0,8);
     let hasPixels=false;
