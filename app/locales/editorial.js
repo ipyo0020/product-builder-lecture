@@ -1,4 +1,9 @@
 export const references = {
+  kimjang: {
+    url: 'https://ich.unesco.org/en/RL/kimjang-making-and-sharing-kimchi-in-the-republic-of-korea-00881',
+    ko: '유네스코 인류무형문화유산 〈김장, 김치를 담그고 나누는 문화〉',
+    en: 'UNESCO, “Kimjang, making and sharing kimchi in the Republic of Korea”'
+  },
   folklore: {
     url: 'https://encykorea.aks.ac.kr/Article/E0011278',
     ko: '한국학중앙연구원 한국민족문화대백과사전 〈꿈〉',

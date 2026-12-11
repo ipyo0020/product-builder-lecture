@@ -7,6 +7,7 @@ import {articles} from '../app/locales/symbol-pages.js';
 import {faq,interpretations,references} from '../app/locales/editorial.js';
 import {symbolGuides} from '../app/locales/symbol-guides.js';
 import {dictionaryEdits} from '../app/locales/dictionary-edits.js';
+import {dictionaryCulture} from '../editorial/dictionary-culture.js';
 import {policies} from '../app/locales/policies.js';
 import {symbols,englishSymbols,categoryNames} from '../app/locales/symbol-data.js';
 import legacyKo from '../app/locales/legacy-ko.js';
@@ -124,6 +125,25 @@ ${translated?`<meta property="og:locale:alternate" content="${otherLocale}">`:''
 <meta name="twitter:image" content="${previewImage}">
 <meta name="twitter:image:alt" content="${escape(imageAlt)}">`;
 };
+// Read item-specific editorial copy only during the static build.
+const expandedEntries=Object.fromEntries(await Promise.all(Object.keys(languages).map(async code=>{
+  const copy=await readFile(new URL(`../editorial/dictionary-${code}.txt`,import.meta.url),'utf8');
+  const entries=new Map();
+  for(const line of copy.trim().split(/\r?\n/)){
+    const [slug,intro,scene,reflection,...extra]=line.split('|').map(value=>value.trim());
+    if (!articleSlugs[code].has(slug) || entries.has(slug) || dictionaryEdits[slug]?.[code] ||
+        interpretations[slug]?.[code] || symbolGuides[slug]?.[code] || !intro || !scene || !reflection || extra.length){
+      throw new Error(`Invalid dictionary editorial entry: ${code}/${slug}`);
+    }
+    entries.set(slug,{intro,scene,reflection});
+  }
+  for(const slug of articleSlugs[code]){
+    if (!entries.has(slug) && !dictionaryEdits[slug]?.[code] && !interpretations[slug]?.[code] && !symbolGuides[slug]?.[code]){
+      throw new Error(`Missing dictionary editorial entry: ${code}/${slug}`);
+    }
+  }
+  return [code,entries];
+})));
 const urls=['/'];
 const sourceLink=(key,code)=>`<a href="${references[key].url}">${escape(references[key][code])}</a>`;
 await rm(output,{force:true,recursive:true});
@@ -249,7 +269,11 @@ for(const [code,locale] of Object.entries(languages)){
     const category=item ? categoryLabel(item.category) : '';
     const translated=articleSlugs[other].has(slug);
     const edit=dictionaryEdits[slug];
-    const edited=edit?.[code];
+    const fullEdit=edit?.[code];
+    const newEntry=expandedEntries[code].get(slug);
+    const edited=fullEdit??newEntry;
+    const culture=fullEdit?.culture??dictionaryCulture[slug]?.[code];
+    const cultureSource=fullEdit?.culture ? edit.cultureSource : dictionaryCulture[slug]?.source;
     const trail=[...hubTrail,[name,`/${code}/${path}`]];
     const localGuides=symbolGuides[slug]?.[code];
     const guide=localGuides?.length ? `<section class="dream-scenarios"><h2>${t('상황에 따라 살펴보기','Consider what happened in the dream')}</h2>${
@@ -267,13 +291,15 @@ for(const [code,locale] of Object.entries(languages)){
     const reading=code==='ko'?'무료 AI 맞춤 해몽':'Free personalized dream reading';
     const editedBody=edited ? `<p class="symbol-lead">${escape(edited.intro)}</p>
 <section><h2>${t('장면과 감정으로 읽기','Scenes and feelings')}</h2>
-${edited.scenes.map(([title,body])=>`<h3>${escape(title)}</h3><p>${escape(body)}</p>`).join('')}</section>
+${fullEdit ? fullEdit.scenes.map(([title,body])=>`<h3>${escape(title)}</h3><p>${escape(body)}</p>`).join('') :
+  `<p>${escape(newEntry.scene)}</p>`}</section>
 <section><h2>${t('심리적 관점에서 돌아보기','A psychological perspective')}</h2><p>${escape(edited.reflection)}</p></section>
-${edited.culture ? `<section><h2>${t('문화적 배경','Cultural context')}</h2><p>${escape(edited.culture)}</p><p>${sourceLink(edit.cultureSource,code)}</p></section>` : ''}
+${culture ? `<section><h2>${t('문화적 배경','Cultural context')}</h2><p>${escape(culture)}</p><p>${sourceLink(cultureSource,code)}</p></section>` : ''}
 <section class="symbol-notes"><h2>${t('해석의 범위와 참고 자료','Limits and sources')}</h2>
 <p>${t('아래 연구는 깨어 있을 때의 경험이 꿈에 반영될 수 있음을 다뤄요. 이 항목의 장면별 풀이는 자기 경험을 돌아보는 예시이며, 개인과 문화에 따라 다르게 느낄 수 있어요. 꿈만으로 미래나 건강 상태를 판단할 수 없어요.','The research below discusses how waking experiences may enter dreams. The scenarios here offer prompts for reflection. Their relevance varies by person and culture. A dream alone cannot establish future events or health conditions.')}</p>
-<p>${sourceLink('research',code)}</p></section>` :
-      `<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${perspectives}${guide}`;
+<ul><li>${sourceLink('research',code)}</li>${culture ? '' : `<li>${sourceLink('folklore',code)} · ${t('한국 해몽의 일반적인 역사와 사례','General history and examples of Korean dream interpretation')}</li>`}</ul></section>` :
+      `<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${perspectives}${guide}
+${context ? '' : `<p>${t('장면을 최근 경험과 비교해 보세요. 다음 연구는 일반적인 꿈과 경험의 관계를 다루며, 개별 꿈으로 미래를 예측할 수 있다는 근거는 제공하지 않아요.','Compare the scene with recent experiences. The research below discusses dreams and waking life in general and does not establish that a dream predicts an event.')} ${sourceLink('research',code)}</p>`}`;
     const detailHead=head(code,path,title,description,{translated});
     const page=`<!doctype html><html lang="${code}"${preview?' data-preview':''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${detailHead}${breadcrumbData(trail)}${kakaoMeta}
 <link rel="stylesheet" href="/app/article.css">
@@ -283,7 +309,7 @@ ${optionalAnalytics}</head>
 <article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header>
 ${editedBody}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
 ${relatedLinks}
-${edited ? displayAd(code) : ''}
+${fullEdit ? displayAd(code) : ''}
 ${shareControls(code,{article:true})}
 ${translated?`<a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a>`:''}
 </main>

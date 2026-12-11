@@ -53,6 +53,8 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
 
    승인 심사 중에는 `ADSENSE_DISPLAY_APPROVED`를 비활성 상태로 둡니다. 승인 후에도 광고를 켜기 전에 Google의 **Privacy & messaging** 또는 인증된 CMP에서 유럽경제지역·영국·스위스 동의 메시지와 사용자 선택을 설정하고 실제 지역별 동작을 확인합니다. 디스플레이 슬롯은 편집 검토된 정적 사전 상세에만 삽입됩니다. AdSense 계정에서 사이트 전체 자동 광고를 켜면 이 코드의 배치 범위와 별개로 광고가 노출될 수 있으므로 계정 설정도 확인합니다. [Google CMP 요건](https://support.google.com/adsense/answer/13554116)
 
+   AdSense 관리자는 **Privacy & messaging → European regulations → Create message**에서 `mongmongai.com`을 선택합니다. 사이트 개인정보처리방침 URL을 등록하고, 계정에서 제공되는 언어와 사용자 선택 옵션을 검토한 뒤 게시합니다. 실제 적용 검증에는 해당 메시지를 불러오는 Google 태그와 광고 동의 선택을 다시 열 수 있는 링크가 필요합니다. 게시 후 `?fc=alwaysshow&fctype=gdpr`로 메시지를 확인하고, 해당 지역에서 동의·거부·철회와 광고 노출 조건을 검증합니다. [AdSense 유럽 규정 메시지](https://support.google.com/adsense/answer/10960768) · [Google 메시지 테스트 및 디버깅](https://support.google.com/adsense/answer/10924669) · [광고 동의 철회 API](https://developers.google.com/funding-choices/fc-api-docs)
+
 배포 후 Android Chrome과 iPhone Safari에서 설치 메뉴, 홈 화면 아이콘, 단독 실행, 언어 전환을 확인합니다. 브라우저에서 `/api/context`가 현재 호스트로 요청되는지와 새 `__Host-mongmong` 쿠키가 발급되는지 확인합니다. 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이며 접속 호스트에만 적용되므로 공식 도메인에서 새 세션이 발급됩니다. 이전 호스트에서 설치한 홈 화면 앱의 주소는 공식 도메인에서 다시 설치하면 갱신할 수 있습니다.
 
 ## 공유 카드 릴리스 롤백

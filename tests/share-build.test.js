@@ -9,7 +9,7 @@ import {dictionaryEdits} from '../app/locales/dictionary-edits.js';
 test('generated public pages expose localized metadata, discoverable content and share controls', async t=>{
   const cwd=await mkdtemp(join(tmpdir(),'mongmong-social-build-'));
   t.after(()=>rm(cwd,{recursive:true,force:true}));
-  const sources=['app','pwa','scripts','words','word-index.js','index.html','package.json',
+  const sources=['app','editorial','pwa','scripts','words','word-index.js','index.html','package.json',
     'dream-sky.webp','mongmongi-mascot.webp','ads.txt'];
   await Promise.all(sources.map(file=>cp(file,join(cwd,file),{recursive:true})));
   const testKey='0'.repeat(32);
@@ -37,6 +37,7 @@ test('generated public pages expose localized metadata, discoverable content and
     return [url,await read(decodeURIComponent(parsed.pathname).slice(1)+'index.html')];
   })));
   const titles=new Set();
+  let dictionaryPages=0;
   for(const [url,html] of pages){
     assert.ok(html.includes(`rel="canonical" href="${url}"`));
     assert.equal(html.split('</head>')[0].split(adsenseTag).length-1,1,url);
@@ -49,6 +50,18 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.ok(title);
     assert.ok(!titles.has(title),'Duplicate page title: '+title);
     titles.add(title);
+    if (/\/(ko|en)\/dictionary\/[^/]+\/$/.test(url)){
+      dictionaryPages++;
+      const language=new URL(url).pathname.split('/')[1];
+      assert.match(visible,/<section><h2>|class="dream-scenarios"/,url);
+      assert.ok(visible.includes(`href="/${language}/#home"`),url);
+      assert.match(visible,/https:\/\/www\.mdpi\.com\/2297-7007\/156\/8\/484/,url);
+      const related=visible.match(/<section class="related-dreams">([\s\S]*?)<\/section>/)?.[1];
+      assert.ok(related,url);
+      for(const [,href] of related.matchAll(/href="([^"]+)"/g)){
+        assert.ok(pages.has(new URL(href,origin).href),href);
+      }
+    }
     for(const match of html.matchAll(/<link rel="alternate" hreflang="(ko|en|x-default)" href="([^"]+)"/g)){
       const alternate=pages.get(match[2]);
       assert.ok(alternate,'Missing alternate: '+match[2]);
@@ -58,6 +71,7 @@ test('generated public pages expose localized metadata, discoverable content and
       }
     }
   }
+  assert.equal(dictionaryPages,370);
   const root=pages.get(origin+'/');
   assert.match(root,/<html lang="ko"/);
   assert.doesNotMatch(root,/location\.replace/);
