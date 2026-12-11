@@ -4,6 +4,7 @@ import {cp,mkdtemp,readFile,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {dictionaryEdits} from '../app/locales/dictionary-edits.js';
 
 test('generated public pages expose localized metadata, discoverable content and share controls', async t=>{
   const cwd=await mkdtemp(join(tmpdir(),'mongmong-social-build-'));
@@ -64,9 +65,26 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.match(root,/"@type":"WebSite"/);
   assert.match(await read('404.html'),/name="robots" content="noindex"/);
   for(const language of ['ko','en']){
+    for(const path of ['', 'contact/', 'terms/', 'privacy/']){
+      assert.match(pages.get(`${origin}/${language}/${path}`),
+        /href="mailto:support@mongmongai\.com">support@mongmongai\.com<\//);
+    }
     const contact=pages.get(`${origin}/${language}/contact/`);
     assert.ok(contact);
     assert.ok(contact.includes(`<html lang="${language}">`));
+    assert.match(pages.get(`${origin}/${language}/privacy/`), /https:\/\/policies\.google\.com\/technologies\/partner-sites/);
+    assert.match(pages.get(`${origin}/${language}/privacy/`), /https:\/\/myadcenter\.google\.com\//);
+    for(const [slug,entry] of Object.entries(dictionaryEdits)){
+      const path=`/${language}/dictionary/${encodeURIComponent(slug)}/`;
+      const article=pages.get(origin+path);
+      assert.ok(article.includes('class="symbol-lead"'),path);
+      assert.equal(article.match(/<h3>/g)?.length,entry[language].scenes.length,path);
+      assert.ok(article.includes(`href="/${language}/#home"`),path);
+      for(const related of entry.related){
+        const link=`/${language}/dictionary/${encodeURIComponent(related)}/`;
+        assert.ok(pages.has(origin+link) && article.includes(`href="${link}"`),path);
+      }
+    }
     for(const alternate of ['ko','en']){
       assert.ok(contact.includes(`hreflang="${alternate}" href="${origin}/${alternate}/contact/"`));
     }
@@ -97,7 +115,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.match(article,/"@type":"BreadcrumbList"/);
     assert.match(article,/class="related-dreams"/);
     assert.match(await read(language+'/dictionary/snake/index.html'),/class="dream-scenarios"/);
-    const headline=language==='ko'?'당신의 꿈에는 어떤 로또번호가 숨어 있을까요?':'What lottery numbers might be hidden in your dream?';
+    const headline=language==='ko'?'꿈 이야기를 들려주세요':'Tell us about your dream';
     for(const page of [home,article]){
       assert.ok(page.includes('property="og:description" content="'+headline));
       assert.ok(page.includes('name="twitter:description" content="'+headline));
@@ -142,6 +160,18 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.match(productionRoot,/<meta name="kakao-javascript-key" content="[a-f0-9]{32}">/);
   assert.doesNotMatch(productionRoot,/data-live-preview/);
   assert.equal(await read('ads.txt'),'google.com, pub-4765606211957897, DIRECT, f08c47fec0942fa0\n');
+
+  // Build a fixture without opening a browser or requesting a real ad.
+  execFileSync(process.execPath,['scripts/build.mjs'],{
+    cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'main',
+      ADSENSE_DISPLAY_APPROVED:'true',ADSENSE_DISPLAY_SLOT:'0000000000'}
+  });
+  for(const [url] of pages){
+    const path=decodeURIComponent(new URL(url).pathname);
+    const slug=path.split('/')[3];
+    const expected=path.includes('/dictionary/') && Object.hasOwn(dictionaryEdits,slug);
+    assert.equal((await read(path.slice(1)+'index.html')).includes('pagead/js/adsbygoogle.js'),expected,url);
+  }
 
   execFileSync(process.execPath,['scripts/build.mjs'],{
     cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'preview-share-card',KAKAO_JAVASCRIPT_KEY:testKey}

@@ -9,6 +9,11 @@ export const references = {
     ko: '한국학중앙연구원 한국민족문화대백과사전 〈태몽〉',
     en: 'Academy of Korean Studies, Encyclopedia of Korean Culture, “Birth Dreams”'
   },
+  hanok: {
+    url: 'https://encykorea.aks.ac.kr/Article/E0071924',
+    ko: '한국학중앙연구원 한국민족문화대백과사전 〈안채〉',
+    en: 'Academy of Korean Studies, Encyclopedia of Korean Culture, “Anchae”'
+  },
   research: {
     url: 'https://www.mdpi.com/2297-7007/156/8/484',
     ko: 'Michael Schredl, 「Dreaming: a psychological view」',

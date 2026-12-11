@@ -55,9 +55,10 @@ test('moderation gates anonymous posts and card attachments, preserves locale bo
   for(let attempt=0;attempt<2;attempt++){
     assert.equal((await (await post('like',{id:own.id,set:true},other)).json()).likes,1);
   }
-  assert.equal((await post('report',{id:own.id,reason:'privacy'},other)).status,200);
   assert.equal((await post('report',{id:own.id,reason:'spam'},other)).status,200);
+  assert.equal((await post('report',{id:own.id,reason:'privacy'},other)).status,200);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM dream_square_reports').get().n,1);
+  assert.equal(sqlite.prepare('SELECT reason FROM dream_square_reports').get().reason,'privacy');
   const replyResult=await post('post',{...message,body:'답글',token:'fixture-reply',parent:own.id},other);
   assert.equal(replyResult.status,201);
   const reply=await replyResult.json();
@@ -66,6 +67,7 @@ test('moderation gates anonymous posts and card attachments, preserves locale bo
   assert.equal((await (await read('lang=ko&parent='+own.id)).json()).items.length,1);
   assert.equal((await post('delete',{id:own.id},other)).status,404);
   assert.equal((await action(own.id,'hide')).status,200);
+  assert.equal((await post('report',{id:own.id,reason:'privacy'},other)).status,404);
   assert.equal((await (await read('lang=ko&parent='+own.id)).json()).items.length,0);
   const renewed=(await browser(env)).cookie;
   assert.equal((await post('delete',{id:own.id,code:own.deleteCode},renewed)).status,200);
@@ -170,6 +172,9 @@ test('Dream Square filters direct contact details and queues contact handles', (
   assert.equal(clean('Contact me on my other account',500),null);
   assert.equal(needsSquareReview('별빛','카카오톡 아이디는 여기예요'),true);
   assert.equal(needsSquareReview('Starlight','Discord: starlight'),true);
+  assert.equal(needsSquareReview('Starlight','Find me at @sample_name'),true);
+  assert.equal(needsSquareReview('Starlight','I went to 123 Example Street'),true);
+  assert.equal(needsSquareReview('별빛','꿈에서 신상을 공개한다고 했어요'),true);
   assert.equal(needsSquareReview('Starlight','I dreamed about playing a game with my friends.'),false);
 });
 

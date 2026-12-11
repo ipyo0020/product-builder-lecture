@@ -16,7 +16,8 @@ export async function onRequestGet({request,env}) {
     const {results}=await db.prepare(`SELECT id,lang,nickname,body,status,created_at,image_png IS NOT NULL AS image,
       (SELECT COUNT(*) FROM dream_square_reports r WHERE r.post=p.id) AS reports
       FROM dream_square_posts p WHERE status<>'deleted'
-      ORDER BY status='pending' DESC,reports DESC,created_at DESC,id LIMIT 30`).all();
+      ORDER BY EXISTS(SELECT 1 FROM dream_square_reports r WHERE r.post=p.id AND r.reason='privacy') DESC,
+        reports>0 DESC,status='pending' DESC,reports DESC,created_at DESC,id LIMIT 30`).all();
     return json({items:results});
   }catch{return json({error:'unavailable'},503);}
 }

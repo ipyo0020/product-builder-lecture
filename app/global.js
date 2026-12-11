@@ -652,12 +652,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       return modal(copy('hallLuckyDream'),`<p>${esc(copy('hallExampleFull'))}</p><p><strong>${copy('hallReading')}</strong> ${esc(copy('hallExampleReading'))}</p><p>${copy('hallFictionLabel')}</p>`);
     }
     if (action==='reload') return load();
-    if (action==='legal') {
-      const key=target.dataset.key;
-      if (!['about','contact','terms','ads','cookies'].includes(key)) return;
-      if (key==='cookies') showPrivacyChoices();
-      else modal(copy(key),`<p>${copy('legalDraft')}</p><p>${copy(key+'Body')}</p>`);
-    }
+    if (action==='legal' && target.dataset.key==='cookies') showPrivacyChoices();
     if (action==='allow'||action==='decline') {
       write('analytics',action);
       if (action==='allow') analytics();

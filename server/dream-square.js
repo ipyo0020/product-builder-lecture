@@ -5,11 +5,13 @@ export const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const pageSize=10;
 const privatePattern=/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s().-]*){6,}|\b(?:my (?:full )?name is|my address|my phone number|(?:ssn|passport) number)\b|주민등록번호|(?:내|제)\s*(?:전화번호|휴대폰\s*번호|실명|집\s*주소)|\b(?:contact me|dm me)\s+(?:on|at)\b)/iu;
 const reviewPattern=/(?:<[a-z!/]|https?:\/\/|www\.|\b[\w-]+\.(?:com|net|org|xyz|click|kr)\b|\b(?:kill yourself|fuck|kys|free money|click here|buy followers|promo code|verify your account|send me money|i will kill you|porn|nudes)\b|죽어\s*버려|씨\s*발|광고\s*수익|무료\s*코인|구매\s*문의|성폭력)/iu;
-const handlePattern=/(?:카카오톡|카톡|텔레그램|디스코드|인스타(?:그램)?|telegram|discord|instagram|whatsapp)\s*(?:아이디|계정|id|handle|username|:|@)/iu;
+const identityCluePattern=/(?:^|[\s(])@[\p{L}\p{N}_.-]{2,}|(?:카카오톡|카톡|텔레그램|디스코드|인스타(?:그램)?|telegram|discord|instagram|whatsapp)\s*(?:아이디|계정|id|handle|username|:|@)|\b\d{1,5}\s+(?:[\p{L}.-]+\s+){1,4}(?:street|avenue|road|lane|drive|court|boulevard)\b|[가-힣]{2,}(?:대로|로|길)\s*\d{1,5}\s*(?:번지|번길|동|호)|(?:집|학교|직장)\s*(?:주소|이름)\s*[:：]/iu;
+const harmPattern=/(?:\b(?:you should die|go die|doxx?(?:ing)?|revenge porn|send nudes)\b|죽어\s*라|죽여\s*버릴|신상(?:을)?\s*(?:털|공개)|불법\s*촬영)/iu;
 const repeatedPattern=/(\p{L}|\p{N})\1{9,}|(.{6,28})\2{3,}/iu;
 
 export function needsSquareReview(nickname,body) {
-  return [nickname,body].some(value=>reviewPattern.test(value) || handlePattern.test(value) || repeatedPattern.test(value));
+  return [nickname,body].some(value=>reviewPattern.test(value) || identityCluePattern.test(value) ||
+    harmPattern.test(value) || repeatedPattern.test(value));
 }
 
 export const visible = `status='public' AND (parent IS NULL OR EXISTS(

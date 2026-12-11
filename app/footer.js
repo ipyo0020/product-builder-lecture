@@ -1,6 +1,7 @@
 import ko from './locales/ko.js';
 import en from './locales/en.js';
 import {shareControls} from './share.js';
+import {supportEmail} from './site.js';
 
 export function siteFooter(language, {interactive=false, languages=true, development=false}={}) {
   const korean=language==='ko';
@@ -34,6 +35,7 @@ export function siteFooter(language, {interactive=false, languages=true, develop
           ${page('about',t('서비스 소개','About Mongmong'))}
           ${page('faq',t('자주 묻는 질문','Frequently asked questions'))}
           ${page('contact')}
+          <li><a href="mailto:${supportEmail}">${supportEmail}</a></li>
           ${page('ads')}
         </ul>
       </nav>

@@ -1,11 +1,13 @@
 import {createHash} from 'node:crypto';
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
-import {siteOrigin as origin,socialCaption,socialPreviewAlt} from '../app/site.js';
+import {siteOrigin as origin,socialCaption,socialPreviewAlt,supportEmail} from '../app/site.js';
 import ko from '../app/locales/ko.js';
 import en from '../app/locales/en.js';
 import {articles} from '../app/locales/symbol-pages.js';
 import {faq,interpretations,references} from '../app/locales/editorial.js';
 import {symbolGuides} from '../app/locales/symbol-guides.js';
+import {dictionaryEdits} from '../app/locales/dictionary-edits.js';
+import {policies} from '../app/locales/policies.js';
 import {symbols,englishSymbols,categoryNames} from '../app/locales/symbol-data.js';
 import legacyKo from '../app/locales/legacy-ko.js';
 import legacyEn from '../app/locales/legacy-en.js';
@@ -173,7 +175,6 @@ for(const [code,locale] of Object.entries(languages)){
       </div>
       ${serviceIntroduction(t)}`)
     .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
-    .replace('<!-- display-ad -->',()=>displayAd(code))
     .replace('<!-- site-footer -->',()=>siteFooter(code));
   await writeFile(`${output}/${code}/index.html`,landing);
   if(code==='ko') await writeFile(`${output}/index.html`,
@@ -194,21 +195,29 @@ for(const [code,locale] of Object.entries(languages)){
   for(const key of ['about','faq','contact','terms','privacy','ads']){
     const path=key+'/';
     const title=key==='faq'?t('자주 묻는 질문','Frequently asked questions'):locale[key];
+    const policy=policies[code][key];
     const description=key==='faq'?t('꿈 사전, AI 해몽, 꿈 카드와 행운번호 이용 안내','How to use the dream dictionary, AI readings, dream cards and lucky numbers'):
+      key==='privacy'?t('몽몽이의 정보 처리, 광고 관련 고지 및 개인정보 관리 방법','How Mongmong handles data, discloses advertising practices, and lets you manage your information'):
+      key==='contact'?t('서비스 문의, 꿈 광장 게시물 신고 및 개인정보 관리 안내','Service inquiries, Dream Square reports, and privacy management'):
       key==='ads'?t('광고 승인 후 본문 흐름에 맞춰 일반 디스플레이 광고를 표시할 수 있어요. 해몽과 행운번호는 광고 시청이나 클릭 없이 무료로 제공해요.','After approval, the site may display standard ads within page content. Dream readings and lucky numbers are free and require no ad views or clicks.') :
       locale[key+'Body'];
     const faqLink=`<a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a>`;
-    const hallGuide=key==='about' || key==='privacy' ? hallGuideSection(code,key) : '';
-    const details=key==='faq'?faq[code].map(([question,answer])=>`<section><h2>${escape(question)}</h2><p>${escape(answer)}</p></section>`).join(''):'';
+    const hallGuide=key==='about' ? hallGuideSection(code) : '';
+    const details=(key==='faq'?faq[code]:policy??[]).map(([heading,body])=>`<section><h2>${escape(heading)}</h2><p>${escape(body)}</p></section>`).join('');
+    const support=policy?`<section><h2>${t('문의 및 삭제 요청','Support and deletion requests')}</h2>
+<p>${t('서비스 문의, 개인정보 및 게시글 삭제 요청은 아래 이메일로 보내 주세요.','Use the email below for service inquiries and requests to delete personal data or posts.')}
+<a href="mailto:${supportEmail}">${supportEmail}</a></p>
+<p>${t('게시글은 링크 또는 작성 시각 등 요청 대상을 찾는 데 필요한 정보만 알려 주세요. 꿈 원문, 관리 코드 등 민감한 정보는 첨부하지 마세요.','For a post, provide only what we need to find it, such as its link or posting time. Keep original dream text, management codes and other sensitive information out of your message.')}</p></section>`:'';
     const links=key==='about'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a> · ${faqLink}</p>`:
       key==='faq'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a></p>`:
-      key==='contact'?`<p><a href="/${code}/#dream-square">${t('꿈 광장에서 게시물 신고하기','Report a post in Dream Square')}</a></p><p><a href="/${code}/privacy/">${escape(locale.privacy)}</a></p>`:'';
+      key==='contact'?`<p><a href="/${code}/#dream-square">${t('꿈 광장 열기','Open Dream Square')}</a> · <a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a> · <a href="/${code}/privacy/">${escape(locale.privacy)}</a></p>`:
+      key==='terms'?`<p><a href="/${code}/privacy/">${escape(locale.privacy)}</a> · <a href="/${code}/contact/">${escape(locale.contact)}</a></p>`:
+      key==='privacy'?`<ul><li><a href="https://policies.google.com/technologies/partner-sites">${t('Google이 파트너 사이트의 데이터를 사용하는 방법','How Google uses data from partner sites')}</a></li><li><a href="https://myadcenter.google.com/">${t('Google 내 광고 센터','Google My Ad Center')}</a></li><li><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></li><li><a href="/${code}/contact/">${escape(locale.contact)}</a></li></ul>`:'';
     const advertising=key==='ads'?`<p>${t('선택적 방문 통계 설정은 광고 동의와 별개예요. 행운번호는 당첨 확률을 높이지 않아요.','Optional visit analytics preferences are separate from advertising consent. Lucky numbers do not improve the odds of winning.')}</p>`:'';
-    const draft=['privacy','terms'].includes(key)?`<p>${escape(locale.legalDraft)}</p>`:'';
     const switchLanguage=`<p><a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a></p>`;
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,
-      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${draft}<p>${escape(description)}</p>${details}${hallGuide}${links}${advertising}${key==='privacy'?`<p><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></p>`:''}${switchLanguage}</article></main></body></html>`);
+      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${policy?'':`<p>${escape(description)}</p>`}${details}${support}${hallGuide}${links}${advertising}${switchLanguage}</article></main></body></html>`);
     urls.push(`/${code}/${path}`);
   }
   const entries=entryMaps[code];
@@ -239,6 +248,8 @@ for(const [code,locale] of Object.entries(languages)){
     const title=code==='ko'?`${name}${name.endsWith('꿈')?' 해몽':' 꿈 해몽'} | 몽몽이`:`${name} Dream Meaning | MONGMONG AI`;
     const category=item ? categoryLabel(item.category) : '';
     const translated=articleSlugs[other].has(slug);
+    const edit=dictionaryEdits[slug];
+    const edited=edit?.[code];
     const trail=[...hubTrail,[name,`/${code}/${path}`]];
     const localGuides=symbolGuides[slug]?.[code];
     const guide=localGuides?.length ? `<section class="dream-scenarios"><h2>${t('상황에 따라 살펴보기','Consider what happened in the dream')}</h2>${
@@ -249,9 +260,20 @@ for(const [code,locale] of Object.entries(languages)){
 <section><h2>${t('심리적 관점','A psychological perspective')}</h2><p>${escape(context[code][1])}</p><p>${t('다음 글은 꿈과 깨어 있을 때의 경험을 다루는 일반 연구이며, 개별 상징의 뜻을 입증하지는 않아요.','This research discusses dreams and waking experience in general. It does not validate a meaning for this symbol.')} ${sourceLink('research',code)}</p></section>`:'';
     const categoryEntries=categories.get(item?.category??'')??[];
     const index=categoryEntries.indexOf(slug);
-    const related=categoryEntries.slice(index+1).concat(categoryEntries.slice(0,index)).slice(0,4);
+    const categoryRelated=categoryEntries.slice(index+1).concat(categoryEntries.slice(0,index));
+    const related=(edit?.related ?? (slug==='과일' && !categoryRelated.length ? ['pig','family'] : categoryRelated))
+      .filter(key=>articleSlugs[code].has(key)).slice(0,4);
     const relatedLinks=related.length?`<section class="related-dreams"><h2>${t('함께 보는 꿈 상징','Related dream symbols')}</h2><ul>${related.map(articleLink).join('')}</ul></section>`:'';
     const reading=code==='ko'?'무료 AI 맞춤 해몽':'Free personalized dream reading';
+    const editedBody=edited ? `<p class="symbol-lead">${escape(edited.intro)}</p>
+<section><h2>${t('장면과 감정으로 읽기','Scenes and feelings')}</h2>
+${edited.scenes.map(([title,body])=>`<h3>${escape(title)}</h3><p>${escape(body)}</p>`).join('')}</section>
+<section><h2>${t('심리적 관점에서 돌아보기','A psychological perspective')}</h2><p>${escape(edited.reflection)}</p></section>
+${edited.culture ? `<section><h2>${t('문화적 배경','Cultural context')}</h2><p>${escape(edited.culture)}</p><p>${sourceLink(edit.cultureSource,code)}</p></section>` : ''}
+<section class="symbol-notes"><h2>${t('해석의 범위와 참고 자료','Limits and sources')}</h2>
+<p>${t('아래 연구는 깨어 있을 때의 경험이 꿈에 반영될 수 있음을 다뤄요. 이 항목의 장면별 풀이는 자기 경험을 돌아보는 예시이며, 개인과 문화에 따라 다르게 느낄 수 있어요. 꿈만으로 미래나 건강 상태를 판단할 수 없어요.','The research below discusses how waking experiences may enter dreams. The scenarios here offer prompts for reflection. Their relevance varies by person and culture. A dream alone cannot establish future events or health conditions.')}</p>
+<p>${sourceLink('research',code)}</p></section>` :
+      `<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${perspectives}${guide}`;
     const detailHead=head(code,path,title,description,{translated});
     const page=`<!doctype html><html lang="${code}"${preview?' data-preview':''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${detailHead}${breadcrumbData(trail)}${kakaoMeta}
 <link rel="stylesheet" href="/app/article.css">
@@ -259,8 +281,9 @@ for(const [code,locale] of Object.entries(languages)){
 ${optionalAnalytics}</head>
 <body><main>${breadcrumbs(trail,navLabel)}
 <article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header>
-<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${perspectives}${guide}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
+${editedBody}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
 ${relatedLinks}
+${edited ? displayAd(code) : ''}
 ${shareControls(code,{article:true})}
 ${translated?`<a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a>`:''}
 </main>
@@ -275,16 +298,12 @@ analytics();
     urls.push(`/${code}/${path}`);
   }
 }
-function hallGuideSection(code,page){
+function hallGuideSection(code){
   const ko=code==='ko';
-  const sections=page==='about' ? [
+  const sections=[
     ko?'행운번호와 명예의 전당':'Lucky numbers and the Hall of Fame',
     ko?'해몽에서 선택한 복권의 발급 번호를 해당 회차 공식 추첨 번호와 비교합니다. 복권별 판정 기준을 적용하고, 일치 등급별로 집계합니다.':'We compare the numbers issued for the lottery you chose against the official results for that draw, using that lottery’s match rules.',
     ko?'번호가 일치하면 꿈 이야기의 공개 여부와 관계없이 통계에 포함되며, 번호·회차·등수는 익명으로 표시됩니다. 몽몽이는 복권을 판매하지 않습니다. 번호가 일치해도 복권을 구매하거나 당첨금을 수령했다는 뜻은 아닙니다.':'Matches count regardless of whether a dream story is published. Numbers, draw and tier can appear anonymously. Mongmong does not sell tickets. A match does not establish a ticket purchase or prize claim.'
-  ] : [
-    ko?'행운번호와 꿈 자료 처리':'Lucky numbers and dream data',
-    ko?'발급 번호와 회차·시각은 공식 결과 대조, 중복 방지 및 통계 집계에 사용됩니다. 꿈과 해몽 자료는 기존 보관 설정에 따라 비공개로 보관될 수 있습니다.':'Issued numbers, draw and timestamps support official comparisons, deduplication and statistics. Dreams and readings may be stored privately under the service’s retention settings.',
-    ko?'새 기록의 익명 꿈 요약은 별도 공개 동의와 재식별 위험 검증을 통과해야 게시됩니다. 꿈 원문과 전체 해몽은 공개하지 않습니다. 개인정보 관리에서 꿈 요약을 내리거나 개인 자료를 삭제할 수 있으며, 개인과 연결되지 않는 번호와 합계는 유지됩니다.':'New anonymous story summaries require your separate permission and a privacy review. Original dreams and full readings stay private. You can remove a summary or delete personal material in Privacy management. Anonymous numbers and totals are retained.'
   ];
   const [title,...paragraphs]=sections;
   return `<section id="hall-guide"><h2>${escape(title)}</h2>${paragraphs.map(text=>`<p>${escape(text)}</p>`).join('')}</section>`;

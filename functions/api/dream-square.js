@@ -119,8 +119,11 @@ export async function squareWrite({request,env},turnstileFetcher=fetch,imageFetc
       return state.results.length ? json(state.results[0]) : json({error:'missing'},404);
     }
     if(!reasons.has(input.reason))return json({error:'invalid'},400);
-    await db.prepare(`INSERT OR IGNORE INTO dream_square_reports
-      SELECT id,?,?,? FROM dream_square_posts p WHERE id=? AND ${visible}`).bind(actor,input.reason,now,input.id).run();
-    return json({ok:true});
+    const report=await db.prepare(`INSERT INTO dream_square_reports (post,actor,reason,created_at)
+      SELECT id,?,?,? FROM dream_square_posts p WHERE id=? AND ${visible}
+      ON CONFLICT(post,actor) DO UPDATE SET reason=CASE
+        WHEN excluded.reason='privacy' THEN excluded.reason ELSE dream_square_reports.reason END
+      RETURNING post`).bind(actor,input.reason,now,input.id).first();
+    return report ? json({ok:true}) : json({error:'missing'},404);
   }catch{return json({error:'unavailable'},503);}
 }
