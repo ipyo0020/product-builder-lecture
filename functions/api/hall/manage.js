@@ -1,5 +1,5 @@
 import {isReport} from '../../../server/dream/report.js';
-import {hideAnonymousByOwner} from '../../../server/hall-anonymous.js';
+import {ownerKey,hideAnonymousByOwner} from '../../../server/hall-anonymous.js';
 import {configured,freeNumbersConfigured,verifyHall} from '../../../server/hall.js';
 
 const json = (data,status) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -13,9 +13,10 @@ export async function onRequestPost({request,env}) {
   if (token?.kind!=='management' || !['withdraw','delete'].includes(action)) return json({error:'invalid'},400);
   const db = env.HALL_DB;
   const schema=await db.prepare(`SELECT name FROM sqlite_master
-    WHERE type='table' AND name IN ('hall_private_payloads','hall_anonymous_publications')`).all();
+    WHERE type='table' AND name IN ('hall_private_payloads','hall_anonymous_publications','hall_story_choices')`).all();
   const tables=new Set(schema.results.map(row=>row.name));
   const privacy=[];
+  if (tables.has('hall_story_choices')) privacy.push(db.prepare('DELETE FROM hall_story_choices WHERE owner_key=?').bind(await ownerKey(token.id)));
   if (tables.has('hall_anonymous_publications')) privacy.push(await hideAnonymousByOwner(db,token.id));
   if (tables.has('hall_private_payloads')) {
     privacy.push(db.prepare('DELETE FROM hall_private_payloads WHERE receipt_id=?').bind(token.id));

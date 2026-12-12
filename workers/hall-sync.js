@@ -1,3 +1,4 @@
+import {reconcileChoices} from '../server/hall-choices.js';
 import {games} from '../app/lottery.js';
 import {syncKorea} from '../server/hall.js';
 import {purgeSecurity} from '../server/security.js';
@@ -10,7 +11,7 @@ export default {
     const now = new Date(event.scheduledTime);
     const maintenance = [10,40].includes(now.getUTCMinutes());
     if (maintenance) context.waitUntil(purgeSecurity(env.HALL_DB));
-    const draws=updateDraws(env,now,maintenance);
+    const draws=updateDraws(env,now,maintenance).finally(()=>reconcileChoices(env,now.getTime()));
     context.waitUntil(draws);
     if (maintenance && env.HALL_RETENTION_CLEANUP==='true') {
       context.waitUntil(draws.then(()=>cleanupHall(env.HALL_DB,now)));

@@ -34,13 +34,13 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
       <h3>${copy('hallCongratulations')} · ${tierText(item.tier)}</h3></div>
     ${drawLabel(item)}${numbers(item)}
     ${item.summary ? `<section class="hall-dream-card">
-      <div class="hall-guide-type">☾ ${copy('hallApproved')}</div>
-      <h4>${esc(item.summary.title)}</h4>
+      ${item.summary.guide ? `<div class="hall-guide-type">☾ ${copy('hallApproved')}</div>` : ''}
+      <h4>${item.summary.guide?'':'🌙 '}${esc(item.summary.title)}</h4>
       ${tags(item.summary.keywords??[])}
       ${secondary(copy('hallDream'),item.summary.content)}
       ${secondary(copy('hallReading'),item.summary.interpretation)}
       ${item.summary.guide ? `<div class="hall-general" data-guide="matched">${secondary(copy('hallGeneral'),item.summary.guide)}</div>` : ''}
-      ${item.reference ? `<small>${copy('hallPublicationReference')} · ${esc(item.reference)}</small>` : ''}
+      ${item.reference && item.summary.guide ? `<small>${copy('hallPublicationReference')} · ${esc(item.reference)}</small>` : ''}
     </section>` : ''}
     </article>`;
   const hasMatches=records.length>0 || data?.stats?.matches>0 || data?.hasPublishedStories;
