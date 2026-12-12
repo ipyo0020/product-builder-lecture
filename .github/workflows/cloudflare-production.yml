@@ -65,6 +65,7 @@ jobs:
           CF_PAGES: '1'
           CF_PAGES_BRANCH: main
           KAKAO_JAVASCRIPT_KEY: ${{ vars.KAKAO_JAVASCRIPT_KEY }}
+          COUPANG_ENABLED: ${{ vars.COUPANG_ENABLED }}
           ADSENSE_DISPLAY_APPROVED: ${{ vars.ADSENSE_DISPLAY_APPROVED }}
           ADSENSE_DISPLAY_SLOT: ${{ vars.ADSENSE_DISPLAY_SLOT }}
 
@@ -401,3 +402,43 @@ jobs:
             }
           })().catch(error=>{console.error(error.message);process.exitCode=1;});
           JS
+
+  coupang-evidence:
+    if: contains(github.event.head_commit.message, '[coupang-evidence]')
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Capture Korean affiliate placements
+        run: |
+          npm install --no-save playwright@1.57.0
+          ./node_modules/.bin/playwright install --with-deps chromium
+          node <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              for (const [name,path,width] of [['home','/ko/',1280],['dog','/ko/dictionary/dog/',390]]) {
+                const page = await browser.newPage({viewport:{width,height:900},locale:'ko-KR'});
+                await page.goto('https://mongmongai.com'+path,{waitUntil:'domcontentloaded'});
+                const ad = page.locator('.coupang');
+                await ad.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+                const product = ad.frameLocator('iframe').locator('iframe');
+                const visible = await product.waitFor({state:'visible',timeout:15000}).then(()=>true,()=>false);
+                await page.waitForTimeout(4000);
+                await page.screenshot({path:name+'.png'});
+                console.log(name, 'Product frame visible:',visible,'Bounds:',await ad.locator('iframe').boundingBox());
+                if (!visible) console.warn('::warning::Check '+name+' screenshot for missing products');
+                await page.close();
+              }
+            } finally { await browser.close(); }
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coupang-evidence
+          path: |
+            home.png
+            dog.png
+          retention-days: 7
