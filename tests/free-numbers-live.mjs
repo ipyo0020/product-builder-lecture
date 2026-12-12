@@ -20,6 +20,7 @@ try {
       initialCount++;
       // Exercise the public flow without enrolling the test dream for publication.
       delete input.hall_notice;
+      delete input.story_notice;
       return route.continue({postData:JSON.stringify(input)});
     }
     if (url.origin===siteOrigin || url.hostname==='challenges.cloudflare.com') return route.continue();
@@ -38,7 +39,7 @@ try {
     console.log('Using a scoped Pickle browser session for the live test.');
   }
   await page.goto(siteOrigin+'/ko/',{waitUntil:'domcontentloaded',timeout:25000});
-  await page.locator('#dream-game').selectOption('lotto645',{timeout:15000});
+  await page.locator('label:has(input[name="dream-game"][value="lotto645"])').click({timeout:15000});
   await page.locator('#dream').fill('달빛이 비치는 조용한 호수에서 작은 나무배를 타고 있었어요. 물결이 잔잔해서 마음이 평온했어요.');
   stage='public_challenge_and_initial_request';
   const posted=page.waitForResponse(response=>response.url()===siteOrigin+'/api/dream' &&

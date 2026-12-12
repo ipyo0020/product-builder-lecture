@@ -18,7 +18,7 @@ export {analytics};
 
 const locales = {ko,en};
 const supported = value => Object.hasOwn(locales,value) && settings.enabledLanguages[value];
-let country, live = false, liveReports = false, lotteryId;
+let storyChoices=false, country, live = false, liveReports = false, lotteryId;
 const draws = new Map();
 const drawHistory = new Map();
 const filters = {game:'lotto645',tier:'',sort:'latest',page:0};
@@ -135,6 +135,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const regionalGame=settings.countryGames[country];
     if (lotteryId==null && enabled(regionalGame)) lotteryId=regionalGame;
     if (live && !development) flags.lottery = true;
+    storyChoices=info.storyChoices===true;
     liveReports = info.dreamReports === true;
     if (liveReports) {
       flags.interpretation = true;
@@ -784,12 +785,12 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
+  return {storyChoices:()=>storyChoices,dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
     initial: async (input,onRequest=()=>{})=>{
       const game=flags.lucky ? (enabled(input.game)?input.game:readingGame()) : null;
       if (liveReports) {
         const {report,hall,record}=await requestDream({
-          request_type:'initial',dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
+          request_type:'initial',story_notice:storyChoices?'text-v1':undefined,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
         },onRequest);
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,

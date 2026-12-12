@@ -364,11 +364,11 @@ test('unavailable reading totals do not affect results or the duplicate guard',a
   assert.equal(duplicate.status,409);
 });
 
-test('the integrated rollout archives and compares free entries for all three games without unrelated guides',async t=>{
+for (const enabled of [false,true]) test('single match text publication '+enabled+' for all three games',async t=>{
   const {sqlite,env}=hallEnvironment();
   t.after(()=>sqlite.close());
   t.mock.method(console,'log',()=>{});
-  for(const migration of ['0005_service_readings','0006_service_hall','0007_lottery_sync','0008_hall_retention','0009_hall_anonymous_publication']){
+  for(const migration of ['0005_service_readings','0006_service_hall','0007_lottery_sync','0008_hall_retention','0009_hall_anonymous_publication','0011_hall_story_choices']){
     sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
   }
   Object.assign(env,{HALL_RETENTION_CAPTURE:'true',HALL_ANONYMOUS_PUBLICATION:'true'});
@@ -377,18 +377,30 @@ test('the integrated rollout archives and compares free entries for all three ga
   const {readHallStats,syncServiceHallDraws}=await import('../server/stats-hall.js');
   const {compareUsIssuances,hallRetentionStatus}=await import('../server/hall-retention.js');
   const combinations={};
+  if (enabled) env.HALL_STORY_APPROVAL='text-v1';
+  const {reconcileChoices}=await import('../server/hall-choices.js');
+  const {onRequestPost:manage}=await import('../functions/api/hall/manage.js');
+  const codes={};
+  const choose=(code,action='accept-story')=>manage({env,request:new Request(host+'/api/hall/manage',{
+    method:'POST',headers:{Origin:host},body:JSON.stringify({code,action,notice:'text-v1'})
+  })});
 
   for (const game of ['lotto645','powerball','mega']) {
     const {cookie}=await browser(env);
     const source='I walked by the quiet ocean.';
-    const issued=await dreamResponse(context({...input,dream:source,game,hall_notice:'anonymous-hall-v3',hall_public_consent:game!=='mega'},host,env,cookie),
+    const issued=await dreamResponse(context({...input,dream:source,game,story_notice:'text-v1',hall_notice:'anonymous-hall-v3',hall_public_consent:game!=='mega'},host,env,cookie),
       async(_url,{body})=>{
         const schema=JSON.parse(body).text.format.schema;
-        assert.ok(!schema.required.some(k=>k.startsWith('public_')));
+        assert.equal(schema.required.includes('public_safety'),enabled);
+        if (enabled) return Response.json(envelope({...sample,public_safety:'safe',
+          public_dream_title:'A walk by the ocean',public_dream_keywords:['ocean','quiet','walk'],
+          public_dream_summary:'A walk by the quiet ocean.',public_interpretation_summary:'A theme of change.'}));
         return Response.json(envelope(sample));
       });
     assert.equal(issued.status,200);
     const {report,record,generalGuide}=await issued.json();
+    codes[game]=record.management;
+    assert.equal(record.story,undefined);
     assert.equal(generalGuide,undefined);
     assert.ok(record.management && record.round>0);
     assert.ok(!Object.keys(report).some(field=>field.startsWith('public_')));
@@ -423,6 +435,8 @@ test('the integrated rollout archives and compares free entries for all three ga
     return Response.json([{draw_date:date+'T00:00:00',
       winning_numbers:(game==='powerball'?[...numbers,...special]:numbers).join(' '),mega_ball:String(special[0])}]);
   };
+  await reconcileChoices(env);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_story_choices WHERE published IS NOT NULL').get().n,0);
   await syncKorea(env.HALL_DB,comparisonTime,official);
   await syncServiceHallDraws(env.HALL_DB,comparisonTime,official);
   await compareUsIssuances(env.HALL_DB,comparisonTime);
@@ -448,6 +462,35 @@ test('the integrated rollout archives and compares free entries for all three ga
   assert.equal(preview.queue.reduce((total,row)=>total+row.scheduled,0),3);
   assert.equal(preview.log.length,0);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_private_payloads').get().total,3);
+
+  if (enabled) {
+    const page=async game=>(await viewHall({env,request:new Request(host+'/api/hall?game='+game+'&lang=en')})).json();
+    await reconcileChoices(env);
+    await reconcileChoices(env);
+    for (const game of Object.keys(codes)) {
+      const records=(await page(game)).records;
+      assert.equal(records.length,1);
+      assert.ok(records.every(row=>row.summary));
+      const item=records[0];
+      assert.deepEqual(item.summary.keywords,['ocean','quiet','walk']);
+      const koreanPage=await (await viewHall({env,request:new Request(host+'/api/hall?game='+game+'&lang=ko')})).json();
+      assert.match(koreanPage.records[0].summary.title,/바다/);
+      assert.match(item.summary.interpretation,/change/);
+      assert.deepEqual(Object.keys(item.summary),['title','keywords','content','interpretation']);
+      const stored=sqlite.prepare('SELECT summary_en FROM hall_story_choices WHERE game=?').get(game);
+      assert.deepEqual(item.summary,JSON.parse(stored.summary_en));
+      sqlite.prepare("UPDATE hall_story_choices SET summary_en='secret' WHERE game=?").run(game);
+      assert.equal((await page(game)).records[0].summary,null);
+      sqlite.prepare('UPDATE hall_story_choices SET summary_en=? WHERE game=?').run(stored.summary_en,game);
+      assert.doesNotMatch(JSON.stringify(item),/I walked|owner_key|management/);
+      delete env.HALL_STORY_APPROVAL;
+      assert.equal((await page(game)).records[0].summary,null);
+      env.HALL_STORY_APPROVAL='text-v1';
+      assert.equal((await choose(codes[game],'withdraw')).status,200);
+      assert.equal((await page(game)).records[0].summary,null);
+      assert.equal((await choose(codes[game])).status,400);
+    }
+  } else assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_story_choices').get().n,0);
 });
 
 test('Pickle browser login grants only initial dream readings and can be revoked', async t=>{
@@ -565,4 +608,51 @@ test('Pickle browser login grants only initial dream readings and can be revoked
   assert.equal(await getPickleSession(rotatedRequest,env),null);
   assert.equal(await getPickleSession(contextRequest,env),null);
   assert.equal((await securedDreamResponse({env,request:request(input)},unexpected,unexpected)).status,403);
+});
+
+test('old clients, unsafe readings, unmatched drafts and expired choices cannot publish',async t=>{
+  const {sqlite,env}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  t.mock.method(console,'log',()=>{});
+  for (const name of ['0005_service_readings','0006_service_hall','0008_hall_retention','0011_hall_story_choices']) {
+    sqlite.exec(readFileSync(new URL('../migrations/'+name+'.sql',import.meta.url),'utf8'));
+  }
+  const {reconcileChoices}=await import('../server/hall-choices.js');
+  const {onRequestPost:manage}=await import('../functions/api/hall/manage.js');
+  env.HALL_STORY_APPROVAL='text-v1';
+  const count=()=>sqlite.prepare('SELECT COUNT(*) AS n FROM hall_story_choices').get().n;
+  for (const mode of ['old','unsafe','expire','withdraw','pending']) {
+    const {cookie}=await browser(env);
+    const issue=await dreamResponse(context({...input,game:'lotto645',
+      dream:'I walked by the quiet ocean.'+(mode==='unsafe'?' My phone 01234':''),
+      story_notice:mode==='old'?undefined:'text-v1'},host,env,cookie),async(url,{body})=>{
+        const proposed=JSON.parse(body).text.format.schema.required.includes('public_safety');
+        assert.equal(proposed,mode!=='old');
+        return Response.json(envelope(proposed?{...sample,public_safety:'safe',public_dream_title:'Ocean walk',
+          public_dream_keywords:['ocean','walk','quiet'],public_dream_summary:'A quiet ocean walk.',
+          public_interpretation_summary:'A theme of change.'}:sample));
+      });
+    assert.equal(issue.status,200);
+    const {record}=await issue.json();
+    const act=action=>manage({env,request:new Request(host+'/api/hall/manage',{method:'POST',
+      headers:{Origin:host},body:JSON.stringify({code:record.management,action,notice:'text-v1'})})});
+    if (mode==='old'||mode==='unsafe') {
+      assert.equal(record.story,undefined);
+      assert.equal((await act('accept-story')).status,400);
+    } else {
+      assert.equal(count(),1);
+      const saved=sqlite.prepare('SELECT summary_en,summary_ko FROM hall_story_choices').get();
+      assert.match(JSON.parse(saved.summary_en).content,/quiet ocean/);
+      assert.match(JSON.parse(saved.summary_ko).title,/바다/);
+      assert.doesNotMatch(JSON.stringify(saved),/I walked by|The quiet shore/);
+      if (mode==='withdraw') assert.equal((await act('delete')).status,200);
+      if (mode==='pending') {
+
+        await reconcileChoices(env);
+        assert.equal(sqlite.prepare('SELECT published FROM hall_story_choices').get().published,null);
+      }
+      await reconcileChoices(env,Date.now()+15*86400000);
+    }
+    assert.equal(count(),0);
+  }
 });

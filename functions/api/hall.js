@@ -1,3 +1,4 @@
+import {addStories,choicesEnabled} from '../../server/hall-choices.js';
 import {configured,ready} from '../../server/hall.js';
 import {readHallStats,usHallComparisons} from '../../server/stats-hall.js';
 import {games} from '../../app/lottery.js';
@@ -89,6 +90,7 @@ export async function onRequestGet({request,env}) {
     const publicationEnabled=env.HALL_ANONYMOUS_PUBLICATION!=='false';
     const language=query.get('lang')==='ko'?'ko':'en';
     const summaries=publicationEnabled ? await published(db,results,language,game) : new Map();
+    if (choicesEnabled(env)) await addStories(db,results,game,language,summaries);
     const hasPublishedStories=publicationEnabled && (summaries.size>0 || await hasPublishedStory(db,game));
     return json({game,active:Boolean(await ready(env)),stats,hasPublishedStories,hasMore:rows.results.length>20,
       latest:latest ? {...latest,numbers:JSON.parse(latest.numbers)} : null,

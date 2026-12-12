@@ -2,7 +2,7 @@ import {renderCard} from './hall-card.js';
 
 export const hallNoticeVersion='anonymous-hall-v3';
 
-async function ownerKey(receiptId) {
+export async function ownerKey(receiptId) {
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(receiptId));
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }

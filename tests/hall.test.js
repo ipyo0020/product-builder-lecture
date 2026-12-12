@@ -239,3 +239,33 @@ test('bilingual guides require a verified public summary and ignore stale unrela
     assert.doesNotMatch(html,/sensitive text|unpublished|secret|undefined/);
   }
 });
+
+test('one verified match renders only the four text fields beneath the numbers',async()=>{
+  const {deriveCard,renderSummary}=await import('../server/hall-card.js');
+  const {hallView}=await import('../app/hall.js');
+  const {games}=await import('../app/lottery.js');
+  const dream='커다란 황금빛 뱀을 만나는 꿈.';
+  const report={status:'ok',locale:'ko',summary:'전통적인 해몽에서 풍요와 새로운 기회를 뜻해요.'};
+  const proposal={public_safety:'safe',public_dream_title:'황금빛 뱀을 만나는 꿈',
+    public_dream_keywords:['뱀','황금빛','커다란','만남'],public_dream_summary:'커다란 황금빛 뱀을 만났어요.',
+    public_interpretation_summary:'풍요와 기회를 상징합니다.'};
+  const code=deriveCard(dream,report,proposal);
+  assert.equal(deriveCard(dream,{...report,summary:'휴식을 뜻해요.'},proposal),null);
+  for (const language of ['ko','en']) {
+    const summary=renderSummary(code,language);
+    const copy=(await import('../app/locales/'+language+'.js')).default;
+    if (language==='ko') {
+      assert.equal(summary.title,'황금빛 뱀을 만나는 꿈');
+      assert.match(summary.content,/커다란 황금빛 뱀을 만나는/);
+      assert.match(summary.interpretation,/기회.*풍요/);
+    }
+    const html=hallView({language,official:'',statistics:'',copy:key=>copy[key],esc:String,game:'lotto645',games,
+      data:{records:[{round:1254,tier:5,matched:[1,2,3],winning:[1,2,3,4,5,6],bonus:7,
+        summary,reference:'hidden-ref',nickname:'hidden-name',management:'hidden-key'}]},
+      filters:{page:0,tier:'',sort:'latest'},panel:(_,body)=>body,button:()=>'',balls:()=>'draw-numbers'});
+    assert.ok(html.indexOf(summary.title)>html.indexOf('draw-numbers'));
+    for (const field of [...summary.keywords,summary.content,summary.interpretation]) assert.ok(html.includes(field));
+    assert.doesNotMatch(html,/hidden-ref|hidden-name|hidden-key|data-guide=|<canvas|data-share/);
+    assert.ok(!html.includes(dream) && !html.includes(report.summary));
+  }
+});

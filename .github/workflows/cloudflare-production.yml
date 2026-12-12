@@ -109,18 +109,22 @@ jobs:
           fi
           curl --fail --silent --show-error --retry 3 \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mongmong-hall-sync/settings" |
-            jq -e '.success == true and (.result.bindings | type == "array") and
-              all(.result.bindings[]; .name != "HALL_RETENTION_CLEANUP" or (.type == "plain_text" and .text == "false"))' >/dev/null || {
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mongmong-hall-sync/settings" > "$RUNNER_TEMP/worker-settings.json"
+          if git log -1 --format=%B | grep -Fq '[hall-text-disabled]'; then
+            jq -e '.result.deployment_configs.production.env_vars.HALL_STORY_APPROVAL == null' "$project_response" >/dev/null
+            jq -e 'all(.result.bindings[]; .name != "HALL_STORY_APPROVAL")' "$RUNNER_TEMP/worker-settings.json" >/dev/null
+            echo "HALL_STORY_APPROVAL absent on Pages and Worker"
+          fi
+          jq -e '.success == true and (.result.bindings | type == "array") and
+              all(.result.bindings[]; .name != "HALL_RETENTION_CLEANUP" or (.type == "plain_text" and .text == "false"))' "$RUNNER_TEMP/worker-settings.json" >/dev/null || {
                 echo "::error::Confirm the existing Worker has automatic cleanup turned off before deploying this release."
                 exit 1
               }
           npx --no-install wrangler d1 execute mongmong-production --env production --remote --json \
             --command 'SELECT name FROM d1_migrations' > "$RUNNER_TEMP/mongmong-migrations.json"
-          npx --no-install wrangler d1 time-travel info mongmong-production --env production --json \
-            > "$RUNNER_TEMP/mongmong-d1-preflight.json"
-          bookmark=$(jq -er '.bookmark | strings | select(length > 0)' "$RUNNER_TEMP/mongmong-d1-preflight.json")
-          printf 'D1 preflight recovery bookmark: `%s`\n' "$bookmark" >> "$GITHUB_STEP_SUMMARY"
+          npx --no-install wrangler d1 execute mongmong-production --env production --remote --json \
+            --command "SELECT (SELECT COUNT(*) FROM hall_story_choices) AS summaries, (SELECT COUNT(*) FROM hall_story_choices WHERE published IS NOT NULL) AS published, (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ('hall_choice_expiry','hall_choice_pending')) AS summary_indexes, (SELECT COUNT(*) FROM hall_entries WHERE revealed_at <= '2026-12-12T15:35:08.000Z') AS previous_lotto_entries, (SELECT COUNT(*) FROM hall_matches) AS lotto_matches" \
+            | jq -ec '.[0].results[0]'
           node --input-type=module <<'JS'
           import {readdirSync,readFileSync} from 'node:fs';
           const result=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/mongmong-migrations.json','utf8'));
@@ -129,7 +133,6 @@ jobs:
           }
           const applied=new Set(result[0].results.map(row=>row.name));
           const pending=readdirSync('migrations').filter(name=>name.endsWith('.sql') && !applied.has(name));
-          if (pending.length) console.log('Pending production migrations: '+pending.join(', '));
           if (pending.length) throw new Error('Approved D1 migrations must be applied separately: '+pending.join(', '));
           JS
 
@@ -242,7 +245,7 @@ jobs:
       - name: Verify automatic free numbers are active
         run: |
           curl --fail --silent --show-error --retry 3 --max-time 15 https://mongmongai.com/api/context |
-            jq -e 'select(.dreamReports == true and .dreamLucky == true) | {dreamReports, dreamLucky}'
+            jq -e 'select(.dreamReports == true and .dreamLucky == true) | {dreamReports, dreamLucky, storyChoices}'
 
       - name: Audit Hall production data and scheduled runs
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit-hall]')

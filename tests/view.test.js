@@ -235,6 +235,9 @@ for(const [language,advice,disclaimer] of [
         scenario_interpretations:[],daily_message:'Take a quiet moment.',disclaimer:'An upstream disclaimer'
       }});
     },language);
+    const home=node("#content").innerHTML;
+    assert.ok(home.includes(`href="/${language}/privacy/"`));
+    assert.match(home,language==="ko"?/해몽을 위해 몽몽AI에 전송돼요/:/sent to Mongmong AI for interpretation/);
     await dispatch('input',{id:'dream',value:'A dream under the moon'});
     await dispatch('submit',{id:'dream-form',querySelector:node});
     const content=node('#content').innerHTML;
@@ -274,4 +277,24 @@ test('Android prompt runs in the install click and hides after appinstalled',asy
   assert.equal(shown,1);
   await dispatch('window:appinstalled');
   assert.equal(install.hidden,true);
+});
+
+
+for (const language of ['ko','en']) test(language+' automatic publication notice without an extra selection',async()=>{
+  let version;
+  const {node,dispatch}=await setupView(async(path,options)=>{
+    if (path==='/api/context') return Response.json({country:'US',dreamReports:true,dreamLucky:true,storyChoices:true});
+    assert.equal(path,'/api/dream');
+    version=JSON.parse(options.body).story_notice;
+    return Response.json({report:{status:'ok',title:'Reading',locale:language,summary:'Summary',symbols:[],
+      life_areas:[],scenario_interpretations:[],lucky_numbers:{status:'complete',game:'lotto645',
+        main_numbers:[1,2,3,4,5,6],special_numbers:[],explanations:[]}}});
+  },language);
+  const html=()=>node('#content').innerHTML;
+  assert.match(html(),language==='ko'?/자동으로 공개돼요/:/automatically published/);
+  assert.doesNotMatch(html(),/accept-story|type="checkbox"/);
+  await dispatch('input',{id:'dream',value:'A walk by the quiet ocean'});
+  await dispatch('submit',{id:'dream-form',querySelector:node});
+  assert.equal(version,'text-v1');
+  assert.doesNotMatch(html(),/accept-story/);
 });
