@@ -147,7 +147,7 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
       }))
     }});
   },'ko');
-  assert.match(node('#content').innerHTML,/🌙 꿈과 선택한 감정은 해몽을 위해 OpenAI에 전송돼요\./);
+  assert.match(node('#content').innerHTML,/꿈과 선택한 감정은 해몽을 위해 몽몽AI에 전송돼요\./);
   const submit=()=>dispatch('submit',{id:'dream-form',querySelector:node});
   await dispatch('input',{id:'dream',value:first});
   const pending=submit();
