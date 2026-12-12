@@ -287,7 +287,10 @@ for (const language of ['ko','en']) test(language+' automatic publication notice
   const {node,dispatch}=await setupView(async(path,options)=>{
     if (path==='/api/context') return Response.json({country:'US',dreamReports:true,dreamLucky:true,storyChoices:true});
     assert.equal(path,'/api/dream');
-    version=JSON.parse(options.body).story_notice;
+    const body=JSON.parse(options.body);
+    assert.equal(body.request_type,'initial');
+    assert.equal(body.locale,language);
+    version=body.story_notice;
     return Response.json({report:{status:'ok',title:'Reading',locale:language,summary:'Summary',symbols:[],
       life_areas:[],scenario_interpretations:[],lucky_numbers:{status:'complete',game:'lotto645',
         main_numbers:[1,2,3,4,5,6],special_numbers:[],explanations:[]}}});

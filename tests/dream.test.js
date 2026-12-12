@@ -656,3 +656,190 @@ test('old clients, unsafe readings, unmatched drafts and expired choices cannot 
     assert.equal(count(),0);
   }
 });
+
+// Synthetic initial responses. Each test gets a new SQLite DB and no outbound network.
+const ordinaryDreams=[
+  ['친구와 해변에서 푸른 바다를 봤어요.', '푸른 바다를 해변에서 바라봤어요.', ['바다','푸른','해변','관찰'],'평온'],
+  ['가족과 함께 정원에서 하얀 나비를 만났어요.', '정원에서 하얀 나비를 만났어요.', ['나비','정원','하얀','만남'],'변화'],
+  ['엄마와 산길에서 강아지를 만났어요.', '산길에서 강아지를 만났어요.', ['강아지','산길','만남'],'안정'],
+  ['아빠와 함께 숲에서 걸었어요.', '숲에서 산책하는 장면이에요.', ['숲','산책'],'휴식'],
+  ['친구가 없었지만 황금빛 뱀이 나타났어요.', '황금빛 뱀이 등장했어요.', ['뱀','황금빛','등장'],'기회'],
+  ['커다란 호랑이를 봤는데 무섭지 않았어요.', '커다란 호랑이를 보았어요.', ['호랑이','커다란','관찰'],'용기'],
+  ['비가 오지 않았어요. 하늘을 날았어요.', '하늘을 나는 비행 장면이에요.', ['하늘','비행'],'자유'],
+  ['검은 고양이는 없었고 하얀 강아지가 나타났어요.', '하얀 강아지의 등장.', ['강아지','하얀','등장'],'희망'],
+  ['황금빛 돼지를 만났어요.', '황금빛 돼지와의 만남.', ['돼지','황금빛','만남'],'풍요'],
+  ['호수에서 물고기를 봤어요.', '호수에서 물고기를 관찰했어요.', ['물고기','호수','관찰'],'성장'],
+  ['밤에 빛나는 별을 바라봤어요.', '밤에 빛나는 별을 관찰했어요.', ['별','밤','빛나는','관찰'],'희망'],
+  ['아침에 정원에서 꽃을 봤어요.', '정원에서 아침에 꽃을 보았어요.', ['꽃','아침','정원','관찰'],'새로운 시작'],
+  ['산길에서 폭포를 만났어요.', '산길에서 폭포를 만났어요.', ['폭포','산길','만남'],'회복'],
+  ['파도가 없었어요. 맑은 강물에서 헤엄쳤어요.', '맑은 강물에서 수영했어요.', ['강물','맑은','수영'],'감정'],
+  ['밤에 커다란 달이 나타났어요.', '커다란 달이 밤에 등장했어요.', ['달','밤','커다란','등장'],'평온'],
+  ['가족과 아침에 무지개를 봤어요.', '아침에 무지개를 봤어요.', ['무지개','아침','관찰'],'행운'],
+  ['I walked with a friend by the quiet ocean.', 'A quiet ocean walk.', ['ocean','quiet','walk'],'rest'],
+  ['My family saw a white cat in the garden.', 'A white cat in a garden.', ['cat','white','garden'],'calm'],
+  ['I did not see a tiger, but I met a golden snake.', 'An encounter with a golden snake.', ['snake','golden','encounter'],'change'],
+  ['지갑을 길에서 잃어버렸어요.', '길에서 지갑을 잃어버렸어요.', ['지갑','길','분실'],'변화']
+];
+
+async function isolatedSummary(t,fixture,options={}) {
+  const [dream,scene,keywords,theme]=fixture;
+  const locale=/^[a-z]/i.test(dream)?'en':'ko';
+  const {sqlite,env}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  const logs=t.mock.method(console,'info',()=>{});
+  t.mock.method(console,'log',()=>{});
+  t.mock.method(console,'warn',()=>{});
+  for (const migration of ['0005_service_readings','0006_service_hall','0008_hall_retention','0011_hall_story_choices']) {
+    sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
+  }
+  if (options.fail) sqlite.exec("CREATE TRIGGER reject_test BEFORE INSERT ON hall_story_choices BEGIN SELECT RAISE(ABORT,'private db failure'); END;");
+  Object.assign(env,{HALL_STORY_APPROVAL:'text-v1',HALL_ANONYMOUS_PUBLICATION:'true'});
+  const {cookie}=await browser(env);
+  const ctx=await readContext({request:new Request(host+'/api/context',{headers:{Cookie:cookie}}),env});
+  assert.equal((await ctx.json()).storyChoices,true);
+  const game=options.game??'lotto645';
+  const {notice='text-v1'}=options;
+  let calls=0;
+  const response=await dreamResponse(context({request_type:'initial',locale,dream_text:dream,game,story_notice:notice},host,env,cookie),
+    async(_,request)=>{
+      calls++;
+      const body=JSON.parse(request.body);
+      assert.equal(body.text.format.schema.required.includes('public_safety'),notice==='text-v1');
+      const reading=locale==='ko'?'이 꿈의 주제는 '+theme+'입니다.'+(options.disclaimer?' 미래 예측은 아닙니다.':''):
+        'The reading explores '+theme+'.'+(options.disclaimer?' This is not a prediction.':'');
+      const report={...sample,locale,title:'Private reading',summary:reading,traditional_interpretation:'',
+        interpretation:'',psychological_interpretation:'',symbols:[]};
+      if (notice==='text-v1') Object.assign(report,{public_safety:'safe',public_dream_title:keywords.join(' '),
+        public_dream_keywords:keywords,public_dream_summary:scene,
+        public_interpretation_summary:locale==='ko'?theme+'의 가능성이 있어요.':'This suggests '+theme+'.'});
+      return Response.json(envelope({...report,...options.override}));
+    });
+  assert.equal(calls,1);
+  const diagnostic=logs.mock.calls.map(c=>JSON.parse(c.arguments[0])).find(d=>d.component==='hall_summary');
+  assert.deepEqual(Object.keys(diagnostic).sort(),['component','event','notice','reason','traceId']);
+  assert.match(diagnostic.traceId,/^[a-f0-9-]{36}$/);
+  assert.equal(JSON.stringify(diagnostic).includes(dream),false);
+  const ledger=game==='lotto645'?'hall_entries':'service_hall_us_issuances';
+  const rows=sqlite.prepare(`SELECT e.numbers,e.round,s.* FROM ${ledger} e
+    LEFT JOIN hall_story_choices s ON s.entry_id=e.id AND s.game=e.game`).all();
+  if (options.fail) {
+    assert.equal(response.status,503);
+    assert.equal(rows.length,0);
+    assert.equal(diagnostic.event,'failed');
+    return diagnostic.reason;
+  }
+  assert.equal(response.status,200);
+  assert.equal(rows.length,1);
+  const [row]=rows;
+  const {record,report}=await response.json();
+  assert.equal(row.round,record.round);
+  assert.deepEqual(JSON.parse(row.numbers),report.lucky_numbers.main_numbers);
+  assert.equal(row.published,null);
+  if (row.entry_id) {
+    assert.equal(diagnostic.event,'stored');
+    assert.equal(row.notice,'text-v1');
+    for (const value of [row.summary_ko,row.summary_en]) {
+      const summary=JSON.parse(value);
+      assert.ok(summary.title && summary.content && summary.interpretation && summary.keywords.length>=2);
+      assert.doesNotMatch(value,/김예시|예시전자|가상로|010|@|example|Private reading|management/i);
+      if (!options.roles) assert.doesNotMatch(value,/친구|가족|엄마|아빠|friend|family/i);
+    }
+    const local=JSON.parse(row['summary_'+locale]);
+    assert.ok(local.interpretation.includes(theme));
+    if (options.exact) assert.deepEqual(local.keywords.slice().sort(),keywords.slice().sort());
+    assert.ok(local.keywords.includes(keywords[0]));
+    assert.ok(local.keywords.every(k=>keywords.includes(k)));
+  } else {
+    assert.equal(diagnostic.event,'excluded');
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_story_choices').get().n,0);
+  }
+  return diagnostic.reason;
+}
+
+for (const [i,fixture] of ordinaryDreams.entries()) {
+  const expected=fixture[4]??'inserted';
+  test('isolated summary '+(i+1)+' '+expected,async t=>{
+    const game=['lotto645','powerball','mega'][i%3];
+    assert.equal(await isolatedSummary(t,fixture,{game,disclaimer:i%2===0}),expected);
+  });
+}
+
+for (const [label,expected,options] of [
+  ['stale notice','notice_unsupported',{notice:'old-client'}],
+  ['model veto','model_withheld',{override:{public_safety:'withhold'}}],
+  ['negated reading','no_supported_theme',{override:{summary:'평온을 의미하지 않아요.'}}],
+  ['sensitive separate clause','safety_filter',{override:{interpretation:'병원에서 치료를 받았어요.'}}],
+  ['private event','safety_filter',{override:{public_dream_summary:'친구와의 절교'}}],
+  ['DB rollback','issuance_transaction',{fail:true}]
+]) test('summary diagnostic '+label,async t=>assert.equal(await isolatedSummary(t,ordinaryDreams[0],options),expected));
+
+test('only affirmative evidence for the same scene can be published',async()=>{
+  const {evaluateCard,renderSummary}=await import('../server/hall-card.js');
+  const proposal={public_safety:'safe',public_dream_title:'하얀 강아지',public_dream_keywords:['강아지','하얀','관찰'],
+    public_dream_summary:'하얀 강아지를 보았어요.',public_interpretation_summary:'안정과 행운을 상징해요.'};
+  const read=dream=>evaluateCard(dream,{status:'ok',locale:'ko',summary:'행운을 뜻하지 않아요. 안정과 연결됩니다.'},proposal);
+  assert.equal(read('하얀 강아지를 보지 않았어요.').card,null);
+  assert.equal(read('하얀 강아지가 없었어요. 고양이를 봤어요.').card,null);
+  assert.equal(read('하얀 나비를 봤어요. 강아지 꿈.').card,null);
+  assert.equal(read('연락처 01012345678. 하얀 강아지를 봤어요.').reason,'eligible');
+  const saved=read('무섭지 않았어요. '.repeat(45)+'친구와 하얀 강아지를 봤어요.');
+  assert.equal(saved.reason,'eligible');
+  const text=renderSummary(saved.card,'ko');
+  assert.match(text.interpretation,/안정/);
+  assert.doesNotMatch(JSON.stringify(text),/친구|행운|무섭/);
+});
+
+// Synthetic readings: dictionary labels provide test subjects, never interpretations.
+const dictionaryScenes=[
+  ['지갑','지갑을 잃어버렸어요.','분실','변화'],
+  ['돈','돈을 주웠어요.','줍기','풍요'],
+  ['이빨','이빨이 빠졌어요.','빠짐','불안'],
+  ['신발','신발을 신었어요.','착용','변화'],
+  ['반지','반지를 찾았어요.','발견','기회'],
+  ['거울','거울을 봤어요.','관찰','자신감'],
+  ['엘리베이터','엘리베이터를 탔어요.','탑승','성장'],
+  ['열쇠','열쇠를 주웠어요.','줍기','선택'],
+  ['자동차','자동차를 탔어요.','탑승','변화'],
+  ['비행기','비행기를 탔어요.','탑승','자유'],
+  ['우산','우산을 찾았어요.','발견','안정'],
+  ['가방','가방을 잃었어요.','분실','불안'],
+  ['문','문을 열었어요.','열기','가능성'],
+  ['자전거','자전거를 탔어요.','탑승','균형'],
+  ['토끼','토끼를 만났어요.','만남','희망'],
+  ['고래','고래를 봤어요.','관찰','평온'],
+  ['돌고래','돌고래가 나타났어요.','등장','자유'],
+  ['코끼리','코끼리를 만났어요.','만남','용기'],
+  ['고양이','고양이를 봤어요.','관찰','안정'],
+  ['나비','나비가 나타났어요.','등장','성장'],
+  ['무지개','무지개를 봤어요.','관찰','희망'],
+  ['바다','바다에서 헤엄쳤어요.','수영','자유'],
+  ['기차','I boarded a train.','riding','change','train'],
+  ['거울','I saw a mirror.','watching','confidence','mirror'],
+  ['신발','I wore shoes.','wearing','stability','shoes'],
+  ['이빨','My tooth fell out.','falling out','anxiety','teeth'],
+  ['뱀','I met a snake.','encounter','change','snake'],
+  ['강아지','I saw a dog.','watching','hope','dog']
+];
+for (const [i,[name,scene,action,theme,label=name]] of dictionaryScenes.entries()) {
+  test('dictionary storage '+i+' '+name,async t=>{
+    const {symbols}=await import('../app/locales/symbol-data.js');
+    assert.ok(symbols.some(s=>s.name===(name==='이빨'?'이빨이 빠지는 꿈':name)));
+    const fixture=[scene,scene,[label,action],theme];
+    assert.equal(await isolatedSummary(t,fixture,{exact:true,game:['lotto645','mega','powerball'][i%3]}),'inserted');
+  });
+}
+for (const [label,dream,scene,keys,expected='inserted'] of [
+  ['name','친구 김예시와 지갑을 찾았어요.','친구와 지갑을 찾았어요.',['지갑','친구','발견']],
+  ['employer','예시전자 회사에서 직장 동료와 돈을 주웠어요.','회사에서 직장 동료와 돈을 주웠어요.',['돈','회사','직장 동료','줍기']],
+  ['address','주소 가상로 123. 연인과 거울을 봤어요.','연인과 거울을 봤어요.',['거울','연인','관찰']],
+  ['phone','연락처 010-1234-5678. 가족과 기차를 탔어요.','가족과 기차를 탔어요.',['기차','가족','탑승']],
+  ['unlisted lantern','풍등 옆에서 친구와 걸었어요.','친구와 걸었어요.',['친구','산책']],
+  ['unlisted pinwheel','바람개비 옆 정원에서 춤을 추었어요.','정원에서 춤을 추었어요.',['정원','춤']],
+  ['unverified object','풍등을 봤어요.','풍등을 봤어요.',['풍등','관찰'],'no_supported_symbol'],
+  ['private context','연락처 010-1234-5678. 병원에서 지갑을 찾았어요.','지갑을 찾았어요.',['지갑','발견'],'safety_filter'],
+  ['identifying proposal','지갑을 찾았어요.','01012345678 지갑을 찾았어요.',['지갑','발견'],'safety_filter'],
+  ['unrelated theme','신발을 신었어요.','신발을 신었어요.',['신발','착용'],'no_supported_theme']
+]) test('projection '+label,async t=>{
+  const override=expected==='no_supported_theme'?{summary:'휴식을 뜻해요.'}:{};
+  assert.equal(await isolatedSummary(t,[dream,scene,keys,'변화'],{roles:true,exact:true,override}),expected);
+});

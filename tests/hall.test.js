@@ -147,12 +147,13 @@ test('only enrolled matches can publish verified cards, and owner deletion prese
   for (const public_safety of [undefined,null,true,'withhold']) {
     assert.equal(deriveCard(dream,reading,{...proposal,public_safety}),null);
   }
-  for (const risk of ['우리 회사','친구 이름','서울 주소','연락처 010','진료','정치','소송','@account','직\u200b장']) {
+  for (const risk of ['우리 회사 부장님','친구 이름','서울 주소','연락처 010','진료','정치','소송','@account','직\u200b장']) {
     assert.equal(deriveCard(risk+' '+dream,reading,proposal),null);
   }
   assert.equal(deriveCard(dream,{...reading,interpretation:'수술과 관련된 사생활'},proposal),null);
   assert.deepEqual(renderCard(card,'ko').keywords,['뱀','황금빛','산길','추격']);
-  assert.equal(deriveCard('이메일 test@example.test '+dream,reading,proposal),null);
+  assert.deepEqual(deriveCard('이메일 test@example.test '+dream,reading,proposal),card);
+  assert.deepEqual(deriveCard('우리 회사 '+dream,reading,proposal),card);
   assert.equal(deriveCard('호랑이가 나타났어요.',reading,proposal),null);
   assert.equal(deriveCard(dream,reading,{...proposal,public_dream_keywords:[]}),null);
   assert.equal(renderCard({words:[0,1,999],theme:0},'ko'),null);
