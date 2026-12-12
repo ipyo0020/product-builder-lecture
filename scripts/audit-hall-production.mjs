@@ -82,13 +82,26 @@ async function publicJson(path) {
 }
 // Inspect the actual custom-domain edge, not just the build output. Never log HTML or API data.
 const expectedRelease=JSON.parse(readFileSync('dist/version.json','utf8')).release;
-const edge=await Promise.all(['/ko/','/en/','/sw.js','/version.json','/app/install.js?v='+expectedRelease,'/api/context'].map(async path=>{
-  const response=await fetch(site+path,{cache:'no-store',signal:AbortSignal.timeout(15000)});
-  const body=await response.text();
-  return {path,status:response.status,cache:response.headers.get('cache-control'),edge:response.headers.get('cf-cache-status'),
-    current:path==='/api/context'?response.ok:body.includes(expectedRelease)};
-}));
-console.log('PWA_EDGE_CHECK',JSON.stringify({expectedRelease,edge}));
+const paths=['/ko/','/en/','/sw.js','/version.json','/app/install.js?v='+expectedRelease,'/api/context'];
+async function probe(path) {
+  try {
+    const response=await fetch(site+path,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    const body=await response.text();
+    const shell=path==='/ko/' || path==='/en/';
+    const current=response.ok && (path==='/api/context' || body.includes(expectedRelease)) &&
+      (!shell || (body.includes('id="hall-registration"') && !body.includes('name="hall-public-consent"')));
+    return {path,status:response.status,cache:response.headers.get('cache-control'),edge:response.headers.get('cf-cache-status'),current};
+  } catch { return {path,status:0,current:false}; }
+}
+// The first requests after Pages switches deployments can reach different edge revisions.
+let edge;
+for (const pause of [0,5000,10000,20000,30000,45000]) {
+  if (pause) await delay(pause);
+  edge=await Promise.all(paths.map(probe));
+  console.log('PWA_EDGE_CHECK',JSON.stringify({expectedRelease,edge}));
+  if (edge.every(result=>result.current)) break;
+}
+if (!edge.every(result=>result.current)) throw Error('Custom domain did not converge on release '+expectedRelease);
 const service=await publicJson('/api/stats');
 const expected=await readHallStats(auditDb);
 const context=await publicJson('/api/context');
