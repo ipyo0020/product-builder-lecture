@@ -50,9 +50,12 @@ jobs:
           const [query]=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/mongmong-migrations-before.json','utf8'));
           if (!query?.success || !Array.isArray(query.results)) throw new Error('Invalid migration history');
           const applied=new Set(query.results.map(row=>row.name));
-          const allowed=new Set(['0007_lottery_sync.sql','0008_hall_retention.sql','0009_hall_anonymous_publication.sql','0010_dream_square.sql']);
+          const allowed=new Set(['0007_lottery_sync.sql','0008_hall_retention.sql','0009_hall_anonymous_publication.sql','0010_dream_square.sql','0011_hall_story_choices.sql']);
           const pending=readdirSync('migrations').filter(name=>name.endsWith('.sql') && !applied.has(name));
           if (pending.some(name=>!allowed.has(name))) throw new Error('An unapproved migration is pending: '+pending.join(', '));
+          if (pending.length && (pending.length!==1 || pending[0]!=='0011_hall_story_choices.sql')) {
+            throw new Error('Expected only 0011_hall_story_choices.sql. Pending: '+pending.join(', '));
+          }
           console.log(pending.join(', '));
           JS
           )

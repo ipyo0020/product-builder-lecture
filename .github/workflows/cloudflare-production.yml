@@ -117,6 +117,10 @@ jobs:
               }
           npx --no-install wrangler d1 execute mongmong-production --env production --remote --json \
             --command 'SELECT name FROM d1_migrations' > "$RUNNER_TEMP/mongmong-migrations.json"
+          npx --no-install wrangler d1 time-travel info mongmong-production --env production --json \
+            > "$RUNNER_TEMP/mongmong-d1-preflight.json"
+          bookmark=$(jq -er '.bookmark | strings | select(length > 0)' "$RUNNER_TEMP/mongmong-d1-preflight.json")
+          printf 'D1 preflight recovery bookmark: `%s`\n' "$bookmark" >> "$GITHUB_STEP_SUMMARY"
           node --input-type=module <<'JS'
           import {readdirSync,readFileSync} from 'node:fs';
           const result=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/mongmong-migrations.json','utf8'));
@@ -125,6 +129,7 @@ jobs:
           }
           const applied=new Set(result[0].results.map(row=>row.name));
           const pending=readdirSync('migrations').filter(name=>name.endsWith('.sql') && !applied.has(name));
+          if (pending.length) console.log('Pending production migrations: '+pending.join(', '));
           if (pending.length) throw new Error('Approved D1 migrations must be applied separately: '+pending.join(', '));
           JS
 
