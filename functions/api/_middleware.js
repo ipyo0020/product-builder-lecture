@@ -2,6 +2,11 @@
 export async function onRequest({next}) {
   const response = await next();
   const headers = new Headers(response.headers);
+  // Keep the bounded public statistics TTL. All other routes, including errors, are private.
+  if (!/^public, max-age=\d+$/.test(headers.get('Cache-Control')??'')) {
+    headers.set('Cache-Control','no-store');
+    headers.set('Cloudflare-CDN-Cache-Control','no-store');
+  }
   headers.append('X-Robots-Tag', 'noindex');
   return new Response(response.body, {
     status: response.status,

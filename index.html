@@ -336,7 +336,10 @@ import {symbols, englishSymbols, categories, moods, englishByKorean, koreanByEng
 import {interpretKorean, interpretEnglish, followupKorean, followupEnglish} from '/app/locales/readings.js';
 const languageKey="mongmongi.language";
 let language=initialLanguage();
-const updateInstall=setupInstall();
+const updateInstall=setupInstall({
+  busy:()=>state.generating || Boolean(state.recognition),
+  editing:()=>Boolean(state.dream || state.active || state.moods.length)
+});
 const statsDisplay=createStatsDisplay();
 const t=(ko,en)=>language==="en"?en:ko;
 const legacy=key=>t(legacyKo,legacyEn)[key];

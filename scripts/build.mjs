@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
+import {cp,mkdir,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {siteOrigin as origin,socialCaption,socialPreviewAlt,supportEmail} from '../app/site.js';
 import ko from '../app/locales/ko.js';
 import en from '../app/locales/en.js';
@@ -29,12 +29,12 @@ const noindex=preview || (process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRA
 const output=localPreview ? 'dist-preview' : 'dist';
 const template=await readFile('index.html','utf8');
 const version=content=>createHash('sha256').update(content).digest('hex').slice(0,12);
-const assetVersion=async path=>version(await readFile(path));
-const [squareVersion,shareVersion,globalStyleVersion,globalSource]=await Promise.all([
-  assetVersion('app/dream-square.js'),assetVersion('app/share.js'),assetVersion('app/global.css'),readFile('app/global.js','utf8')
-]);
-const globalScript=globalSource.replace('./share.js',`./share.js?v=${shareVersion}`);
-const globalVersion=version(globalScript);
+// Both jobs in a release must produce the same ID, including rebuilds of the same SHA.
+const release=version(process.env.GITHUB_RUN_ID
+  ? [process.env.GITHUB_SHA,process.env.GITHUB_RUN_ID,process.env.GITHUB_RUN_ATTEMPT].join(':')
+  : String(Date.now()));
+const versionAssets=html=>html.replace(/(["'])(\/(?:app\/[\w./-]+\.(?:js|css)|words\/index\.js|word-index\.js))\1/g,
+  (_,quote,path)=>quote+path+'?v='+release+quote);
 const analyticsTemplate=/<template id="optional-analytics">[\s\S]*?<\/template>/;
 const optionalAnalytics=noindex?'':template.match(analyticsTemplate)?.[0]??'';
 const adsText=noindex?'':await readFile('ads.txt','utf8');
@@ -187,12 +187,21 @@ const sourceLink=(key,code)=>`<a href="${references[key].url}">${escape(referenc
 await rm(output,{force:true,recursive:true});
 await mkdir(output);
 for(const relative of ['dream-sky.webp','mongmongi-mascot.webp','app','words','word-index.js']) await cp(relative,output+'/'+relative,{recursive:true});
-await writeFile(output+'/app/global.js',globalScript);
+// Include the entire module graph, including dynamic imports such as the card editor.
+for (const file of await readdir(output+'/app',{recursive:true})) {
+  if (!file.endsWith('.js')) continue;
+  const path=output+'/app/'+file;
+  const source=await readFile(path,'utf8');
+  const stamped=source.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])(\.{1,2}\/[\w./-]+\.js)\2/g,
+    (_,prefix,q,name)=>prefix+q+name+'?v='+release+q);
+  if (source!==stamped) await writeFile(path,stamped);
+}
 await mkdir(output+'/pwa');
 for(const asset of ['icon-192','icon-512','maskable-512','apple-touch-icon','social-preview']){
   await cp(`pwa/${asset}.png`,`${output}/pwa/${asset}.png`);
 }
-await cp('pwa/sw.js',output+'/sw.js');
+await writeFile(output+'/sw.js',(await readFile('pwa/sw.js','utf8')).replace('__BUILD_ID__',release));
+await writeFile(output+'/version.json',JSON.stringify({release}));
 for(const [code,locale] of Object.entries(languages)){
   await mkdir(`${output}/${code}/dictionary`,{recursive:true});
   const hubPath=`/${code}/dictionary/`;
@@ -205,10 +214,7 @@ for(const [code,locale] of Object.entries(languages)){
   const landing=template.replace('<html lang="ko">',`<html lang="${code}"${livePreview ? ' data-live-preview' : preview ? ' data-preview' : ''}>`)
     .replace(/<meta name="description"[^>]*>\s*<title>[^<]*<\/title>/,()=>landingHead)
     .replace(analyticsTemplate,()=>optionalAnalytics)
-    .replace('/app/dream-square.js',`/app/dream-square.js?v=${squareVersion}`)
-    .replace('/app/global.js',`/app/global.js?v=${globalVersion}`)
-    .replace('/app/share.js',`/app/share.js?v=${shareVersion}`)
-    .replace('/app/global.css',`/app/global.css?v=${globalStyleVersion}`)
+    .replace('<head>',`<head><meta name="mongmong-release" content="${release}">`)
     .replace('/manifest-ko.webmanifest',`/manifest-${code}.webmanifest`)
     .replace('<!-- brand-label -->몽몽이 홈',escape(labels.text3))
     .replace('<!-- navigation-label -->주 메뉴',escape(labels.text4))
@@ -235,9 +241,9 @@ for(const [code,locale] of Object.entries(languages)){
     .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
     .replace('<footer class="site-footer"',()=>coupangBanner(code)+'<footer class="site-footer"')
     .replace('<!-- site-footer -->',()=>siteFooter(code));
-  await writeFile(`${output}/${code}/index.html`,landing);
+  await writeFile(`${output}/${code}/index.html`,versionAssets(landing));
   if(code==='ko') await writeFile(`${output}/index.html`,
-    landing.replace(landingHead,()=>head(code,'',locale.siteTitle,locale.siteDescription,{root:true})+kakaoMeta+naverMeta+siteName));
+    versionAssets(landing.replace(landingHead,()=>head(code,'',locale.siteTitle,locale.siteDescription,{root:true})+kakaoMeta+naverMeta+siteName)));
   const manifest={
     id:'/', name:'몽몽이 MONGMONG AI', short_name:'몽몽이', lang:code,
     description:locale.description, start_url:`/${code}/`, scope:'/', display:'standalone',
@@ -386,26 +392,37 @@ for(const code of Object.keys(languages)){
 if(!noindex) await writeFile(`${output}/sitemap.xml`,`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url=>`<url><loc>${officialUrl(url)}</loc></url>`).join('')}</urlset>`);
 await writeFile(`${output}/robots.txt`,noindex?'User-agent: *\nDisallow: /\n':`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 await writeFile(`${output}/_headers`,`/sw.js
-  Cache-Control: no-cache
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
+/version.json
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
 /manifest-ko.webmanifest
   Cache-Control: no-cache
 /manifest-en.webmanifest
   Cache-Control: no-cache
 /
-  Cache-Control: no-cache
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
 /robots.txt
   Cache-Control: no-cache
-/app/dream-square.js
+/app/*
+  Cache-Control: no-cache, must-revalidate
+/words/*
+  Cache-Control: no-cache
+/word-index.js
   Cache-Control: no-cache
 /ads.txt
   Cache-Control: no-cache
 /sitemap.xml
   Cache-Control: no-cache
 ${noindex?'/*\n  X-Robots-Tag: noindex':''}
-/ko/
-  Cache-Control: no-cache
-/en/
-  Cache-Control: no-cache
+/ko/*
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
+/en/*
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
 `);
 if(publisher) await writeFile(output+'/ads.txt',adsText);
 await writeFile(`${output}/_routes.json`,JSON.stringify({version:1,include:['/api/*'],exclude:[]}));

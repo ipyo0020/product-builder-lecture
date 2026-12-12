@@ -270,3 +270,14 @@
 .hall-dream-card small { font-size:.73rem; color:#c3b8d5; }
 .hall-keywords { display:flex; flex-wrap:wrap; gap:.4rem; }
 .hall-keywords span { border-radius:2rem; background:#eacaff18; padding:.18rem .7rem; color:#eadbff; font-size:.85rem; }
+
+#pwa-update {
+  position:fixed; z-index:2000; left:50%; transform:translateX(-50%);
+  bottom:calc(var(--mobile-nav-space, 0px) + env(safe-area-inset-bottom, 0px) + 12px);
+  width:min(420px, calc(100% - 28px)); padding:14px 16px;
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  background:#251e39; border:1px solid #8268aa; border-radius:18px;
+  box-shadow:0 8px 36px #09041899; color:#faf5ff;
+}
+#pwa-update p { flex-basis:100%; margin:0; font-weight:700; }
+#pwa-update button { min-height:44px; padding:.6rem 1rem; }

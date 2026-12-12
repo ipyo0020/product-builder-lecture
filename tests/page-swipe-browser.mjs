@@ -6,6 +6,8 @@ import {extname,resolve,sep} from 'node:path';
 
 const {chromium,webkit,devices}=createRequire(import.meta.url)(process.argv[2]);
 const dist=resolve('dist');
+const {release}=JSON.parse(await readFile(resolve(dist,'version.json'),'utf8'));
+let servedRelease=release;
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json',
   '.webmanifest':'application/manifest+json','.webp':'image/webp','.png':'image/png'};
 const server=createServer(async (request,response)=>{
@@ -17,7 +19,15 @@ const server=createServer(async (request,response)=>{
   const file=resolve(dist,'.'+url.pathname+(url.pathname.endsWith('/')?'index.html':''));
   try {
     if (!file.startsWith(dist+sep)) throw Error('Invalid path');
-    const body=await readFile(file);
+    let body=await readFile(file);
+    if (['.html','.js','.json'].includes(extname(file)) && servedRelease!==release) {
+      body=body.toString().replaceAll(release,servedRelease);
+    }
+    if (url.pathname==='/sw.js' && servedRelease==='aaaaaaaaaaaa') {
+      // The previous network-only worker did not notify open pages.
+      body="self.oninstall=e=>e.waitUntil(self.skipWaiting()); self.onactivate=e=>e.waitUntil(self.clients.claim());";
+    }
+
     response.writeHead(200,{'Content-Type':types[extname(file)]??'application/octet-stream'});
     response.end(body);
   } catch {
@@ -501,8 +511,58 @@ async function testTypography(browser,options,language) {
   }
 }
 
+async function testRelease(browser,device,automatic=false) {
+  servedRelease='aaaaaaaaaaaa';
+  const page=await open(browser,device,{standalone:true});
+  try {
+    const values={'mongmongi.hallManagement':'fixture-code','dream-gyeol.records.v1':'[]','mongmongi.lottery':'mega'};
+    await page.evaluate(values=>{
+      for(const [key,value] of Object.entries(values)) localStorage.setItem(key,value);
+    },values);
+    if (browser.browserType().name==='chromium') {
+      await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+      await page.evaluate(async()=>{
+        await caches.open('mongmong-static-v1');
+        await caches.open('unrelated-cache');
+      });
+    }
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('#pwa-update').count(),0);
+    servedRelease=release;
+    const resume=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await resume();
+    const button=page.locator('#pwa-update button.primary');
+    await button.waitFor({timeout:8000});
+    if (!automatic) {
+      await page.locator('#dream').fill('Keep this draft');
+      await resume();
+      assert.equal(await page.locator('#pwa-update').count(),1);
+      assert.equal(await page.locator('#dream').inputValue(),'Keep this draft');
+      await page.locator('#dream').fill('');
+      await button.click();
+    }
+    await page.waitForFunction(id=>document.querySelector('meta[name="mongmong-release"]')?.content===id,release,{timeout:20000});
+    await page.waitForLoadState('networkidle');
+    await resume();
+    assert.equal(await page.locator('#pwa-update').count(),0);
+    assert.ok(!page.url().includes('mm_update='));
+    assert.ok(await page.evaluate(id=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/app/install.js?v='+id)),release));
+    if (browser.browserType().name==='chromium') {
+      await page.waitForFunction(async()=>!(await caches.has('mongmong-static-v1')));
+      assert.equal(await page.evaluate(()=>caches.has('unrelated-cache')),true);
+    }
+    await page.reload({waitUntil:'networkidle'});
+    assert.equal(await page.locator('#pwa-update').count(),0);
+    for(const [key,value] of Object.entries(values)) assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),value);
+    console.log('PWA release transition passed:',browser.browserType().name,automatic?'automatic':'button',release);
+  } finally { servedRelease=release; await page.close(); }
+}
+
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
+  await testRelease(browsers[0],devices['Pixel 7']);
+  await testRelease(browsers[1],devices['iPhone 13']);
+  await testRelease(browsers[0],{viewport:{width:1366,height:900}},true);
   await testMobile(browsers[0],devices['Pixel 7']);
   await testNativeTouch(browsers[0]);
   await testSwipeScroll(browsers[0],devices['Pixel 7'],{standalone:true});

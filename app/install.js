@@ -1,4 +1,6 @@
-export function setupInstall() {
+import {watchRelease} from './pwa-update.js';
+
+export function setupInstall(activity) {
   const section = document.querySelector('#app-install');
   const dialog = document.querySelector('#app-install-guide');
   const standalone = window.matchMedia('(display-mode: standalone)');
@@ -102,11 +104,10 @@ export function setupInstall() {
     showGuide(platform === 'iphone');
   });
 
-  if (window.isSecureContext && 'serviceWorker' in navigator) {
-    const register=()=>navigator.serviceWorker.register('/sw.js', {updateViaCache:'none'})
-      .catch(error => console.warn('Service worker registration failed', error));
-    if (document.readyState==='complete') void register();
-    else window.addEventListener('load',register,{once:true});
+  if (window.isSecureContext) {
+    const start=()=>watchRelease(activity);
+    if (document.readyState==='complete') queueMicrotask(start);
+    else window.addEventListener('load',start,{once:true});
   }
 
   return updateInstall;

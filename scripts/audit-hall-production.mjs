@@ -80,6 +80,15 @@ async function publicJson(path) {
   const data=await response.json();
   return {status:response.status,data};
 }
+// Inspect the actual custom-domain edge, not just the build output. Never log HTML or API data.
+const expectedRelease=JSON.parse(readFileSync('dist/version.json','utf8')).release;
+const edge=await Promise.all(['/ko/','/en/','/sw.js','/version.json','/app/install.js?v='+expectedRelease,'/api/context'].map(async path=>{
+  const response=await fetch(site+path,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const body=await response.text();
+  return {path,status:response.status,cache:response.headers.get('cache-control'),edge:response.headers.get('cf-cache-status'),
+    current:path==='/api/context'?response.ok:body.includes(expectedRelease)};
+}));
+console.log('PWA_EDGE_CHECK',JSON.stringify({expectedRelease,edge}));
 const service=await publicJson('/api/stats');
 const expected=await readHallStats(auditDb);
 const context=await publicJson('/api/context');
