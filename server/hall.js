@@ -123,7 +123,7 @@ function freeEntitlement(db,receipt) {
     .bind(receipt.id,'free-reading:'+receipt.id,receipt.date);
 }
 
-export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),archive,{free=false,choice,anonymous=archive?.anonymous}={}) {
+export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),archive,{free=false,choice,onSummaryWrite,anonymous=archive?.anonymous}={}) {
   const db=env.HALL_DB;
   const target=usHallTarget(game,now);
   if (!target) return false;
@@ -142,10 +142,14 @@ export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),arch
     .bind(id,target.round,target.cutoff,iso(now),receipt.id,game,free?1:0,target.cutoff,receipt.id);
   try {
     const payload=archive ? [privatePayload(db,{...archive,id,receipt,game,lucky})] : [];
-    if (choice) payload.push(await stageChoice(db,id,game,receipt,choice));
-    if (anonymous) payload.push(...await enrollAnonymous(db,id,game,receipt.id,anonymous));
-    const results=await db.batch([...(free ? [freeEntitlement(db,receipt)] : []),claim,audit,...payload,spend]);
-    return results[free ? 1 : 0].meta.changes===1;
+    const statements=[...(free ? [freeEntitlement(db,receipt)] : []),claim,audit,...payload];
+    const summaryIndex=statements.length;
+    if (choice) statements.push(await stageChoice(db,id,game,receipt,choice));
+    if (anonymous) statements.push(...await enrollAnonymous(db,id,game,receipt.id,anonymous));
+    const results=await db.batch([...statements,spend]);
+    const issued=results[free ? 1 : 0].meta.changes===1;
+    if (issued && choice) onSummaryWrite?.(results[summaryIndex].meta.changes===1);
+    return issued;
   } catch (error) {
     // Older environments can continue serving reveals until the additive migration arrives.
     if (free || !String(error).includes('no such table: service_hall_us_issuances')) throw error;
@@ -154,7 +158,7 @@ export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),arch
   }
 }
 
-export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now,archive=false,choice,anonymous=false,free=false}) {
+export async function recordEntry(env,{receipt,target,dream,initial,consent,publicationScope,report,generatedAt,now,archive=false,choice,onSummaryWrite,anonymous=false,free=false}) {
   const db = env.HALL_DB;
   const lucky = report.lucky_numbers;
   const revealed = iso(now);
@@ -178,13 +182,16 @@ export async function recordEntry(env,{receipt,target,dream,initial,consent,publ
   statements.push(db.prepare(`INSERT INTO hall_reveals
     SELECT session_id,game,numbers,NULL,? FROM hall_entries WHERE id=?`).bind(receipt.expires,entryId));
   if (archive) statements.push(privatePayload(db,{id:entryId,receipt,game:'lotto645',dream,initial,lucky}));
+  const summaryIndex=statements.length;
   if (choice) statements.push(await stageChoice(db,entryId,'lotto645',receipt,choice));
   if (anonymous) statements.push(...await enrollAnonymous(db,entryId,'lotto645',receipt.id,anonymous));
   if (consent) statements.push(db.prepare(`INSERT INTO hall_stories (entry_id,version,dream,report,reasons,publication_scope)
     SELECT id,?,?,?,?,? FROM hall_entries WHERE id=?`)
     .bind(disclosureVersion,dream,JSON.stringify(initial),JSON.stringify(lucky.explanations),publicationScope==='full'?'full':'summary',entryId));
   const result = await db.batch(statements);
-  return result[free ? 1 : 0].meta.changes===1 ? {management,round:target.round} : null;
+  if (result[free ? 1 : 0].meta.changes!==1) return null;
+  if (choice) onSummaryWrite?.(result[summaryIndex].meta.changes===1);
+  return {management,round:target.round};
 }
 
 export async function syncKorea(db,now=new Date(),fetcher=fetch,latestDraws) {

@@ -1,6 +1,6 @@
 import {siteOrigin} from '../../app/site.js';
 import {choicesEnabled} from '../../server/hall-choices.js';
-import {cardInstructions,deriveCard} from '../../server/hall-card.js';
+import {cardInstructions,evaluateCard} from '../../server/hall-card.js';
 import {cardReportSchema,instructions, parseReport, reportSchema} from '../../server/dream/report.js';
 import {freeNumbersConfigured,freeReadingReceipt,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,signHall} from '../../server/hall.js';
 import {usHallTarget} from '../../server/stats-hall.js';
@@ -106,7 +106,15 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     }
 
     // Never use client-supplied consent flags from obsolete forms to publish new readings.
-    const proposal=!pickle && type==='initial' && input?.story_notice==='text-v1' && choicesEnabled(env) ? {} : null;
+    const notice=input?.story_notice==='text-v1'?'current':input?.story_notice==null?'missing':'unsupported';
+    const blocked=pickle?'private_session':!choicesEnabled(env)?'disabled':
+      notice==='current'?null:'notice_'+notice;
+    const proposal=blocked?null:{};
+    // Log only server-generated trace IDs and closed reason codes. Never include the
+    // receipt, numbers, model fields, request body, database errors or raw notice.
+    const diagnose=(event,reason)=>console.info(JSON.stringify({
+      component:'hall_summary',traceId,notice,event,reason
+    }));
     const body=JSON.stringify({
       model,
       reasoning:{effort:'medium'},
@@ -167,23 +175,29 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     logOpenAiResult({...timing,traceId,status:200,stage,reason:'report_validated',response,upstream});
 
     if (report.status!=='ok') {
+      diagnose('excluded','not_a_reading');
       completed=true;
       return json({report});
     }
 
-    const choice=proposal && deriveCard(dream,report,proposal);
+    const {card:choice,reason}=blocked?{card:null,reason:blocked}:evaluateCard(dream,report,proposal);
+    if (!choice) diagnose('excluded',reason);
+    const onSummaryWrite=changed=>diagnose(changed?'stored':'not_stored',changed?'inserted':'no_row');
     let issued;
     try {
-      issued=await issueNumbers(env,{session,fingerprint,dream,report,choice,game:requestedGame,
+      issued=await issueNumbers(env,{session,fingerprint,dream,report,choice,onSummaryWrite,game:requestedGame,
         archive:!pickle && env.HALL_RETENTION_CAPTURE==='true'});
     } catch {
+      if (choice) diagnose('failed','issuance_transaction');
       console.warn(JSON.stringify({component:'mongmong_lucky',traceId,event:'persistence_failed'}));
       return json({error:'unavailable'},503);
     }
     if (!issued) {
+      if (choice) diagnose('failed','issuance_unavailable');
       console.warn(JSON.stringify({component:'mongmong_lucky',traceId,event:'issuance_unavailable'}));
       return json({error:'unavailable'},503);
     }
+    if (choice && issued.reused) diagnose('reused','existing_issuance');
     completed=true;
     countReading=!pickle && new URL(request.url).origin===siteOrigin;
     return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record});
@@ -194,7 +208,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   }
 }
 
-async function issueNumbers(env,{session,fingerprint,dream,report,choice,game,archive}) {
+async function issueNumbers(env,{session,fingerprint,dream,report,choice,onSummaryWrite,game,archive}) {
   const {receipt,hall}=await freeReadingReceipt(env,session,fingerprint,new Date());
   const lucky=dreamNumbers(game,receipt.id,dream,report);
 
@@ -204,10 +218,10 @@ async function issueNumbers(env,{session,fingerprint,dream,report,choice,game,ar
       let record;
       if (game==='lotto645') {
         record=await recordEntry(env,{receipt,target:koreaTarget(now),dream,initial:report,
-          report:{lucky_numbers:lucky},generatedAt:now.toISOString(),now,archive,choice,free:true});
+          report:{lucky_numbers:lucky},generatedAt:now.toISOString(),now,archive,choice,onSummaryWrite,free:true});
       } else {
         const saved=await recordOtherGame(env,receipt,game,lucky,now,
-          archive ? {dream,initial:report} : undefined,{choice,free:true});
+          archive ? {dream,initial:report} : undefined,{choice,onSummaryWrite,free:true});
         if (saved) record={
           management:await signHall(env,{kind:'management',id:receipt.id}),
           round:usHallTarget(game,now).round
@@ -218,7 +232,7 @@ async function issueNumbers(env,{session,fingerprint,dream,report,choice,game,ar
       }
       // D1 may have committed the issuance before a previous request failed.
       const saved=await savedReveal(env,receipt,now);
-      if (saved) return {...saved,hall};
+      if (saved) return {...saved,hall,reused:true};
     } catch (error) {
       if (attempt===1) throw error;
     }
