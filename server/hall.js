@@ -84,7 +84,7 @@ export async function freeReadingReceipt(env,session,requestKey,now,notice) {
   const id=signature.split('.')[1];
   const receipt={
     kind:'dream',mode:'free',id,date:iso(now),owner:session.id,expires:session.expiry,
-    notice:notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION==='true' ? notice : undefined
+    notice:notice===hallNoticeVersion && env.HALL_ANONYMOUS_PUBLICATION!=='false' ? notice : undefined
   };
   return {receipt,hall:{id,receipt:await signHall(env,receipt)}};
 }
@@ -122,7 +122,7 @@ function freeEntitlement(db,receipt) {
     .bind(receipt.id,'free-reading:'+receipt.id,receipt.date);
 }
 
-export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),archive,{free=false}={}) {
+export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),archive,{free=false,anonymous=archive?.anonymous}={}) {
   const db=env.HALL_DB;
   const target=usHallTarget(game,now);
   if (!target) return false;
@@ -141,7 +141,7 @@ export async function recordOtherGame(env,receipt,game,lucky,now=new Date(),arch
     .bind(id,target.round,target.cutoff,iso(now),receipt.id,game,free?1:0,target.cutoff,receipt.id);
   try {
     const payload=archive ? [privatePayload(db,{...archive,id,receipt,game,lucky})] : [];
-    if (archive?.anonymous) payload.push(await enrollAnonymous(db,id,game,receipt.id));
+    if (anonymous) payload.push(...await enrollAnonymous(db,id,game,receipt.id,anonymous));
     const results=await db.batch([...(free ? [freeEntitlement(db,receipt)] : []),claim,audit,...payload,spend]);
     return results[free ? 1 : 0].meta.changes===1;
   } catch (error) {
@@ -176,7 +176,7 @@ export async function recordEntry(env,{receipt,target,dream,initial,consent,publ
   statements.push(db.prepare(`INSERT INTO hall_reveals
     SELECT session_id,game,numbers,NULL,? FROM hall_entries WHERE id=?`).bind(receipt.expires,entryId));
   if (archive) statements.push(privatePayload(db,{id:entryId,receipt,game:'lotto645',dream,initial,lucky}));
-  if (archive && anonymous) statements.push(await enrollAnonymous(db,entryId,'lotto645',receipt.id));
+  if (anonymous) statements.push(...await enrollAnonymous(db,entryId,'lotto645',receipt.id,anonymous));
   if (consent) statements.push(db.prepare(`INSERT INTO hall_stories (entry_id,version,dream,report,reasons,publication_scope)
     SELECT id,?,?,?,?,? FROM hall_entries WHERE id=?`)
     .bind(disclosureVersion,dream,JSON.stringify(initial),JSON.stringify(lucky.explanations),publicationScope==='full'?'full':'summary',entryId));

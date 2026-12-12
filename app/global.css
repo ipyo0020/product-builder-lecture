@@ -259,3 +259,14 @@
   .hall-empty-story { grid-template-columns:1fr; text-align:center; }
   .hall-empty-story img { width:150px; margin-inline:auto; }
 }
+
+.hall-dream-card {
+  margin-top:1rem; padding:1.15rem; border-radius:1.2rem; line-height:1.7;
+  background:linear-gradient(145deg,#57417655,#261d40aa); border:1px solid #ddc2ff33;
+  overflow-wrap:anywhere; word-break:keep-all;
+}
+.hall-dream-card h4 { margin:0 0 .65rem; color:#ffe4aa; font-size:1.14rem; }
+.hall-dream-card strong { display:block; color:#e1caff; margin-bottom:.2rem; }
+.hall-dream-card small { font-size:.73rem; color:#c3b8d5; }
+.hall-keywords { display:flex; flex-wrap:wrap; gap:.4rem; }
+.hall-keywords span { border-radius:2rem; background:#eacaff18; padding:.18rem .7rem; color:#eadbff; font-size:.85rem; }

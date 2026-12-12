@@ -274,6 +274,7 @@ async function testHallTabs(browser,options) {
     await page.getByText('lotto645-latest',{exact:false}).waitFor();
     await verifyMatchAura(page.locator('.hall-celebration'));
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
+    assert.equal(await page.locator('.hall-empty-story,.hall-fiction-label').count(),0);
     await page.emulateMedia({reducedMotion:'reduce'});
     const still=await page.locator('.hall-celebration .matched').first().evaluate(ball=>
       [getComputedStyle(ball,'::before').animationName,getComputedStyle(ball,'::after').animationName]);
@@ -289,10 +290,12 @@ async function testHallTabs(browser,options) {
     assert.equal(await page.locator('#hall-game-panel [data-stat-value="lotto645.1"]').count(),0);
     await verifyMatchAura(page.locator('.hall-celebration'));
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
+    assert.equal(await page.locator('.hall-empty-story,.hall-fiction-label').count(),0);
     await page.locator('#hall-tab-mega').click();
     await page.getByText('mega-latest',{exact:false}).waitFor();
-    await page.waitForFunction(()=>!document.querySelector('.hall-celebration') && !document.querySelector('.hall-empty-story'));
+    await page.locator('.hall-cards .hall-card').first().waitFor();
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
+    assert.equal(await page.locator('.hall-empty-story,.hall-fiction-label').count(),0);
     const nav=await page.locator('.navigation-primary').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
     if (options.isMobile) {assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.height)<=1);}
     else assert.notEqual(nav.position,'fixed');

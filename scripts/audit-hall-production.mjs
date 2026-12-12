@@ -27,6 +27,19 @@ async function select(...sql) {
   }));
 }
 
+// Aggregate only. Never emit dream text, readings, entry IDs or management keys.
+const [round1254]=await select(`SELECT COUNT(*) AS matches,
+  COUNT(a.entry_id) AS enrolled, COUNT(CASE WHEN a.state IN ('pending','published') THEN 1 END) AS eligible_for_review,
+  COUNT(p.id) AS archived, COUNT(CASE WHEN json_valid(p.report) THEN json_extract(p.report,'$.summary') END) AS reading_summaries,
+  COUNT(s.entry_id) AS legacy_stories, COUNT(s.public_summary) AS legacy_summaries,
+  COUNT(CASE WHEN a.state IN ('pending','published') AND p.id IS NOT NULL THEN 1 END) AS enrolled_with_payload
+  FROM hall_entries e JOIN hall_matches m ON e.id=m.entry_id
+  LEFT JOIN hall_anonymous_publications a ON a.entry_id=e.id
+  LEFT JOIN hall_private_payloads p ON p.id=e.id
+  LEFT JOIN hall_stories s ON s.entry_id=e.id
+  WHERE e.game='lotto645' AND e.round=1254 AND m.tier=5`);
+console.log('HALL_1254_CHECK',JSON.stringify(round1254));
+
 const issues=`WITH issues AS (
   SELECT id,game,round,cutoff,revealed_at,algorithm_version='mongmong_free_v1' AS free
   FROM hall_entries WHERE game='lotto645'
@@ -115,7 +128,7 @@ for (let attempt=0;attempt<7;attempt++) {
   [syncAfter]=await select('SELECT game,synced_at FROM hall_sync');
 }
 const cronAfter=await cronHistory().catch(()=>cron);
-const audit={observed,issuance,rounds:byRound,migrations:migrations.map(row=>row.name),feeds,
+const audit={round1254,observed,issuance,rounds:byRound,migrations:migrations.map(row=>row.name),feeds,
   publicChecks,pages,free_enabled:context.status===200 && context.data.dreamLucky===true && context.data.dreamReports===true,
   cron:cronAfter.available?cronAfter:cron,syncBefore:sync,syncAfter};
 const json=JSON.stringify(audit);

@@ -27,21 +27,24 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
     <p>${copy('official')} · ${game==='lotto645'?copy('bonus'):game==='powerball'?'Powerball':'Mega Ball'} ${esc(item.bonus)}</p>${balls({numbers:item.winning,special:item.bonus},item.matched,Boolean(item.bonus_matched),games[game])}
     <p class="hall-match-summary"><span class="hall-match-count">${copy('hallMatchCount').replace('{count}',item.matched.length)}</span>${item.bonus_matched?' · '+copy('hallBonusMatch'):''}</p>`;
   const drawLabel=item=>`<p>${esc(lotteryLabel(game,language))} · ${copy('hallRound')} ${esc(item.round)}${item.date?` · <time datetime="${esc(item.date)}">${esc(item.date)}</time>`:''}</p>`;
-  const card = item=>`<article class="global-example hall-card lottery-match-emphasis">
-    <h3>${tierText(item.tier)} · ${esc(item.summary?.title || copy('hallAnonymous'))}</h3>
+  const card = item=>`<article class="global-example hall-card hall-celebration lottery-match-emphasis">
+    <div class="hall-celebrate-heading"><span aria-hidden="true">🏆</span>
+      <h3>${copy('hallCongratulations')} · ${tierText(item.tier)}</h3></div>
     ${drawLabel(item)}${numbers(item)}
-    ${item.summary ? [
-      secondary(copy('hallDream'),item.summary.content),
-      secondary(copy('hallSummary'),item.summary.interpretation),
-      item.reference ? secondary(copy('hallPublicationReference'),item.reference) : ''
-    ].join('') : `<p>${copy('hallPrivate')}</p>`}
+    ${item.summary ? `<section class="hall-dream-card">
+      <h4>☾ ${esc(item.summary.title)}</h4>
+      <div class="hall-keywords">${(item.summary.keywords??[]).map(word=>`<span>${esc(word)}</span>`).join('')}</div>
+      ${secondary(copy('hallDream'),item.summary.content)}
+      ${secondary(copy('hallReading'),item.summary.interpretation)}
+      ${item.reference ? `<small>${copy('hallPublicationReference')} · ${esc(item.reference)}</small>` : ''}
+    </section>` : ''}
     </article>`;
-  const hasStories = data?.hasPublishedStories ?? records.some(item=>item.summary);
-  const showEmpty = Boolean(data && !data.error && !hasStories);
+  const hasMatches=records.length>0 || data?.stats?.matches>0 || data?.hasPublishedStories;
+  const showEmpty=Boolean(data && !data.error && !hasMatches && !hideExamples);
   const sample = examples[game];
   const empty = `<section class="hall-empty-story">
     <img src="/app/mongmong-hall-empty.webp" width="400" height="400" alt="" loading="lazy">
-    <div><h3>${copy((data?.stats?.matches ?? 0)>0?'hallNoStoryWithMatches':'hallNoStory')}</h3>
+    <div><h3>${copy('hallNoStory')}</h3>
     <p>${copy('hallStoryGrowing')}</p><strong>${copy('hallFirstStory')}</strong>
     <a class="primary" href="#home">${copy('hallStartDream')}</a></div></section>`;
   const example = `<article class="global-example hall-card hall-celebration lottery-match-emphasis">
@@ -62,8 +65,8 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
     </div>
     <div aria-live="polite">${data?.error ? `<p>${copy('unavailable')}</p>${button('retry','hall-retry')}` :
       !data ? `<p>${copy('loading')}</p>` :
-      records.length ? `<div class="hall-cards">${records.map(card).join('')}</div>` : (hasStories || data.stats?.matches ? `<p>${copy('noMatch')}</p>` : '')}</div>
+      records.length ? `<div class="hall-cards">${records.map(card).join('')}</div>` : (hasMatches ? `<p>${copy('noMatch')}</p>` : '')}</div>
     <div class="actions">${filters.page ? button('hallPrevious','hall-previous'):''}${data?.hasMore?button('hallNext','hall-next'):''}</div>
-    ${showEmpty ? empty+(hideExamples?'':example) : ''}
-    <p class="hall-guide"><a href="/${language==='ko'?'ko':'en'}/about/#hall-guide">${copy('hallGuideLink')}</a></p>`)}</div>`;
+    ${showEmpty ? empty+example : ''}
+    <p>${copy('hallNotice')}</p><p class="hall-guide"><a href="/${language==='ko'?'ko':'en'}/about/#hall-guide">${copy('hallGuideLink')}</a></p>`)}</div>`;
 }

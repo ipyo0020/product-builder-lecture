@@ -40,6 +40,12 @@ export const reportSchema = object({
   notice:text
 });
 
+export const publicFields = {
+  public_dream_title:text,public_dream_keywords:array(text),
+  public_dream_summary:text,public_interpretation_summary:text
+};
+export const cardReportSchema=object({...reportSchema.properties,...publicFields});
+
 function matches(value,schema) {
   if (schema.type==='object') {
     return value && typeof value==='object' && !Array.isArray(value) &&
@@ -64,7 +70,7 @@ const scopeNotice = {
   pt:'Conte-me um sonho ou um símbolo que apareceu nele.'
 };
 
-export function parseReport(response,{type,locale,game,rule}={}) {
+export function parseReport(response,{type,locale,game,rule,proposal}={}) {
   if (!response || typeof response.status!=='string') throw Error('invalid_response_output');
   if (response.status!=='completed') throw Error('incomplete');
   if (!Array.isArray(response.output)) throw Error('invalid_response_output');
@@ -76,6 +82,12 @@ export function parseReport(response,{type,locale,game,rule}={}) {
     .map(item=>item.text).join('');
   if (!text.trim()) throw Error('invalid_missing_output_text');
   const report=JSON.parse(text);
+  if (proposal && report?.request_type==='initial') {
+    for (const field of Object.keys(publicFields)) {
+      proposal[field]=report[field];
+      delete report[field];
+    }
+  }
   if (report?.request_type==='initial') {
     report.lucky_numbers={status:'disabled',game:'',main_numbers:[],special_numbers:[],
       generation_summary:'',explanations:[]};

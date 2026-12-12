@@ -1,7 +1,7 @@
 import {configured,ready} from '../../server/hall.js';
 import {readHallStats,usHallComparisons} from '../../server/stats-hall.js';
 import {games} from '../../app/lottery.js';
-import {anonymousSummary} from '../../app/hall-anonymous-copy.js';
+import {renderCard} from '../../server/hall-card.js';
 
 const orders = {
   latest:'round DESC, revealed_at DESC, id',
@@ -11,15 +11,22 @@ const orders = {
 const empty = {generated:0,unique:0,matches:0,t1:0,t2:0,t3:0,t4:0,t5:0};
 const json = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 
-async function published(db,rows,language) {
+async function published(db,rows,language,game) {
   if (!rows.length) return new Map();
   try {
-    const {results}=await db.prepare(`SELECT entry_id,public_id,theme FROM hall_anonymous_publications
-      WHERE state='published' AND entry_id IN (${rows.map(()=>'?').join(',')})`)
-      .bind(...rows.map(row=>row.id)).all();
-    return new Map(results.map(row=>[row.entry_id,{reference:row.public_id,summary:anonymousSummary(row.theme,language)}]));
+    const {results}=await db.prepare(`SELECT entry_id,public_id,card FROM hall_anonymous_publications JOIN hall_public_cards USING(entry_id)
+      WHERE game=? AND state IN ('pending','published') AND entry_id IN (${rows.map(()=>'?').join(',')})`)
+      .bind(game,...rows.map(row=>row.id)).all();
+    const cards=new Map();
+    for (const row of results) {
+      try {
+        const summary=renderCard(JSON.parse(row.card),language);
+        if (summary) cards.set(row.entry_id,{reference:row.public_id,summary});
+      } catch { /* Never substitute private text for damaged card data. */ }
+    }
+    return cards;
   } catch (error) {
-    if (String(error).includes('no such table: hall_anonymous_publications')) return new Map();
+    if (/no such table: hall_(anonymous_publications|public_cards)/.test(String(error))) return new Map();
     throw error;
   }
 }
@@ -29,11 +36,11 @@ async function hasPublishedStory(db,game) {
     ? 'SELECT entry_id AS id FROM hall_matches'
     : usHallComparisons('i.game=?');
   try {
-    const query=db.prepare(`SELECT 1 AS found FROM hall_anonymous_publications p JOIN (${match}) m ON m.id=p.entry_id
-      WHERE p.game=? AND p.state='published' ${game==='lotto645'?'':'AND m.tier>0'} LIMIT 1`);
+    const query=db.prepare(`SELECT 1 AS found FROM hall_anonymous_publications p JOIN hall_public_cards c USING(entry_id) JOIN (${match}) m ON m.id=p.entry_id
+      WHERE p.game=? AND p.state IN ('pending','published') AND c.card<>'null' ${game==='lotto645'?'':'AND m.tier>0'} LIMIT 1`);
     return Boolean(await (game==='lotto645'?query.bind(game):query.bind(game,game)).first());
   } catch (error) {
-    if (String(error).includes('no such table: hall_anonymous_publications')) return false;
+    if (/no such table: hall_(anonymous_publications|public_cards)/.test(String(error))) return false;
     throw error;
   }
 }
@@ -79,8 +86,8 @@ export async function onRequestGet({request,env}) {
         ...Object.fromEntries(Object.entries(data.byTier).map(([key,value])=>['t'+key,value]))};
     }
     const results=rows.results.slice(0,20);
-    const publicationEnabled=env.HALL_ANONYMOUS_PUBLICATION==='true';
-    const summaries=publicationEnabled ? await published(db,results,query.get('lang')) : new Map();
+    const publicationEnabled=env.HALL_ANONYMOUS_PUBLICATION!=='false';
+    const summaries=publicationEnabled ? await published(db,results,query.get('lang'),game) : new Map();
     const hasPublishedStories=publicationEnabled && (summaries.size>0 || await hasPublishedStory(db,game));
     return json({game,active:Boolean(await ready(env)),stats,hasPublishedStories,hasMore:rows.results.length>20,
       latest:latest ? {...latest,numbers:JSON.parse(latest.numbers)} : null,

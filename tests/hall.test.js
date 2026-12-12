@@ -128,40 +128,42 @@ test('official reconciliation, privacy review, withdrawal, and duplicate protect
   sqlite.close();
 });
 
-test('only enrolled winners can publish catalog copy, and owner deletion preserves the match',async()=>{
+test('only enrolled matches can publish verified cards, and owner deletion preserves the match',async()=>{
   const {env,sqlite}=hallEnvironment();
   for(const migration of ['0006_service_hall','0008_hall_retention','0009_hall_anonymous_publication']){
     sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
   }
-  const {classifyAnonymous,publishAnonymous}=await import('../server/hall-anonymous.js');
+  const {publishAnonymous}=await import('../server/hall-anonymous.js');
   const {onRequestPost:hide}=await import('../functions/api/security/hall-publication.js');
   env.HALL_ANONYMOUS_PUBLICATION='true';
   const now=new Date();
   const target=koreaTarget(now);
+  const {deriveCard,renderCard}=await import('../server/hall-card.js');
+  const proposal={public_dream_title:'황금빛 뱀의 추격',public_dream_keywords:['황금빛','뱀','산길','추격'],
+    public_dream_summary:'산길에서 황금빛 뱀이 따라왔어요.',public_interpretation_summary:'풍요와 기회를 상징해요. 풍요를 뜻해요.'};
+  const dream='산길에서 황금빛 뱀이 뒤따라왔어요.';
+  const reading={...story,summary:'황금빛 뱀은 풍요와 기회를 상징해요.'};
+  const card=deriveCard(dream,reading,proposal);
+  assert.deepEqual(renderCard(card,'ko').keywords,['뱀','황금빛','산길','추격']);
+  assert.equal(deriveCard('이메일 test@example.test '+dream,reading,proposal),null);
+  assert.equal(deriveCard('호랑이가 나타났어요.',reading,proposal),null);
+  assert.equal(deriveCard(dream,reading,{...proposal,public_dream_keywords:[]}),null);
+  assert.equal(renderCard({words:[0,1,999],theme:0},'ko'),null);
   const make=async(event,dream,anonymous)=>{
     const reward=await legacyReward(env,dream,story,event);
     const receipt=await verify(env.HALL_SESSION_SECRET,reward.receipt);
     return recordEntry(env,{receipt,target,dream,initial:story,archive:true,anonymous,report,
       generatedAt:now.toISOString(),now:new Date()});
   };
-  const enrolled=await make('new','물 위를 떠다니는 꿈',true);
+  const enrolled=await make('new',dream,card);
   const legacy=await make('old','과거 꿈',false);
-  const risky=await make('risk','이메일 test@example.test',true);
+  const risky=await make('risk','이메일 test@example.test',null);
   assert.ok(enrolled && legacy && risky);
   const officialRow={ltEpsd:target.round,ltRflYmd:target.date.replaceAll('-',''),bnsWnNo:7};
   numbers.forEach((n,index)=>officialRow['tm'+(index+1)+'WnNo']=n);
   await syncKorea(env.HALL_DB,new Date(target.date+'T12:00:00Z'),
     async()=>Response.json({data:{list:[officialRow]}}));
-  let calls=0;
-  const ai=async (_url,{body})=>{
-    const request=JSON.parse(body);
-    assert.equal(request.store,false);
-    const decision=calls++===0 ? {theme:'water'} : {allow:true};
-    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(decision)}]}]});
-  };
-  const classify=(runtime,dream)=>classifyAnonymous(runtime,dream,ai);
-  await Promise.all([publishAnonymous(env,now,classify),publishAnonymous(env,now,classify)]);
-  assert.equal(calls,2);
+  await Promise.all([publishAnonymous(env),publishAnonymous(env)]);
   const page=await query(env,'?lang=ko');
   assert.equal(page.stats.matches,3);
   assert.equal(page.hasPublishedStories,true);
@@ -170,7 +172,7 @@ test('only enrolled winners can publish catalog copy, and owner deletion preserv
   assert.equal(otherTier.hasPublishedStories,true);
   assert.equal((await query(env,'?game=mega')).hasPublishedStories,false);
   const publication=page.records.find(row=>row.summary);
-  assert.equal(publication.summary.title,'물의 흐름');
+  assert.match(publication.summary.title,/뱀/);
   assert.equal(page.records.filter(row=>row.summary).length,1);
   assert.doesNotMatch(JSON.stringify(page),/이메일|example\.test|과거 꿈|떠다니는 꿈|owner_key|revealed_at/);
   assert.equal((await hide({request:new Request(origin+'/api/security/hall-publication',{method:'POST'}),env})).status,403);
@@ -181,8 +183,17 @@ test('only enrolled winners can publish catalog copy, and owner deletion preserv
   assert.ok((await query(env)).records.every(row=>row.summary===null));
   assert.equal((await query(env)).hasPublishedStories,false);
   assert.equal((await query(env)).stats.matches,3);
-  assert.equal(await classifyAnonymous(env,'고요한 꿈',async()=>Response.json({
-    status:'completed',output:[{content:[{type:'output_text',text:'{"theme":"water","name":"private"}'}]}]
-  })),null);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_public_cards').get().n,0);
   sqlite.close();
+});
+
+test('every game hides fictional cards on empty filtered pages with a real match',async()=>{
+  const {hallView}=await import('../app/hall.js');
+  const {games}=await import('../app/lottery.js');
+  for(const game of Object.keys(games)){
+    const view=(matches,page)=>hallView({game,games,language:'ko',data:{records:[],stats:{matches}},
+      filters:{tier:'1',sort:'tier',page},copy:k=>k,esc:String,panel:(_,html)=>html,balls:()=>'',button:()=>''});
+    assert.match(view(0,0),/hall-empty-story/);
+    for(const page of [0,1]) assert.doesNotMatch(view(1,page),/hall-empty-story|hall-fiction-label|hallFirstStory|mongmong-hall-empty/);
+  }
 });

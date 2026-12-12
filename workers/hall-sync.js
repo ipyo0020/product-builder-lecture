@@ -13,7 +13,7 @@ export default {
     if (maintenance) context.waitUntil(purgeSecurity(env.HALL_DB));
     const draws=updateDraws(env,now,maintenance);
     context.waitUntil(draws);
-    if (env.HALL_ANONYMOUS_PUBLICATION==='true' && env.OPENAI_API_KEY && env.HALL_SYNC_ENABLED!=='false') {
+    if (env.HALL_ANONYMOUS_PUBLICATION==='true' && env.HALL_SYNC_ENABLED!=='false') {
       context.waitUntil(draws.then(()=>publishAnonymous(env,now)));
     }
     if (maintenance && env.HALL_RETENTION_CLEANUP==='true') {

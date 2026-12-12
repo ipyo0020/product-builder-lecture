@@ -273,6 +273,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     }
     if (hallLoading.get(key)!==token) return;
     hallLoading.delete(key);
+    if (result.stats?.matches>0 || result.records?.length) hiddenExamples.add(new URLSearchParams(key).get('game'));
     hallCache.set(key,result);
     if (hallKey()===key && ['#hall','#lottery'].includes(location.hash)) {
       const focusedTab=document.activeElement?.id===('hall-tab-'+filters.game);
@@ -494,9 +495,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   });
   function showPrivacyChoices() {
     const session=state.active;
-    const dreamControls=session ? (session.source==='live' ? '' :
-      `<p><label><input type="checkbox" id="dream-consent" ${session.consent?'checked':''}> ${copy('hallConsent')}</label></p>
-      <p>${copy('consentInfo')}</p>`) + button('delete','delete') : '';
+    const dreamControls=session ? button('delete','delete') : '';
     const explanation=getLanguage()==='ko'
       ? '선택적 분석에 동의하거나 거부할 수 있어요. 공개 동의와 개인정보는 개인정보 관리에서 확인하세요.'
       : 'Choose whether to allow optional analytics. Manage your publication consent and personal data under Privacy management.';
@@ -790,7 +789,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       const game=flags.lucky ? (enabled(input.game)?input.game:readingGame()) : null;
       if (liveReports) {
         const {report,hall,record}=await requestDream({
-          request_type:'initial',hall_notice:'anonymous-hall-v1',hall_public_consent:input.hallPublicConsent===true,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
+          request_type:'initial',hall_notice:'anonymous-hall-v2',hall_public_consent:input.hallPublicConsent===true,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
         },onRequest);
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,

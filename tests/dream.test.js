@@ -381,8 +381,15 @@ test('the integrated rollout archives and compares free entries for all three ga
 
   for (const game of ['lotto645','powerball','mega']) {
     const {cookie}=await browser(env);
-    const issued=await dreamResponse(context({...input,game,hall_notice:'anonymous-hall-v1',hall_public_consent:game!=='mega'},host,env,cookie),
-      async()=>Response.json(envelope(sample)));
+    const source='I walked by the quiet ocean.';
+    const issued=await dreamResponse(context({...input,dream:source,game,hall_notice:'anonymous-hall-v2',hall_public_consent:game!=='mega'},host,env,cookie),
+      async(_url,{body})=>{
+        const schema=JSON.parse(body).text.format.schema;
+        assert.equal(schema.required.includes('public_dream_title'),game!=='mega');
+        return Response.json(envelope(game==='mega'?sample:{...sample,
+          public_dream_title:'Quiet ocean',public_dream_keywords:['quiet','ocean','walk'],
+          public_dream_summary:'A walk by the quiet ocean.',public_interpretation_summary:'Water suggests change. The dream explores change.'}));
+      });
     assert.equal(issued.status,200);
     const {report,record}=await issued.json();
     assert.ok(record.management && record.round>0);
@@ -393,7 +400,7 @@ test('the integrated rollout archives and compares free entries for all three ga
         SELECT id,round,cutoff,numbers FROM hall_entries UNION ALL
         SELECT id,round,cutoff,numbers FROM service_hall_us_issuances
       ) e ON e.id=p.id WHERE p.game=?`).get(game);
-    assert.equal(stored.dream,input.dream);
+    assert.equal(stored.dream,source);
     assert.deepEqual(JSON.parse(stored.report),sample);
     assert.deepEqual(JSON.parse(stored.numbers),numbers);
     assert.equal(JSON.parse(stored.reasons).length,6);
@@ -424,9 +431,7 @@ test('the integrated rollout archives and compares free entries for all three ga
   assert.equal(stats.matches,3);
   for (const game of Object.keys(combinations)) assert.equal(stats.byGame[game].byTier[1],1);
 
-  // Exercise accepted and withheld publication decisions without calling a production model.
-  const decisions=['water','calm'];
-  for (const theme of decisions) await publishAnonymous(env,comparisonTime,async()=>theme);
+  await publishAnonymous(env,comparisonTime);
   for (const game of Object.keys(combinations)) {
     const response=await viewHall({env,request:new Request(host+'/api/hall?game='+game+'&lang=en')});
     assert.equal(response.status,200);
@@ -437,7 +442,7 @@ test('the integrated rollout archives and compares free entries for all three ga
     assert.equal(Boolean(page.records[0].summary),game!=='mega');
     for (const key of ['dream','report','reasons','owner_key','revealed_at']) assert.ok(!(key in page.records[0]));
   }
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM hall_anonymous_publications WHERE state='published'").get().total,2);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM hall_public_cards").get().total,2);
   const preview=await hallRetentionStatus(env.HALL_DB,comparisonTime);
   assert.equal(preview.queue.reduce((total,row)=>total+row.scheduled,0),3);
   assert.equal(preview.log.length,0);

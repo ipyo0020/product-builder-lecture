@@ -1,5 +1,6 @@
+import {deriveCard,cardInstructions} from '../../server/hall-card.js';
 import {siteOrigin} from '../../app/site.js';
-import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
+import {instructions, parseReport, reportSchema, cardReportSchema} from '../../server/dream/report.js';
 import {freeNumbersConfigured,freeReadingReceipt,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,signHall} from '../../server/hall.js';
 import {usHallTarget} from '../../server/stats-hall.js';
 import {dreamNumbers} from '../../server/dream/lucky.js';
@@ -104,15 +105,17 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       return json({error:'turnstile'},403);
     }
 
+    const proposal=!pickle && input.hall_public_consent===true && input.hall_notice===hallNoticeVersion &&
+      env.HALL_ANONYMOUS_PUBLICATION!=='false' ? {} : null;
     const body=JSON.stringify({
       model,
       reasoning:{effort:'medium'},
       store:false,
       max_output_tokens:maxOutputTokens,
-      instructions,
+      instructions:proposal ? instructions+cardInstructions : instructions,
       input:JSON.stringify({request_type:type,locale,dream_text:dream,moods,
         lottery_enabled:false,lottery_rules:lotteryRules,verified_number_candidates:[]}),
-      text:{verbosity:'high',format:{type:'json_schema',name:'dream_report',strict:true,schema:reportSchema}}
+      text:{verbosity:'high',format:{type:'json_schema',name:'dream_report',strict:true,schema:proposal?cardReportSchema:reportSchema}}
     });
     if (pickle && !await allowPickleReading(db)) return json({error:'daily_limit'},429);
     const reservation=await reserveBudget(db,body);
@@ -149,7 +152,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       upstream=await response.json();
       await settleBudget(db,reservation,upstream?.usage).catch(()=>{});
       stage='report_validation';
-      report=parseReport(upstream,{type,locale,game:requestedGame,rule});
+      report=parseReport(upstream,{type,locale,game:requestedGame,rule,proposal});
     } catch (error) {
       const reportFailure=stage==='report_validation' ?
         known(reportFailures,error?.message) ?? (error instanceof SyntaxError ? 'invalid_report_json' : null) : null;
@@ -171,7 +174,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     let issued;
     try {
       issued=await issueNumbers(env,{session,fingerprint,dream,report,game:requestedGame,
-        notice:!pickle && input.hall_public_consent===true ? input.hall_notice : undefined,archive:!pickle && env.HALL_RETENTION_CAPTURE==='true'});
+        card:proposal && deriveCard(dream,report,proposal),notice:proposal ? hallNoticeVersion : undefined,archive:!pickle && env.HALL_RETENTION_CAPTURE==='true'});
     } catch {
       console.warn(JSON.stringify({component:'mongmong_lucky',traceId,event:'persistence_failed'}));
       return json({error:'unavailable'},503);
@@ -190,10 +193,10 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
   }
 }
 
-async function issueNumbers(env,{session,fingerprint,dream,report,game,notice,archive}) {
+async function issueNumbers(env,{session,fingerprint,dream,report,game,notice,archive,card}) {
   const {receipt,hall}=await freeReadingReceipt(env,session,fingerprint,new Date(),notice);
   const lucky=dreamNumbers(game,receipt.id,dream,report);
-  const anonymous=archive && receipt.notice===hallNoticeVersion;
+  const anonymous=receipt.notice===hallNoticeVersion && card;
 
   for (let attempt=0;attempt<2;attempt++) {
     const now=new Date();
@@ -204,7 +207,7 @@ async function issueNumbers(env,{session,fingerprint,dream,report,game,notice,ar
           report:{lucky_numbers:lucky},generatedAt:now.toISOString(),now,archive,anonymous,free:true});
       } else {
         const saved=await recordOtherGame(env,receipt,game,lucky,now,
-          archive ? {dream,initial:report,anonymous} : undefined,{free:true});
+          archive ? {dream,initial:report,anonymous} : undefined,{free:true,anonymous});
         if (saved) record={
           management:await signHall(env,{kind:'management',id:receipt.id}),
           round:usHallTarget(game,now).round
