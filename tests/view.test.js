@@ -228,7 +228,7 @@ for(const [language,advice,disclaimer] of [
 ]){
   test(`the ${language} live result keeps advice and sharing, with privacy controls available separately`,async()=>{
     const {node,dispatch,cardResult}=await setupView(async path=>{
-      if(path==='/api/context')return Response.json({dreamReports:true});
+      if(path==='/api/context')return Response.json({country:'US',dreamReports:true,storyChoices:false});
       assert.equal(path,'/api/dream');
       return Response.json({report:{
         status:'ok',title:'Moonlight',locale:language,summary:'Summary',symbols:[],life_areas:[],
@@ -237,6 +237,8 @@ for(const [language,advice,disclaimer] of [
     },language);
     const home=node("#content").innerHTML;
     assert.ok(home.includes(`href="/${language}/privacy/"`));
+    assert.match(home,language==='ko'?/현재는 번호 일치 기록만 공개돼요/:/Currently, only the number match is published/);
+    assert.doesNotMatch(home,/개인정보를 제거한 요약 형태로 공개돼요|published as summaries/);
     assert.match(home,language==="ko"?/해몽을 위해 몽몽AI에 전송돼요/:/sent to Mongmong AI for interpretation/);
     await dispatch('input',{id:'dream',value:'A dream under the moon'});
     await dispatch('submit',{id:'dream-form',querySelector:node});
@@ -291,7 +293,9 @@ for (const language of ['ko','en']) test(language+' automatic publication notice
         main_numbers:[1,2,3,4,5,6],special_numbers:[],explanations:[]}}});
   },language);
   const html=()=>node('#content').innerHTML;
-  assert.match(html(),language==='ko'?/자동으로 공개돼요/:/automatically published/);
+  assert.match(html(),language==='ko'?/번호 일치 기록이 명예의 전당에 자동으로 공개됩니다/:/the match automatically appears in the Hall of Fame/);
+  assert.match(html(),language==='ko'?/꿈 이야기와 해몽은 개인정보를 제거한 요약 형태로 공개돼요/:/published as summaries with personal information removed/);
+  assert.ok(html().includes(`href="/${language}/privacy/"`));
   assert.doesNotMatch(html(),/accept-story|type="checkbox"/);
   await dispatch('input',{id:'dream',value:'A walk by the quiet ocean'});
   await dispatch('submit',{id:'dream-form',querySelector:node});
