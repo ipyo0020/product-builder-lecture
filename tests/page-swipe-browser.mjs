@@ -331,6 +331,8 @@ async function testTypography(browser,options,language) {
     const input=route.request().postDataJSON();
     assert.equal(input.request_type,'initial');
     assert.equal(input.game,game);
+    assert.equal(input.hall_notice,'anonymous-hall-v3');
+    assert.equal(input.hall_public_consent,language==='ko');
     initialRequests++;
     return route.fulfill({json:{report:{
       status:'ok',title:'A Dream',locale:language,summary:'A concise reading summary.',symbols:[],life_areas:[],
@@ -382,6 +384,12 @@ async function testTypography(browser,options,language) {
 
     await page.locator(`input[name="dream-game"][value="${game}"] + .lottery-choice-content`).click();
     assert.equal(await page.locator('input[name="dream-game"]:checked').count(),1);
+    const consent=page.locator('input[name="hall-public-consent"]');
+    assert.equal(await consent.isChecked(),false);
+    assert.equal(await consent.evaluate(el=>el.required),false);
+    const notice=await page.locator('#dream-form button[type="submit"] + #hall-consent-info p').first().innerText();
+    assert.ok(notice.startsWith(language==='ko'?'🏆 행운번호가 공식 추첨 번호와 일치하면':'🏆 If your lucky numbers match'));
+    if (language==='ko') await consent.check();
     await page.locator('#dream').fill('A dream under a silver moon.');
     const requested=page.waitForResponse(response=>response.url()===origin+'/api/dream',{timeout:10000});
     await page.locator('#dream-form button[type="submit"]').click();

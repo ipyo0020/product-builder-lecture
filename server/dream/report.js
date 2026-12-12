@@ -41,6 +41,7 @@ export const reportSchema = object({
 });
 
 export const publicFields = {
+  public_safety:choice('safe','withhold'),
   public_dream_title:text,public_dream_keywords:array(text),
   public_dream_summary:text,public_interpretation_summary:text
 };

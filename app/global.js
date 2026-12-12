@@ -789,7 +789,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       const game=flags.lucky ? (enabled(input.game)?input.game:readingGame()) : null;
       if (liveReports) {
         const {report,hall,record}=await requestDream({
-          request_type:'initial',hall_notice:'anonymous-hall-v2',hall_public_consent:input.hallPublicConsent===true,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
+          request_type:'initial',hall_notice:'anonymous-hall-v3',hall_public_consent:input.hallPublicConsent===true,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
         },onRequest);
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,

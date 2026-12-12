@@ -376,23 +376,24 @@ test('the integrated rollout archives and compares free entries for all three ga
   const {onRequestGet:viewHall}=await import('../functions/api/hall.js');
   const {readHallStats,syncServiceHallDraws}=await import('../server/stats-hall.js');
   const {compareUsIssuances,hallRetentionStatus}=await import('../server/hall-retention.js');
-  const {publishAnonymous}=await import('../server/hall-anonymous.js');
   const combinations={};
 
   for (const game of ['lotto645','powerball','mega']) {
     const {cookie}=await browser(env);
     const source='I walked by the quiet ocean.';
-    const issued=await dreamResponse(context({...input,dream:source,game,hall_notice:'anonymous-hall-v2',hall_public_consent:game!=='mega'},host,env,cookie),
+    const issued=await dreamResponse(context({...input,dream:source,game,hall_notice:'anonymous-hall-v3',hall_public_consent:game!=='mega'},host,env,cookie),
       async(_url,{body})=>{
         const schema=JSON.parse(body).text.format.schema;
         assert.equal(schema.required.includes('public_dream_title'),game!=='mega');
+        assert.equal(schema.required.includes('public_safety'),game!=='mega');
         return Response.json(envelope(game==='mega'?sample:{...sample,
-          public_dream_title:'Quiet ocean',public_dream_keywords:['quiet','ocean','walk'],
+          public_safety:'safe',public_dream_title:'Quiet ocean',public_dream_keywords:['quiet','ocean','walk'],
           public_dream_summary:'A walk by the quiet ocean.',public_interpretation_summary:'Water suggests change. The dream explores change.'}));
       });
     assert.equal(issued.status,200);
     const {report,record}=await issued.json();
     assert.ok(record.management && record.round>0);
+    assert.ok(!Object.keys(report).some(field=>field.startsWith('public_')));
     const {main_numbers:numbers,special_numbers:special}=report.lucky_numbers;
     combinations[game]={numbers,special};
     const stored=sqlite.prepare(`SELECT p.dream,p.report,p.reasons,e.round,e.cutoff,e.numbers
@@ -431,7 +432,6 @@ test('the integrated rollout archives and compares free entries for all three ga
   assert.equal(stats.matches,3);
   for (const game of Object.keys(combinations)) assert.equal(stats.byGame[game].byTier[1],1);
 
-  await publishAnonymous(env,comparisonTime);
   for (const game of Object.keys(combinations)) {
     const response=await viewHall({env,request:new Request(host+'/api/hall?game='+game+'&lang=en')});
     assert.equal(response.status,200);

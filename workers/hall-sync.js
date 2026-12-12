@@ -3,7 +3,6 @@ import {syncKorea} from '../server/hall.js';
 import {purgeSecurity} from '../server/security.js';
 import {syncServiceHallDraws} from '../server/stats-hall.js';
 import {lotteryState, refreshLottery} from '../server/lottery-sync.js';
-import {publishAnonymous} from '../server/hall-anonymous.js';
 import {cleanupHall, compareUsIssuances} from '../server/hall-retention.js';
 
 export default {
@@ -13,9 +12,6 @@ export default {
     if (maintenance) context.waitUntil(purgeSecurity(env.HALL_DB));
     const draws=updateDraws(env,now,maintenance);
     context.waitUntil(draws);
-    if (env.HALL_ANONYMOUS_PUBLICATION==='true' && env.HALL_SYNC_ENABLED!=='false') {
-      context.waitUntil(draws.then(()=>publishAnonymous(env,now)));
-    }
     if (maintenance && env.HALL_RETENTION_CLEANUP==='true') {
       context.waitUntil(draws.then(()=>cleanupHall(env.HALL_DB,now)));
     }
