@@ -345,7 +345,7 @@ jobs:
   live-square-post:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-dream-square-live]')
     needs: deploy
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -406,7 +406,7 @@ jobs:
   coupang-evidence:
     if: contains(github.event.head_commit.message, '[coupang-evidence]')
     needs: deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - name: Capture Korean affiliate placements
