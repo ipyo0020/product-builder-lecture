@@ -678,7 +678,7 @@ const ordinaryDreams=[
   ['I walked with a friend by the quiet ocean.', 'A quiet ocean walk.', ['ocean','quiet','walk'],'rest'],
   ['My family saw a white cat in the garden.', 'A white cat in a garden.', ['cat','white','garden'],'calm'],
   ['I did not see a tiger, but I met a golden snake.', 'An encounter with a golden snake.', ['snake','golden','encounter'],'change'],
-  ['지갑을 길에서 잃어버렸어요.', '길에서 지갑을 잃어버렸어요.', ['지갑','길','분실'],'변화','no_supported_symbol']
+  ['지갑을 길에서 잃어버렸어요.', '길에서 지갑을 잃어버렸어요.', ['지갑','길','분실'],'변화']
 ];
 
 async function isolatedSummary(t,fixture,options={}) {
@@ -741,10 +741,12 @@ async function isolatedSummary(t,fixture,options={}) {
     for (const value of [row.summary_ko,row.summary_en]) {
       const summary=JSON.parse(value);
       assert.ok(summary.title && summary.content && summary.interpretation && summary.keywords.length>=2);
-      assert.doesNotMatch(value,/친구|가족|엄마|아빠|friend|family|Private reading|management/i);
+      assert.doesNotMatch(value,/김예시|예시전자|가상로|010|@|example|Private reading|management/i);
+      if (!options.roles) assert.doesNotMatch(value,/친구|가족|엄마|아빠|friend|family/i);
     }
     const local=JSON.parse(row['summary_'+locale]);
     assert.ok(local.interpretation.includes(theme));
+    if (options.exact) assert.deepEqual(local.keywords.slice().sort(),keywords.slice().sort());
     assert.ok(local.keywords.includes(keywords[0]));
     assert.ok(local.keywords.every(k=>keywords.includes(k)));
   } else {
@@ -779,10 +781,65 @@ test('only affirmative evidence for the same scene can be published',async()=>{
   assert.equal(read('하얀 강아지를 보지 않았어요.').card,null);
   assert.equal(read('하얀 강아지가 없었어요. 고양이를 봤어요.').card,null);
   assert.equal(read('하얀 나비를 봤어요. 강아지 꿈.').card,null);
-  assert.equal(read('연락처 01012345678. 하얀 강아지를 봤어요.').reason,'safety_filter');
+  assert.equal(read('연락처 01012345678. 하얀 강아지를 봤어요.').reason,'eligible');
   const saved=read('무섭지 않았어요. '.repeat(45)+'친구와 하얀 강아지를 봤어요.');
   assert.equal(saved.reason,'eligible');
   const text=renderSummary(saved.card,'ko');
   assert.match(text.interpretation,/안정/);
   assert.doesNotMatch(JSON.stringify(text),/친구|행운|무섭/);
+});
+
+// Synthetic readings: dictionary labels provide test subjects, never interpretations.
+const dictionaryScenes=[
+  ['지갑','지갑을 잃어버렸어요.','분실','변화'],
+  ['돈','돈을 주웠어요.','줍기','풍요'],
+  ['이빨','이빨이 빠졌어요.','빠짐','불안'],
+  ['신발','신발을 신었어요.','착용','변화'],
+  ['반지','반지를 찾았어요.','발견','기회'],
+  ['거울','거울을 봤어요.','관찰','자신감'],
+  ['엘리베이터','엘리베이터를 탔어요.','탑승','성장'],
+  ['열쇠','열쇠를 주웠어요.','줍기','선택'],
+  ['자동차','자동차를 탔어요.','탑승','변화'],
+  ['비행기','비행기를 탔어요.','탑승','자유'],
+  ['우산','우산을 찾았어요.','발견','안정'],
+  ['가방','가방을 잃었어요.','분실','불안'],
+  ['문','문을 열었어요.','열기','가능성'],
+  ['자전거','자전거를 탔어요.','탑승','균형'],
+  ['토끼','토끼를 만났어요.','만남','희망'],
+  ['고래','고래를 봤어요.','관찰','평온'],
+  ['돌고래','돌고래가 나타났어요.','등장','자유'],
+  ['코끼리','코끼리를 만났어요.','만남','용기'],
+  ['고양이','고양이를 봤어요.','관찰','안정'],
+  ['나비','나비가 나타났어요.','등장','성장'],
+  ['무지개','무지개를 봤어요.','관찰','희망'],
+  ['바다','바다에서 헤엄쳤어요.','수영','자유'],
+  ['기차','I boarded a train.','riding','change','train'],
+  ['거울','I saw a mirror.','watching','confidence','mirror'],
+  ['신발','I wore shoes.','wearing','stability','shoes'],
+  ['이빨','My tooth fell out.','falling out','anxiety','teeth'],
+  ['뱀','I met a snake.','encounter','change','snake'],
+  ['강아지','I saw a dog.','watching','hope','dog']
+];
+for (const [i,[name,scene,action,theme,label=name]] of dictionaryScenes.entries()) {
+  test('dictionary storage '+i+' '+name,async t=>{
+    const {symbols}=await import('../app/locales/symbol-data.js');
+    assert.ok(symbols.some(s=>s.name===(name==='이빨'?'이빨이 빠지는 꿈':name)));
+    const fixture=[scene,scene,[label,action],theme];
+    assert.equal(await isolatedSummary(t,fixture,{exact:true,game:['lotto645','mega','powerball'][i%3]}),'inserted');
+  });
+}
+for (const [label,dream,scene,keys,expected='inserted'] of [
+  ['name','친구 김예시와 지갑을 찾았어요.','친구와 지갑을 찾았어요.',['지갑','친구','발견']],
+  ['employer','예시전자 회사에서 직장 동료와 돈을 주웠어요.','회사에서 직장 동료와 돈을 주웠어요.',['돈','회사','직장 동료','줍기']],
+  ['address','주소 가상로 123. 연인과 거울을 봤어요.','연인과 거울을 봤어요.',['거울','연인','관찰']],
+  ['phone','연락처 010-1234-5678. 가족과 기차를 탔어요.','가족과 기차를 탔어요.',['기차','가족','탑승']],
+  ['unlisted lantern','풍등 옆에서 친구와 걸었어요.','친구와 걸었어요.',['친구','산책']],
+  ['unlisted pinwheel','바람개비 옆 정원에서 춤을 추었어요.','정원에서 춤을 추었어요.',['정원','춤']],
+  ['unverified object','풍등을 봤어요.','풍등을 봤어요.',['풍등','관찰'],'no_supported_symbol'],
+  ['private context','연락처 010-1234-5678. 병원에서 지갑을 찾았어요.','지갑을 찾았어요.',['지갑','발견'],'safety_filter'],
+  ['identifying proposal','지갑을 찾았어요.','01012345678 지갑을 찾았어요.',['지갑','발견'],'safety_filter'],
+  ['unrelated theme','신발을 신었어요.','신발을 신었어요.',['신발','착용'],'no_supported_theme']
+]) test('projection '+label,async t=>{
+  const override=expected==='no_supported_theme'?{summary:'휴식을 뜻해요.'}:{};
+  assert.equal(await isolatedSummary(t,[dream,scene,keys,'변화'],{roles:true,exact:true,override}),expected);
 });
