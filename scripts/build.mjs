@@ -49,6 +49,44 @@ const displayAd=code=>displayApproved ? `<aside class="display-ad site-width" ar
   <ins class="adsbygoogle" style="display:block" data-ad-client="ca-${publisher}" data-ad-slot="${displaySlot}" data-ad-format="auto" data-full-width-responsive="true"></ins>
   <script>(window.adsbygoogle=window.adsbygoogle||[]).push({});</script>
 </aside>` : '';
+// Production defaults to ON. Set COUPANG_ENABLED=false before building to disable.
+function coupangBanner(code) {
+  if (code !== 'ko' || noindex || /^(false|0|off)$/i.test(process.env.COUPANG_ENABLED ?? '')) return '';
+  // Keep the provider's parser-inserted scripts together across home re-renders.
+  const frame = `<!doctype html><html lang="ko"><meta charset="utf-8">
+    <style>body{margin:0;overflow:hidden}iframe{display:block;max-width:100%;border:0}</style>
+    <body><script src="https://ads-partners.coupang.com/g.js"></script>
+    <script>
+      if (window.PartnersCoupang) new PartnersCoupang.G({
+        id:1065708, template:"carousel", trackingCode:"AF5569012",
+        width:String(document.documentElement.clientWidth), height:"140", tsource:""
+      });
+    </script></body></html>`;
+  return `<style>
+    html:not(:lang(ko)) .coupang, #content:not(.home) ~ .coupang, #content[hidden] ~ .coupang { display:none }
+    .coupang { width:min(680px,calc(100% - 24px)); margin:32px auto; text-align:center; color:#ddd5f6; font:14px/1.65 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
+    .coupang iframe { display:block; width:100%; height:140px; margin:0 auto 12px; border:0; border-radius:12px; background:#211c36 }
+    @media(max-width:703px){ .coupang iframe { max-width:320px } }
+  </style>
+  <aside class="coupang" aria-label="쿠팡 파트너스 광고">
+    <iframe title="쿠팡 관심 상품 추천" height="140" data-srcdoc="${escape(frame)}"></iframe>
+    이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+  </aside>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const frame = document.querySelector('.coupang iframe[data-srcdoc]');
+      if (!frame || document.documentElement.lang !== 'ko') return;
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting || !frame.dataset.srcdoc) return;
+        observer.disconnect();
+        frame.srcdoc = frame.dataset.srcdoc;
+        delete frame.dataset.srcdoc;
+      }, {rootMargin:'300px'});
+      observer.observe(frame);
+    });
+  </script>`;
+}
+
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 // Kakao's JavaScript key is public client configuration scoped to the registered origin.
 // The Kakao JavaScript key is public. Use the registered app on the official build.
@@ -195,6 +233,7 @@ for(const [code,locale] of Object.entries(languages)){
       </div>
       ${serviceIntroduction(t)}`)
     .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
+    .replace('<footer class="site-footer"',()=>coupangBanner(code)+'<footer class="site-footer"')
     .replace('<!-- site-footer -->',()=>siteFooter(code));
   await writeFile(`${output}/${code}/index.html`,landing);
   if(code==='ko') await writeFile(`${output}/index.html`,
@@ -308,6 +347,7 @@ ${optionalAnalytics}</head>
 <body><main>${breadcrumbs(trail,navLabel)}
 <article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header>
 ${editedBody}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
+${coupangBanner(code)}
 ${relatedLinks}
 ${fullEdit ? displayAd(code) : ''}
 ${shareControls(code,{article:true})}
