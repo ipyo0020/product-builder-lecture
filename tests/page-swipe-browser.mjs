@@ -512,14 +512,21 @@ async function testTypography(browser,options,language) {
 }
 
 async function testRelease(browser,device,automatic=false) {
-  servedRelease='aaaaaaaaaaaa';
+  // Also exercise the full release-aware worker, not just the legacy worker.
+  servedRelease=automatic?'bbbbbbbbbbbb':'aaaaaaaaaaaa';
+  if (automatic && process.env.GITHUB_ACTIONS==='true') {
+    const live=await fetch('https://mongmongai.com/version.json',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+      .then(response=>response.json()).catch(()=>null);
+    if (/^[0-9a-f]{12}$/.test(live?.release) && live.release!==release) servedRelease=live.release;
+  }
+  const previous=servedRelease;
   const page=await open(browser,device,{standalone:true});
   try {
     const values={'mongmongi.hallManagement':'fixture-code','dream-gyeol.records.v1':'[]','mongmongi.lottery':'mega'};
     await page.evaluate(values=>{
       for(const [key,value] of Object.entries(values)) localStorage.setItem(key,value);
     },values);
-    if (browser.browserType().name==='chromium') {
+    if (browser.browserType().name()==='chromium') {
       await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
       await page.evaluate(async()=>{
         await caches.open('mongmong-static-v1');
@@ -547,14 +554,15 @@ async function testRelease(browser,device,automatic=false) {
     assert.equal(await page.locator('#pwa-update').count(),0);
     assert.ok(!page.url().includes('mm_update='));
     assert.ok(await page.evaluate(id=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/app/install.js?v='+id)),release));
-    if (browser.browserType().name==='chromium') {
+    if (browser.browserType().name()==='chromium') {
       await page.waitForFunction(async()=>!(await caches.has('mongmong-static-v1')));
       assert.equal(await page.evaluate(()=>caches.has('unrelated-cache')),true);
+      console.log('Chromium cache migration passed: old app cache removed, unrelated storage preserved.');
     }
     await page.reload({waitUntil:'networkidle'});
     assert.equal(await page.locator('#pwa-update').count(),0);
     for(const [key,value] of Object.entries(values)) assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),value);
-    console.log('PWA release transition passed:',browser.browserType().name,automatic?'automatic':'button',release);
+    console.log('PWA release transition passed:',browser.browserType().name(),automatic?'automatic':'button',previous,'to',release);
   } finally { servedRelease=release; await page.close(); }
 }
 
