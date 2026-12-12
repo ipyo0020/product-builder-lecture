@@ -1,3 +1,4 @@
+import {generalGuide} from '../../app/hall-guides.js';
 import {configured,ready} from '../../server/hall.js';
 import {readHallStats,usHallComparisons} from '../../server/stats-hall.js';
 import {games} from '../../app/lottery.js';
@@ -87,14 +88,16 @@ export async function onRequestGet({request,env}) {
     }
     const results=rows.results.slice(0,20);
     const publicationEnabled=env.HALL_ANONYMOUS_PUBLICATION!=='false';
-    const summaries=publicationEnabled ? await published(db,results,query.get('lang'),game) : new Map();
+    const language=query.get('lang')==='ko'?'ko':'en';
+    const summaries=publicationEnabled ? await published(db,results,language,game) : new Map();
     const hasPublishedStories=publicationEnabled && (summaries.size>0 || await hasPublishedStory(db,game));
     return json({game,active:Boolean(await ready(env)),stats,hasPublishedStories,hasMore:rows.results.length>20,
       latest:latest ? {...latest,numbers:JSON.parse(latest.numbers)} : null,
-      records:results.map(row=>({
+      records:results.map((row,index)=>({
         round:row.round,tier:row.tier,date:row.date,special:row.special,bonus:row.bonus,bonus_matched:row.bonus_matched,
         numbers:JSON.parse(row.numbers),winning:JSON.parse(row.winning),matched:JSON.parse(row.matched),
-        summary:null,...summaries.get(row.id)
+        summary:null,...summaries.get(row.id),
+        generalGuide:summaries.has(row.id)?null:generalGuide(game,row.round,language,page*20+index)
       }))});
   } catch (error) {
     if (!isKorea && String(error).includes('no such table: service_hall_')) {

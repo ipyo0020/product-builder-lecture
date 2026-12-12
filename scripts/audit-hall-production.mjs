@@ -101,6 +101,9 @@ const publicChecks=await Promise.all(Object.keys(games).map(async game=>{
   return {
     game,feed_http:feed.status,feed_status:feed.data.status,api_draw:feed.data.draws?.[0]?.date??null,
     hall_http:hall.status,records_on_first_page:hall.data.records?.length??null,
+    general_guides:hall.data.records?.filter(row=>row.generalGuide?.kind==='general').length,
+    verified_cards:hall.data.records?.filter(row=>row.summary).length,
+    protected_fields_absent:hall.data.records?.every(row=>!['dream','report','management','owner_key','session_id','entry_id','author','nickname'].some(key=>key in row)),
     stories:hall.data.hasPublishedStories??null,public_active:hall.data.active??null,
     hall_matches:stats?.matches??null,db_matches:list.reduce((total,row)=>total+row.count,0),
     database_agrees:hall.status===200 && hall.data.game===game && stats?.generated===issued &&

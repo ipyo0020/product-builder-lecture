@@ -19,8 +19,8 @@ export function serviceIntroduction(t){
    "해몽을 받으면 내 꿈에 맞는 행운번호가 결과에 바로 표시돼요.",
    "Your dream-inspired numbers appear automatically with your reading.")],
   ["🏆",t("명예의 전당","Hall of Fame"),t(
-   "몽몽이가 제공한 번호와 공식 추첨 결과의 일치 기록을 확인할 수 있어요. 이 기록은 실제 구매나 당첨을 확인하지 않아요.",
-   "See matches between Mongmong numbers and official draw results. These records do not verify ticket purchases or prizes.")]
+   "번호 일치 기록과 일반 꿈 상징 해설을 함께 볼 수 있어요. 이 기록은 실제 구매나 당첨을 확인하지 않아요.",
+   "Explore official number matches alongside general dream symbol guides. These records do not verify ticket purchases or prizes.")]
  ];
  return `<section class="service-intro site-width" aria-labelledby="service-title">
   <div class="service-overview">

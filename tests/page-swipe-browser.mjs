@@ -285,6 +285,8 @@ async function testHallTabs(browser,options) {
     await verifyMatchAura(page.locator('.hall-celebration'));
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
     assert.equal(await page.locator('.hall-empty-story,.hall-fiction-label').count(),0);
+    assert.equal(await page.locator('.hall-cards [data-guide="general"] .hall-keywords span').count(),3);
+    assert.match(await page.locator('.hall-guide-note').innerText(),/independent/);
     await page.emulateMedia({reducedMotion:'reduce'});
     const still=await page.locator('.hall-celebration .matched').first().evaluate(ball=>
       [getComputedStyle(ball,'::before').animationName,getComputedStyle(ball,'::after').animationName]);
@@ -301,11 +303,15 @@ async function testHallTabs(browser,options) {
     await verifyMatchAura(page.locator('.hall-celebration'));
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
     assert.equal(await page.locator('.hall-empty-story,.hall-fiction-label').count(),0);
+    assert.equal(await page.locator('.hall-cards [data-guide="general"] .hall-keywords span').count(),3);
+    assert.match(await page.locator('.hall-guide-note').innerText(),/independent/);
     await page.locator('#hall-tab-mega').click();
     await page.getByText('mega-latest',{exact:false}).waitFor();
     await page.locator('.hall-cards .hall-card').first().waitFor();
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
     assert.equal(await page.locator('.hall-empty-story,.hall-fiction-label').count(),0);
+    assert.equal(await page.locator('.hall-cards [data-guide="general"] .hall-keywords span').count(),3);
+    assert.match(await page.locator('.hall-guide-note').innerText(),/independent/);
     const nav=await page.locator('.navigation-primary').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
     if (options.isMobile) {assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.height)<=1);}
     else assert.notEqual(nav.position,'fixed');
@@ -331,8 +337,7 @@ async function testTypography(browser,options,language) {
     const input=route.request().postDataJSON();
     assert.equal(input.request_type,'initial');
     assert.equal(input.game,game);
-    assert.equal(input.hall_notice,'anonymous-hall-v3');
-    assert.equal(input.hall_public_consent,language==='ko');
+    assert.ok(!('hall_public_consent' in input) && !('hall_notice' in input));
     initialRequests++;
     return route.fulfill({json:{report:{
       status:'ok',title:'A Dream',locale:language,summary:'A concise reading summary.',symbols:[],life_areas:[],
@@ -384,12 +389,10 @@ async function testTypography(browser,options,language) {
 
     await page.locator(`input[name="dream-game"][value="${game}"] + .lottery-choice-content`).click();
     assert.equal(await page.locator('input[name="dream-game"]:checked').count(),1);
-    const consent=page.locator('input[name="hall-public-consent"]');
-    assert.equal(await consent.isChecked(),false);
-    assert.equal(await consent.evaluate(el=>el.required),false);
-    const notice=await page.locator('#dream-form button[type="submit"] + #hall-consent-info p').first().innerText();
-    assert.ok(notice.startsWith(language==='ko'?'🏆 행운번호가 공식 추첨 번호와 일치하면':'🏆 If your lucky numbers match'));
-    if (language==='ko') await consent.check();
+    assert.equal(await page.locator('[name="hall-public-consent"]').count(),0);
+    await page.locator('#hall-registration + button[type="submit"]').waitFor();
+    const notice=await page.locator('#hall-registration').innerText();
+    assert.ok(notice.includes(language==='ko'?'일반 꿈 상징 해설':'general dream symbol guide'));
     await page.locator('#dream').fill('A dream under a silver moon.');
     const requested=page.waitForResponse(response=>response.url()===origin+'/api/dream',{timeout:10000});
     await page.locator('#dream-form button[type="submit"]').click();

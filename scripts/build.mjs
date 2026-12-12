@@ -375,7 +375,8 @@ function hallGuideSection(code){
   const sections=[
     ko?'행운번호와 명예의 전당':'Lucky numbers and the Hall of Fame',
     ko?'해몽에서 선택한 복권의 발급 번호를 해당 회차 공식 추첨 번호와 비교합니다. 복권별 판정 기준을 적용하고, 일치 등급별로 집계합니다.':'We compare the numbers issued for the lottery you chose against the official results for that draw, using that lottery’s match rules.',
-    ko?'번호가 일치하면 꿈 이야기의 공개 여부와 관계없이 통계에 포함되며, 번호·회차·등수는 익명으로 표시됩니다. 몽몽이는 복권을 판매하지 않습니다. 번호가 일치해도 복권을 구매하거나 당첨금을 수령했다는 뜻은 아닙니다.':'Matches count regardless of whether a dream story is published. Numbers, draw and tier can appear anonymously. Mongmong does not sell tickets. A match does not establish a ticket purchase or prize claim.'
+    languages[code].hallPolicy,
+    ko?'번호가 일치하면 통계에 자동으로 포함됩니다. 몽몽이는 복권을 판매하지 않습니다. 번호가 일치해도 복권을 구매하거나 당첨금을 수령했다는 뜻은 아닙니다.':'Matches count automatically. Mongmong does not sell tickets. A match does not establish a ticket purchase or prize claim.'
   ];
   const [title,...paragraphs]=sections;
   return `<section id="hall-guide"><h2>${escape(title)}</h2>${paragraphs.map(text=>`<p>${escape(text)}</p>`).join('')}</section>`;

@@ -281,3 +281,8 @@
 }
 #pwa-update p { flex-basis:100%; margin:0; font-weight:700; }
 #pwa-update button { min-height:44px; padding:.6rem 1rem; }
+
+.hall-guide-type { color:#e6cdff; font-size:.82rem; font-weight:700; letter-spacing:.025em; margin-bottom:.45rem; }
+.hall-general .hall-guide-note { margin:.1rem 0 1rem; font-size:.85rem; color:#d6cce4; line-height:1.55; }
+.hall-general h4 { padding-top:.9rem; border-top:1px solid #eacaff30; }
+.hall-general a { display:inline-flex; align-items:center; gap:.45rem; color:#ffdfa1; font-size:.9rem; min-height:44px; }

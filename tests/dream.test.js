@@ -364,7 +364,7 @@ test('unavailable reading totals do not affect results or the duplicate guard',a
   assert.equal(duplicate.status,409);
 });
 
-test('the integrated rollout archives and compares free entries for all three games with optional publication consent',async t=>{
+test('the integrated rollout archives and compares free entries for all three games with separate editorial guides',async t=>{
   const {sqlite,env}=hallEnvironment();
   t.after(()=>sqlite.close());
   t.mock.method(console,'log',()=>{});
@@ -384,14 +384,14 @@ test('the integrated rollout archives and compares free entries for all three ga
     const issued=await dreamResponse(context({...input,dream:source,game,hall_notice:'anonymous-hall-v3',hall_public_consent:game!=='mega'},host,env,cookie),
       async(_url,{body})=>{
         const schema=JSON.parse(body).text.format.schema;
-        assert.equal(schema.required.includes('public_dream_title'),game!=='mega');
-        assert.equal(schema.required.includes('public_safety'),game!=='mega');
-        return Response.json(envelope(game==='mega'?sample:{...sample,
-          public_safety:'safe',public_dream_title:'Quiet ocean',public_dream_keywords:['quiet','ocean','walk'],
-          public_dream_summary:'A walk by the quiet ocean.',public_interpretation_summary:'Water suggests change. The dream explores change.'}));
+        assert.ok(!schema.required.some(k=>k.startsWith('public_')));
+        return Response.json(envelope(sample));
       });
     assert.equal(issued.status,200);
-    const {report,record}=await issued.json();
+    const {report,record,generalGuide}=await issued.json();
+    assert.equal(generalGuide.kind,'general');
+    assert.equal(generalGuide.keywords.length,3);
+    assert.ok(!JSON.stringify(generalGuide).includes(source));
     assert.ok(record.management && record.round>0);
     assert.ok(!Object.keys(report).some(field=>field.startsWith('public_')));
     const {main_numbers:numbers,special_numbers:special}=report.lucky_numbers;
@@ -408,7 +408,7 @@ test('the integrated rollout archives and compares free entries for all three ga
     assert.ok(stored.round>0 && Number.isFinite(Date.parse(stored.cutoff)));
   }
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_stories').get().total,0);
-  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_anonymous_publications').get().total,2);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM hall_anonymous_publications').get().total,0);
 
   const kr=sqlite.prepare('SELECT round,cutoff FROM hall_entries').get();
   const koreanDate=kr.cutoff.slice(0,10);
@@ -439,10 +439,13 @@ test('the integrated rollout archives and compares free entries for all three ga
     assert.equal(page.stats.matches,1);
     assert.equal(page.records[0].tier,1);
     assert.deepEqual(page.records[0].numbers,combinations[game].numbers);
-    assert.equal(Boolean(page.records[0].summary),game!=='mega');
+    assert.equal(page.records[0].summary,null);
+    assert.equal(page.records[0].generalGuide.kind,'general');
+    assert.equal(page.hasPublishedStories,false);
+    assert.doesNotMatch(JSON.stringify(page),/The quiet shore|I walked by the quiet ocean|free-reading:/);
     for (const key of ['dream','report','reasons','owner_key','revealed_at']) assert.ok(!(key in page.records[0]));
   }
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM hall_public_cards").get().total,2);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE name='hall_public_cards'").get().total,0);
   const preview=await hallRetentionStatus(env.HALL_DB,comparisonTime);
   assert.equal(preview.queue.reduce((total,row)=>total+row.scheduled,0),3);
   assert.equal(preview.log.length,0);
