@@ -1,3 +1,4 @@
+import {symbolGuide} from '../app/hall-guides.js';
 // Stable bilingual vocabulary. Only these terms can cross the public boundary.
 // The model proposes a scene; the dream and reading must independently support it.
 const symbols=[
@@ -79,6 +80,7 @@ export function renderCard(code,lang) {
     title:ko ? (place?place+'에서의 ':'')+subject+' 꿈'+(event?' · '+event:'')
       : 'Dreaming of '+subject+(place?' by a '+place:'')+(event?' · '+event:''),
     keywords,
+    guide:symbolGuide(subject,themes[theme],themes[second],ko),
     content:scene+(extras.length ? (ko?' ‘'+extras.join('’, ‘')+'’ 같은 표현이 그 순간을 그려 줘요.'
       :' The scene was described as '+extras.join(' and ')+'.'):''),
     interpretation:ko ? '몽몽이는 이 꿈을 ‘'+meaning+'’이라는 주제로 풀이했어요. '+

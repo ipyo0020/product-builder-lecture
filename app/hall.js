@@ -1,4 +1,3 @@
-import {generalGuide} from './hall-guides.js';
 
 const labels = {
   ko:{lotto645:'한국 로또 6/45',powerball:'미국 Powerball',mega:'미국 Mega Millions'},
@@ -30,23 +29,7 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
     <p class="hall-match-summary"><span class="hall-match-count">${copy('hallMatchCount').replace('{count}',item.matched.length)}</span>${item.bonus_matched?' · '+copy('hallBonusMatch'):''}</p>`;
   const drawLabel=item=>`<p>${esc(lotteryLabel(game,language))} · ${copy('hallRound')} ${esc(item.round)}${item.date?` · <time datetime="${esc(item.date)}">${esc(item.date)}</time>`:''}</p>`;
   const tags=keywords=>`<div class="hall-keywords">${keywords.map(word=>`<span>${esc(word)}</span>`).join('')}</div>`;
-  function guideView(item,index) {
-    const guide=item.generalGuide?.kind==='general' ? item.generalGuide :
-      generalGuide(game,item.round,language,(filters.page||0)*20+index);
-    const lang=language==='ko'?'ko':'en';
-    const destination=lang==='en' && ['호랑이','싸움','나비'].includes(guide.slug)
-      ? '/en/dictionary/' : '/'+lang+'/dictionary/'+encodeURIComponent(guide.slug)+'/';
-    return `<section class="hall-dream-card hall-general" data-guide="general">
-      <div class="hall-guide-type"><span aria-hidden="true">✦</span> ${copy('hallGeneral')}</div>
-      <p class="hall-guide-note">${copy('hallGeneralNote')}</p>
-      <h4>${esc(guide.title)}</h4>
-      ${tags(guide.keywords)}
-      ${secondary(copy('hallScene'),guide.scene)}
-      ${secondary(copy('hallReading'),guide.interpretation)}
-      <a href="${destination}">${copy('hallDictionary')} <span aria-hidden="true">→</span></a>
-    </section>`;
-  }
-  const card = (item,index)=>`<article class="global-example hall-card hall-celebration lottery-match-emphasis">
+  const card = (item)=>`<article class="global-example hall-card hall-celebration lottery-match-emphasis">
     <div class="hall-celebrate-heading"><span aria-hidden="true">🏆</span>
       <h3>${copy('hallCongratulations')} · ${tierText(item.tier)}</h3></div>
     ${drawLabel(item)}${numbers(item)}
@@ -56,8 +39,9 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
       ${tags(item.summary.keywords??[])}
       ${secondary(copy('hallDream'),item.summary.content)}
       ${secondary(copy('hallReading'),item.summary.interpretation)}
+      ${item.summary.guide ? `<div class="hall-general" data-guide="matched">${secondary(copy('hallGeneral'),item.summary.guide)}</div>` : ''}
       ${item.reference ? `<small>${copy('hallPublicationReference')} · ${esc(item.reference)}</small>` : ''}
-    </section>` : guideView(item,index)}
+    </section>` : ''}
     </article>`;
   const hasMatches=records.length>0 || data?.stats?.matches>0 || data?.hasPublishedStories;
   const showEmpty=Boolean(data && !data.error && !hasMatches && !hideExamples);

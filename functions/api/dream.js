@@ -1,4 +1,3 @@
-import {generalGuide} from '../../app/hall-guides.js';
 import {siteOrigin} from '../../app/site.js';
 import {instructions, parseReport, reportSchema} from '../../server/dream/report.js';
 import {freeNumbersConfigured,freeReadingReceipt,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,signHall} from '../../server/hall.js';
@@ -183,10 +182,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     }
     completed=true;
     countReading=!pickle && new URL(request.url).origin===siteOrigin;
-    // A public draw has an editorial guide independent of any private input.
-    // Its source is the shared bilingual catalog, never an owner-linked database row.
-    return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record,
-      generalGuide:generalGuide(requestedGame,issued.record?.round,locale)});
+    return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record});
   } catch {
     return json({error:'unavailable'},503);
   } finally {

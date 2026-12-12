@@ -183,8 +183,9 @@ test('only enrolled matches can publish verified cards, and owner deletion prese
   assert.equal((await query(env,'?game=mega')).hasPublishedStories,false);
   const publication=page.records.find(row=>row.summary);
   assert.match(publication.summary.title,/뱀/);
-  assert.equal(publication.generalGuide,null);
-  assert.ok(page.records.filter(row=>!row.summary).every(row=>row.generalGuide.kind==='general'));
+  assert.match(publication.summary.guide,/뱀.*기회.*풍요/);
+  assert.match(renderCard(card,'en').guide,/snake.*opportunity.*abundance/);
+  assert.ok(page.records.filter(row=>!row.summary).every(row=>!row.generalGuide));
   assert.equal(JSON.stringify(page).includes(enrolled.management),false);
   for(const key of ['entry_id','session_id','owner_key','management','dream','report','reasons','card','notice']) {
     assert.equal(Object.hasOwn(publication,key),false);
@@ -201,7 +202,7 @@ test('only enrolled matches can publish verified cards, and owner deletion prese
   assert.ok((await query(env)).records.every(row=>row.summary===null));
   const afterDeletion=await query(env);
   assert.equal(afterDeletion.hasPublishedStories,false);
-  assert.ok(afterDeletion.records.every(row=>!row.summary && row.generalGuide.kind==='general'));
+  assert.ok(afterDeletion.records.every(row=>!row.summary && !row.generalGuide));
   assert.equal((await query(env)).stats.matches,3);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_public_cards').get().n,0);
   sqlite.close();
@@ -218,21 +219,23 @@ test('every game hides fictional cards on empty filtered pages with a real match
   }
 });
 
-test('bilingual guides are independent of names, numbers, personal stories and management IDs',async()=>{
-  const {generalGuide}=await import('../app/hall-guides.js');
+test('bilingual guides require a verified public summary and ignore stale unrelated examples',async()=>{
+  const {renderCard}=await import('../server/hall-card.js');
   const {hallView}=await import('../app/hall.js');
   const {games}=await import('../app/lottery.js');
   for (const language of ['ko','en']) for(const game of Object.keys(games)) {
     const copy=(await import('../app/locales/'+language+'.js')).default;
-    const guide=generalGuide(game,1254,language);
-    assert.equal(guide.kind,'general');
-    assert.equal(guide.keywords.length,3);
     const render=extra=>hallView({language,official:'',statistics:'',copy:key=>copy[key],esc:String,game,games,
       data:{records:[{round:1254,tier:5,date:'2026-12-12',matched:[1,2,3],winning:[1,2,3,4,5,6],bonus:7,...extra}]},
       filters:{page:0,tier:'',sort:'latest'},panel:(_,body)=>body,button:()=>'',balls:()=>''});
     const html=render({dream:'sensitive text',report:'unpublished',owner_key:'secret',numbers:[1,2,3,7,8,9]});
     assert.equal(html,render({numbers:[4,5,6,8,9,10]}));
-    assert.ok(html.includes(guide.title) && html.includes(copy.hallGeneralNote));
+    assert.equal(html,render({generalGuide:{kind:'general',title:'stale'}}));
+    assert.doesNotMatch(html,/data-guide|hall-guide-note/);
+    const summary=renderCard({words:[0,24,29],theme:10},language);
+    const approved=render({summary});
+    assert.ok(approved.includes(summary.guide));
+    assert.match(approved,language==='ko'?/뱀.*풍요/:/snake.*abundance/);
     assert.doesNotMatch(html,/sensitive text|unpublished|secret|undefined/);
   }
 });

@@ -364,7 +364,7 @@ test('unavailable reading totals do not affect results or the duplicate guard',a
   assert.equal(duplicate.status,409);
 });
 
-test('the integrated rollout archives and compares free entries for all three games with separate editorial guides',async t=>{
+test('the integrated rollout archives and compares free entries for all three games without unrelated guides',async t=>{
   const {sqlite,env}=hallEnvironment();
   t.after(()=>sqlite.close());
   t.mock.method(console,'log',()=>{});
@@ -389,9 +389,7 @@ test('the integrated rollout archives and compares free entries for all three ga
       });
     assert.equal(issued.status,200);
     const {report,record,generalGuide}=await issued.json();
-    assert.equal(generalGuide.kind,'general');
-    assert.equal(generalGuide.keywords.length,3);
-    assert.ok(!JSON.stringify(generalGuide).includes(source));
+    assert.equal(generalGuide,undefined);
     assert.ok(record.management && record.round>0);
     assert.ok(!Object.keys(report).some(field=>field.startsWith('public_')));
     const {main_numbers:numbers,special_numbers:special}=report.lucky_numbers;
@@ -440,7 +438,7 @@ test('the integrated rollout archives and compares free entries for all three ga
     assert.equal(page.records[0].tier,1);
     assert.deepEqual(page.records[0].numbers,combinations[game].numbers);
     assert.equal(page.records[0].summary,null);
-    assert.equal(page.records[0].generalGuide.kind,'general');
+    assert.equal(page.records[0].generalGuide,undefined);
     assert.equal(page.hasPublishedStories,false);
     assert.doesNotMatch(JSON.stringify(page),/The quiet shore|I walked by the quiet ocean|free-reading:/);
     for (const key of ['dream','report','reasons','owner_key','revealed_at']) assert.ok(!(key in page.records[0]));
