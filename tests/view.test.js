@@ -237,8 +237,8 @@ for(const [language,advice,disclaimer] of [
     },language);
     const home=node("#content").innerHTML;
     assert.ok(home.includes(`href="/${language}/privacy/"`));
-    assert.match(home,language==='ko'?/현재는 번호 일치 기록만 공개돼요/:/Currently, only the number match is published/);
-    assert.doesNotMatch(home,/개인정보를 제거한 요약 형태로 공개돼요|published as summaries/);
+    assert.ok(home.includes(language==='ko'?'향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.' : 'In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.'));
+    assert.doesNotMatch(home,/내 꿈과 해몽은 비공개로 유지돼요|Your dream and reading stay private/);
     assert.match(home,language==="ko"?/해몽을 위해 몽몽AI에 전송돼요/:/sent to Mongmong AI for interpretation/);
     await dispatch('input',{id:'dream',value:'A dream under the moon'});
     await dispatch('submit',{id:'dream-form',querySelector:node});
@@ -294,7 +294,7 @@ for (const language of ['ko','en']) test(language+' automatic publication notice
   },language);
   const html=()=>node('#content').innerHTML;
   assert.match(html(),language==='ko'?/번호 일치 기록이 명예의 전당에 자동으로 공개됩니다/:/the match automatically appears in the Hall of Fame/);
-  assert.match(html(),language==='ko'?/꿈 이야기와 해몽은 개인정보를 제거한 요약 형태로 공개돼요/:/published as summaries with personal information removed/);
+  assert.ok(html().includes(language==='ko'?'향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.' : 'In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.'));
   assert.ok(html().includes(`href="/${language}/privacy/"`));
   assert.doesNotMatch(html(),/accept-story|type="checkbox"/);
   await dispatch('input',{id:'dream',value:'A walk by the quiet ocean'});

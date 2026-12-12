@@ -159,3 +159,31 @@ const audit={round1254,observed,issuance,rounds:byRound,migrations:migrations.ma
 const json=JSON.stringify(audit);
 console.log('HALL_PRODUCTION_AUDIT '+json);
 if (summary) appendFileSync(summary,'\n### Read-only Hall production audit\n\n```json\n'+JSON.stringify(audit,null,2)+'\n```\n');
+
+// Compare only Hall flags, never emit account settings, identifiers or user content.
+if (process.env.RUNNER_TEMP) {
+  const settings=async path=>{
+    const response=await fetch(cf+'/accounts/'+account+'/'+path,{headers,signal:AbortSignal.timeout(15000)});
+    const data=await response.json();
+    if (!response.ok || !data.success) throw Error('Cannot read Hall configuration');
+    return data.result;
+  };
+  const before=file=>JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/'+file,'utf8')).result;
+  const pagesVars=p=>p.deployment_configs.production.env_vars??{};
+  const workerVars=w=>Object.fromEntries(w.bindings.map(b=>[b.name,b]));
+  const state=vars=>Object.fromEntries(['HALL_STORY_APPROVAL','HALL_ANONYMOUS_PUBLICATION','HALL_SYNC_ENABLED'].map(key=>{
+    const v=vars[key],value=v?.value??v?.text;
+    return [key,!v?'absent':value==null?'redacted':['true','false','text-v1'].includes(value)?value:'other'];
+  }));
+  const pagesAfter=await settings('pages/projects/product-builder-lecture');
+  const workerAfter=await settings('workers/scripts/mongmong-hall-sync/settings');
+  const [counts]=await select(`SELECT COUNT(*) AS stored,COUNT(published) AS published,
+    COUNT(CASE WHEN json_valid(summary_ko) AND json_valid(summary_en) THEN
+      CASE WHEN length(json_extract(summary_ko,'$.content'))>0 AND length(json_extract(summary_ko,'$.interpretation'))>0
+      AND length(json_extract(summary_en,'$.content'))>0 AND length(json_extract(summary_en,'$.interpretation'))>0 THEN 1 END END) AS bilingual
+    FROM hall_story_choices WHERE notice='text-v1'`);
+  console.log('HALL_NOTICE_AUDIT',JSON.stringify({
+    pages:[state(pagesVars(before('mongmong-pages-project.json'))),state(pagesVars(pagesAfter))],
+    worker:[state(workerVars(before('worker-settings.json'))),state(workerVars(workerAfter))],
+    storyChoices:context.data.storyChoices,counts:counts[0]}));
+}

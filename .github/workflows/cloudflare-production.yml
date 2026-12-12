@@ -305,6 +305,39 @@ jobs:
           print('Both AdSense crawler user agents received the correct ads.txt and one ownership tag on each language homepage.')
           PY
 
+      - name: Read-only bilingual mobile Hall notice and PWA check
+        if: contains(github.event.head_commit.message, '[verify-hall-notice]')
+        run: |
+          dir="$RUNNER_TEMP/notice-browser"
+          npm install --prefix "$dir" --no-save playwright@1.57.0
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          node --input-type=module - "$dir" <<'JS'
+          import {createRequire} from 'node:module';
+          import assert from 'node:assert/strict';
+          const {chromium,devices}=createRequire(process.argv[2]+'/package.json')('playwright');
+          const {release}=createRequire(import.meta.url)('./dist/version.json');
+          const browser=await chromium.launch();
+          try {
+            for (const lang of ['ko','en']) {
+              const page=await browser.newPage({...devices['Pixel 7'],locale:lang==='ko'?'ko-KR':'en-US'});
+              await page.route('**/*',route=>{
+                const r=route.request();
+                return r.method()==='GET' && new URL(r.url()).origin==='https://mongmongai.com' ? route.continue() : route.abort();
+              });
+              await page.goto('https://mongmongai.com/'+lang+'/',{waitUntil:'domcontentloaded',timeout:45000});
+              const expected=(await import('./app/locales/'+lang+'.js')).default;
+              await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:30000});
+              await page.reload({waitUntil:'domcontentloaded'});
+              await page.locator('#hall-registration').getByText(expected.hallGuideHint,{exact:false}).first().waitFor({state:'visible'});
+              assert.equal(await page.locator('#hall-registration a').getAttribute('href'),'/'+lang+'/privacy/');
+              assert.equal(await page.locator('meta[name="mongmong-release"]').getAttribute('content'),release);
+              assert.ok(await page.evaluate(()=>!!navigator.serviceWorker.controller));
+              console.log('MOBILE_HALL_OK',lang,release);
+              await page.close();
+            }
+          } finally {await browser.close();}
+          JS
+
   live-free-numbers:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[verify-free-numbers-live]')
     needs: deploy
