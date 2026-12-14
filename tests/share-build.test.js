@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cp,mkdtemp,readFile,rm,stat} from 'node:fs/promises';
+import {cp,mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -175,6 +175,27 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.doesNotMatch(productionRoot,/data-live-preview/);
   assert.equal(await read('ads.txt'),'google.com, pub-4765606211957897, DIRECT, f08c47fec0942fa0\n');
 
+  const settingsPath=join(cwd,'scripts/ad-settings.json');
+  const switches=JSON.parse(await readFile(settingsPath,'utf8'));
+  const all=Object.fromEntries(Object.keys(switches).map(key=>[key,true]));
+  const events=JSON.parse(await readFile(join(cwd,'scripts/coupang-events.json'),'utf8'));
+  for(const changes of [{coupang:false},{dynamic:false,left:false},{right:false},{rightTop:false},{rightBottom:false}]){
+    const flags={...all,...changes,adsense:false};
+    await writeFile(settingsPath,JSON.stringify(flags));
+    execFileSync(process.execPath,['scripts/build.mjs'],{cwd,stdio:'inherit',env:{...env,COUPANG_ENABLED:'true',CF_PAGES:'1',CF_PAGES_BRANCH:'main',ADSENSE_DISPLAY_APPROVED:'true',ADSENSE_DISPLAY_SLOT:'0000000000'}});
+    const home=await read('ko/index.html');
+    for(const html of [home,await read('ko/dictionary/dog/index.html')]){
+      assert.equal(html.includes('ads-partners.coupang.com/g.js'),flags.coupang && flags.dynamic);
+      assert.doesNotMatch(html,/adsbygoogle[.]js|<aside class="display-ad/);
+      if(!flags.coupang)assert.doesNotMatch(html,/partner-rail|partner-space|class="coupang"/);
+    }
+    for(const e of events.events){
+      const shown=flags.coupang && events.enabled && !events.reserveForAdSense && e.enabled && flags[e.side] && flags[e.placement];
+      assert.equal(home.includes(e.image),shown);
+      assert.equal(home.includes(e.url),shown);
+    }
+  }
+  await writeFile(settingsPath,JSON.stringify({...all,coupang:false}));
   // Build a fixture without opening a browser or requesting a real ad.
   execFileSync(process.execPath,['scripts/build.mjs'],{
     cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'main',

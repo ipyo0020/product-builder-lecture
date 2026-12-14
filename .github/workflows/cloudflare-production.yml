@@ -471,10 +471,12 @@ jobs:
                   continue;
                 }
                 if (name==='home') {
-                  await page.waitForTimeout(1500);
+                  await page.waitForFunction(()=>[...document.querySelectorAll('.partner-rail img')].every(i=>i.src && i.complete),null,{timeout:15000});
+                  await page.waitForTimeout(500);
                   const rails=await page.locator('.partner-rail:visible a').evaluateAll(nodes=>nodes.map(a=>{
                     const {x,y,width,height}=a.getBoundingClientRect();
-                    return {x,y,width,height};
+                    const img=a.querySelector('img');
+                    return {x,y,width,height,original:[img.naturalWidth,img.naturalHeight],href:a.href};
                   }));
                   console.log('Event rails:',JSON.stringify(rails));
                 }

@@ -41,8 +41,9 @@ const adsText=noindex?'':await readFile('ads.txt','utf8');
 const publisher=adsText.match(/^google\.com,\s*(pub-\d{16}),\s*DIRECT,\s*f08c47fec0942fa0\s*$/im)?.[1];
 if (!noindex && !publisher) throw new Error('Missing Google AdSense publisher in ads.txt');
 const adsenseMeta=publisher ? `<meta name="google-adsense-account" content="ca-${publisher}">` : '';
+const ads=JSON.parse(await readFile('scripts/ad-settings.json','utf8'));
 const displaySlot=process.env.ADSENSE_DISPLAY_SLOT??'';
-const displayApproved=publisher && !preview && process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH==='main' &&
+const displayApproved=ads.adsense && publisher && !preview && process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH==='main' &&
   process.env.ADSENSE_DISPLAY_APPROVED==='true' && /^\d{10}$/.test(displaySlot);
 const displayAd=code=>displayApproved ? `<aside class="display-ad site-width" aria-label="${code==='ko'?'광고':'Advertisement'}">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${publisher}" crossorigin="anonymous"></script>
@@ -126,42 +127,28 @@ function mountCenterAd(source) {
 const eventSettings=JSON.parse(await readFile('scripts/coupang-events.json','utf8'));
 function eventRails(){
   if(!eventSettings.enabled || eventSettings.reserveForAdSense)return '';
-  const cards=eventSettings.events.map(({enabled,side,title,url,image,endsAt},i)=>{
-    if(!enabled)return null;
+  const cards=eventSettings.events.map(({enabled,side,title,url,image,endsAt,placement},i)=>{
+    if(!enabled || !ads[side] || !ads[placement])return null;
     if(!/^https:\/\/link\.coupang\.com\/a\/[\w-]+$/.test(url) ||
-       (image && !image.startsWith('https://')) || (endsAt && !Number.isFinite(Date.parse(endsAt))))
+       !/^https:\/\/img\d+a\.coupangcdn\.com\/image\/affiliate\/event\/promotion\/[\w./-]+$/.test(image) || (endsAt && !Number.isFinite(Date.parse(endsAt))))
       throw Error('Invalid Coupang event '+(i+1));
-    const art=image?`<img alt="" loading="lazy" src="${escape(image)}">`:
-      `<svg viewBox="0 0 120 56" width="120" height="56" aria-hidden="true" fill="none">
-        <ellipse cx="60" cy="28" rx="49" ry="12" stroke="currentColor" opacity=".44" transform="rotate(${[-15,14,-8][i%3]} 60 28)"/>
-        <path fill="currentColor" d="${[
-          'M69 8A21 21 0 1 0 81 37A19 19 0 0 1 69 8Z',
-          'M60 4Q63 25 81 28Q63 31 60 52Q57 31 39 28Q57 25 60 4Z',
-          'M60 7L79 22L60 49L41 22ZM60 12L48 22L60 40L72 22Z'
-        ][i%3]}" fill-rule="evenodd"/>
-        <path d="M23 13h8m-4-4v8m62 21h10m-5-5v10" stroke="currentColor" stroke-linecap="round"/>
-      </svg>`;
-    return {side,html:`<a href="${escape(url)}" target="_blank" rel="sponsored noopener noreferrer"${endsAt?' data-end="'+Date.parse(endsAt)+'"':''}>
-      ${art}<strong>${escape(title)}</strong><span>이벤트 보기 ↗</span></a>`};
+    return {side,html:`<a hidden href="${escape(url)}" target="_blank" rel="sponsored noopener noreferrer"${endsAt?' data-end="'+Date.parse(endsAt)+'"':''}><img alt="${escape(title)}" data-src="${escape(image)}"></a>`};
   }).filter(Boolean);
+  if(!cards.length)return '';
   return `<style>
-    .partner-rail{display:none}
+    .partner-rail,.partner-rail a[hidden]{display:none}
     @media (min-width:1440px) and (min-height:640px) and (hover:hover) and (pointer:fine){
       html:lang(ko) #content.home:not([hidden]) ~ .partner-rail:not([hidden]){
-        display:grid;position:fixed;top:50%;transform:translateY(-50%);gap:14px;width:164px;z-index:1;
-        text-align:center;color:#e5c478;word-break:keep-all
+        display:flex;flex-direction:column;gap:12px;position:fixed;top:104px;width:var(--rail-size);
+        max-height:calc(100dvh - 120px);overflow-y:auto;scrollbar-width:none;
+        z-index:1;text-align:center;word-break:keep-all
       }
-      .partner-rail[data-side=left]{left:max(10px,calc(50% - 740px))}
-      .partner-rail[data-side=right]{right:max(10px,calc(50% - 740px))}
+      .partner-rail::-webkit-scrollbar{display:none}
+      .partner-rail[data-side=left]{left:var(--rail-inset)}
+      .partner-rail[data-side=right]{right:var(--rail-inset)}
       .partner-rail small{font:13px/1.55 system-ui,sans-serif;color:#e5dcfa}
-      .partner-rail a{display:grid;justify-items:center;gap:9px;padding:16px 5px 18px;
-        border:1px solid #765e96;border-radius:18px;background:radial-gradient(ellipse at 50% 0,#493164,#19152f 74%);
-        color:inherit;text-decoration:none;box-shadow:0 8px 22px #05020e50}
-      .partner-rail[data-side=right] a:last-child{background:radial-gradient(ellipse at 50% 0,#303769,#171429 74%)}
-      .partner-rail a:is(:hover,:focus-visible){outline:2px solid #e5c478;outline-offset:3px}
-      .partner-rail img{max-width:100%;max-height:80px;object-fit:contain}
-      .partner-rail strong{font-size:16px;color:#fff5de;line-height:1.4}
-      .partner-rail span{font-size:13px;border-top:1px solid #ffffff30;padding:8px 7px 0}
+      .partner-rail a,.partner-rail small{flex:none}
+      .partner-rail img{display:block;width:100%;height:auto}
     }
   </style>${['left','right'].map(side=>{
     const content=cards.filter(c=>c.side===side).map(c=>c.html).join('');
@@ -174,22 +161,42 @@ function eventRails(){
 function watchRails(){
   const rails=[...document.querySelectorAll('.partner-rail')];
   const root=document.querySelector('#content');
+  const desktop=matchMedia('(min-width:1440px) and (min-height:640px) and (hover:hover) and (pointer:fine)');
   function update(){
-    const area=root.querySelector('.home-content');
-    const box=area?.getBoundingClientRect();
     const width=document.documentElement.clientWidth;
+    const bounds=[...root.querySelectorAll(':scope > .site-width')].map(el=>el.getBoundingClientRect());
+    const gap=Math.floor(Math.min(...bounds.flatMap(b=>[b.left,width-b.right])));
+    const available=Math.min(240,gap-22);
     const blocked=document.querySelector('[data-adsense-side-rail],.google-side-rail,[data-anchor-status="displayed"][data-anchor-shown],ins.adsbygoogle[data-ad-format="vertical"]') ||
       [...document.querySelectorAll('ins.adsbygoogle,iframe[id^="aswift_"],iframe[id^="google_ads_iframe"]')].some(el=>{
         const r=el.getBoundingClientRect();
-        return r.width && r.height && (r.left<190 || r.right>width-190);
+        return r.width && r.height && (r.left<gap || r.right>width-gap);
       });
-    const off=!box || width<1420 || box.left<194 || width-box.right<194 || !!blocked ||
+    const off=!desktop.matches || root.hidden || document.documentElement.lang!=='ko' ||
+      !bounds.length || available<160 || !!blocked ||
       navigator.maxTouchPoints>1 && /Android|iPhone|iPad|Macintosh|Mobile/i.test(navigator.userAgent);
     for(const rail of rails){
-      for(const a of rail.querySelectorAll('[data-end]'))if(Number(a.dataset.end)<=Date.now())a.remove();
-      rail.hidden=off || !rail.querySelector('a');
-      if(rail.offsetHeight>innerHeight-140)rail.hidden=true;
+      for(const a of rail.querySelectorAll('a')){
+        if(a.dataset.end && Number(a.dataset.end)<=Date.now()){a.remove();continue}
+        const img=a.firstElementChild;
+        if(off || img.hasAttribute('src'))continue;
+        img.onload=()=>{a.hidden=false;schedule()};
+        img.onerror=()=>{a.remove();schedule()};
+        img.src=img.dataset.src;
+      }
     }
+    // Measure decoded originals before display. Use one width and top for both sides.
+    const loaded=rails.map(rail=>[...rail.querySelectorAll('a:not([hidden]) img')]);
+    const maxRatio=Math.max(...loaded.map(images=>images.reduce((h,img)=>h+img.naturalHeight/img.naturalWidth,0)));
+    const fit=maxRatio ? Math.floor((innerHeight-208)/maxRatio) : available;
+    const size=Math.min(available,Math.max(160,fit),Math.max(160,Math.min(...loaded.flat().map(img=>img.naturalWidth))));
+    rails.forEach((rail,i)=>{
+      rail.hidden=off || !loaded[i].length;
+      if(rail.hidden)return;
+      const inset=Math.max(6,gap-size-16);
+      if(rail.style.getPropertyValue('--rail-size')!==size+'px')rail.style.setProperty('--rail-size',size+'px');
+      if(rail.style.getPropertyValue('--rail-inset')!==inset+'px')rail.style.setProperty('--rail-inset',inset+'px');
+    });
   }
   let pending=false;
   function schedule(){
@@ -197,6 +204,8 @@ function watchRails(){
     pending=true;
     requestAnimationFrame(()=>{pending=false;update()});
   }
+  desktop.addEventListener('change',schedule);
+  new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class','data-anchor-status','data-adsense-side-rail']});
   new ResizeObserver(schedule).observe(root);
   window.addEventListener('resize',schedule);
@@ -223,7 +232,9 @@ new PartnersCoupang.G({"id":1066438,"template":"carousel","trackingCode":"AF5569
 }
 
 function coupangBanner(code,home=false) {
-  if (code !== 'ko' || noindex || /^(false|0|off)$/i.test(process.env.COUPANG_ENABLED ?? '')) return '';
+  if (!ads.coupang || code !== 'ko' || noindex || /^(false|0|off)$/i.test(process.env.COUPANG_ENABLED ?? '')) return '';
+  const rails=home?eventRails():'';
+  if(!ads.dynamic)return rails;
   // Keep the provider's parser-inserted scripts together across home re-renders.
   const frame = `<!doctype html><html lang="ko"><meta charset="utf-8">
     <style>body{margin:0;overflow:hidden}iframe{display:block;max-width:100%;border:0}</style>
@@ -234,7 +245,7 @@ function coupangBanner(code,home=false) {
         width:String(document.documentElement.clientWidth), height:"140", tsource:""
       });
     </script></body></html>`;
-  return `${home?centerBanner()+eventRails():""}<style>
+  return `${home?centerBanner()+rails:""}<style>
     html:not(:lang(ko)) .coupang, #content:not(.home) ~ .coupang, #content[hidden] ~ .coupang { display:none }
     .coupang { width:min(680px,calc(100% - 24px)); margin:32px auto; text-align:center; color:#ddd5f6; font:14px/1.65 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
     .coupang iframe { display:block; width:100%; height:140px; margin:0 auto 12px; border:0; border-radius:12px; background:#211c36 }

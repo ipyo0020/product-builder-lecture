@@ -1,0 +1,76 @@
+name: 몽몽이 광고 관리
+on:
+  workflow_dispatch:
+    inputs:
+      coupang:
+        description: 쿠팡 파트너스 전체
+        type: choice
+        options: ['유지', 'ON', 'OFF']
+      left:
+        description: 왼쪽 이벤트 01
+        type: choice
+        options: ['유지', 'ON', 'OFF']
+      right:
+        description: 오른쪽 이벤트 전체
+        type: choice
+        options: ['유지', 'ON', 'OFF']
+      rightTop:
+        description: 오른쪽 상단 이벤트 02
+        type: choice
+        options: ['유지', 'ON', 'OFF']
+      rightBottom:
+        description: 오른쪽 하단 이벤트 03
+        type: choice
+        options: ['유지', 'ON', 'OFF']
+      dynamic:
+        description: 쿠팡 다이나믹 배너 전체
+        type: choice
+        options: ['유지', 'ON', 'OFF']
+      adsense:
+        description: Google AdSense (승인 및 슬롯 등록 필요)
+        type: choice
+        options: ['유지', 'ON', 'OFF']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: mongmong-ad-settings
+  cancel-in-progress: false
+jobs:
+  save:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: 광고 설정 저장 및 운영 배포 요청
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHOICES: ${{ toJSON(inputs) }}
+        run: |
+          set -euo pipefail
+          path="repos/$GITHUB_REPOSITORY/contents/scripts/ad-settings.json"
+          gh api "$path?ref=main" > current.json
+          node <<'JS'
+          const fs=require('node:fs');
+          const file=JSON.parse(fs.readFileSync('current.json'));
+          const settings=JSON.parse(Buffer.from(file.content,'base64'));
+          const input=JSON.parse(process.env.CHOICES);
+          const before=JSON.stringify(settings);
+          const rows=['| 광고 | 설정 |','|---|---|'];
+          for(const key of Object.keys(settings)){
+            const value=input[key] || '유지';
+            if(!['유지','ON','OFF'].includes(value))throw Error('Invalid choice');
+            if(value!=='유지')settings[key]=value==='ON';
+            rows.push('| '+key+' | '+(settings[key]?'ON':'OFF')+' |');
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,rows.join('\n')+'\n');
+          if(before!==JSON.stringify(settings)){
+            const content=Buffer.from(JSON.stringify(settings,null,2)+'\n').toString('base64');
+            fs.writeFileSync('update.json',JSON.stringify({message:'Update advertising settings',branch:'main',sha:file.sha,content}));
+          }
+          JS
+          if test -f update.json; then
+            gh api -X PUT "$path" --input update.json --jq .commit.sha
+            gh workflow run cloudflare-production.yml --ref main
+            echo "운영 배포를 요청했습니다. [배포 상태](https://github.com/$GITHUB_REPOSITORY/actions/workflows/cloudflare-production.yml)" >> "$GITHUB_STEP_SUMMARY"
+          fi

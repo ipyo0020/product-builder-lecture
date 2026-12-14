@@ -6,7 +6,16 @@ const fields={
 };
 
 export function securityAdmin(copy,panel) {
-  return panel(copy('securityAdmin'),`<form id="security-admin" class="global-admin">
+  const repo='https://github.com/ipyo0020/product-builder-lecture';
+  const ads=document.documentElement.lang==='ko'?panel('광고 관리',`
+    <div class="chips">
+      <a class="chip" href="${repo}/actions/workflows/ad-settings.yml" rel="noopener noreferrer" target="_blank">광고 ON/OFF</a>
+      <a class="chip" href="${repo}/blob/main/scripts/ad-settings.json" rel="noopener noreferrer" target="_blank">저장된 설정</a>
+      <a class="chip" href="${repo}/blob/main/scripts/coupang-events.json" rel="noopener noreferrer" target="_blank">이벤트 이미지와 링크</a>
+    </div>
+    <p>GitHub 관리자 계정으로 Run workflow를 열고 main에서 변경할 광고만 선택해 실행하세요. 운영 배포가 끝나면 적용됩니다.</p>
+    <p>쿠팡 전체를 끄면 개별 설정은 보존됩니다. 애드센스는 승인과 광고 슬롯 등록 후에만 노출됩니다.</p>`):'';
+  return ads+panel(copy('securityAdmin'),`<form id="security-admin" class="global-admin">
     <label>${copy('securitySecret')} <input name="secret" type="password" autocomplete="off" required></label>
     <button class="secondary" type="submit" value="load">${copy('securityLoad')}</button>
     <button class="secondary" type="submit" value="lottery-status">${copy('lotterySyncStatus')}</button>

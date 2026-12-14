@@ -2,8 +2,32 @@
   "enabled": true,
   "reserveForAdSense": false,
   "events": [
-    {"enabled":true,"side":"left","title":"쿠팡 이벤트 01","url":"https://link.coupang.com/a/jteQ4yYrIq","image":"","endsAt":null},
-    {"enabled":true,"side":"right","title":"쿠팡 이벤트 02","url":"https://link.coupang.com/a/jteS6hhSnY","image":"","endsAt":null},
-    {"enabled":true,"side":"right","title":"쿠팡 이벤트 03","url":"https://link.coupang.com/a/jteUdQhB12","image":"","endsAt":null}
+    {
+      "enabled": true,
+      "side": "left",
+      "title": "쿠팡 이벤트 01",
+      "url": "https://link.coupang.com/a/jteQ4yYrIq",
+      "image": "https://img3a.coupangcdn.com/image/affiliate/event/promotion/2026/12/14/3b52ee583b83007c01b6df5310b9662a.png",
+      "endsAt": null,
+      "placement": "left"
+    },
+    {
+      "enabled": true,
+      "side": "right",
+      "title": "쿠팡 이벤트 02",
+      "url": "https://link.coupang.com/a/jteS6hhSnY",
+      "image": "https://img2a.coupangcdn.com/image/affiliate/event/promotion/2026/12/14/865271588e83006d01b6d65310b8e8b1.png",
+      "endsAt": null,
+      "placement": "rightTop"
+    },
+    {
+      "enabled": true,
+      "side": "right",
+      "title": "쿠팡 이벤트 03",
+      "url": "https://link.coupang.com/a/jteUdQhB12",
+      "image": "https://img3a.coupangcdn.com/image/affiliate/event/promotion/2026/12/14/95527d589e8300db01b6cc5310b7d8cc.png",
+      "endsAt": null,
+      "placement": "rightBottom"
+    }
   ]
 }
