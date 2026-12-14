@@ -199,7 +199,7 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
     }
     if (choice && issued.reused) diagnose('reused','existing_issuance');
     completed=true;
-    countReading=!pickle && new URL(request.url).origin===siteOrigin;
+    countReading=new URL(request.url).origin===siteOrigin;
     return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record});
   } catch {
     return json({error:'unavailable'},503);
