@@ -123,6 +123,88 @@ function mountCenterAd(source) {
   window.addEventListener('resize',layout);
   layout();
 }
+const eventSettings=JSON.parse(await readFile('scripts/coupang-events.json','utf8'));
+function eventRails(){
+  if(!eventSettings.enabled || eventSettings.reserveForAdSense)return '';
+  const cards=eventSettings.events.map(({enabled,side,title,url,image,endsAt},i)=>{
+    if(!enabled)return null;
+    if(!/^https:\/\/link\.coupang\.com\/a\/[\w-]+$/.test(url) ||
+       (image && !image.startsWith('https://')) || (endsAt && !Number.isFinite(Date.parse(endsAt))))
+      throw Error('Invalid Coupang event '+(i+1));
+    const art=image?`<img alt="" loading="lazy" src="${escape(image)}">`:
+      `<svg viewBox="0 0 120 56" width="120" height="56" aria-hidden="true" fill="none">
+        <ellipse cx="60" cy="28" rx="49" ry="12" stroke="currentColor" opacity=".44" transform="rotate(${[-15,14,-8][i%3]} 60 28)"/>
+        <path fill="currentColor" d="${[
+          'M69 8A21 21 0 1 0 81 37A19 19 0 0 1 69 8Z',
+          'M60 4Q63 25 81 28Q63 31 60 52Q57 31 39 28Q57 25 60 4Z',
+          'M60 7L79 22L60 49L41 22ZM60 12L48 22L60 40L72 22Z'
+        ][i%3]}" fill-rule="evenodd"/>
+        <path d="M23 13h8m-4-4v8m62 21h10m-5-5v10" stroke="currentColor" stroke-linecap="round"/>
+      </svg>`;
+    return {side,html:`<a href="${escape(url)}" target="_blank" rel="sponsored noopener noreferrer"${endsAt?' data-end="'+Date.parse(endsAt)+'"':''}>
+      ${art}<strong>${escape(title)}</strong><span>이벤트 보기 ↗</span></a>`};
+  }).filter(Boolean);
+  return `<style>
+    .partner-rail{display:none}
+    @media (min-width:1440px) and (min-height:640px) and (hover:hover) and (pointer:fine){
+      html:lang(ko) #content.home:not([hidden]) ~ .partner-rail:not([hidden]){
+        display:grid;position:fixed;top:50%;transform:translateY(-50%);gap:14px;width:164px;z-index:1;
+        text-align:center;color:#e5c478;word-break:keep-all
+      }
+      .partner-rail[data-side=left]{left:max(10px,calc(50% - 740px))}
+      .partner-rail[data-side=right]{right:max(10px,calc(50% - 740px))}
+      .partner-rail small{font:13px/1.55 system-ui,sans-serif;color:#e5dcfa}
+      .partner-rail a{display:grid;justify-items:center;gap:9px;padding:16px 5px 18px;
+        border:1px solid #765e96;border-radius:18px;background:radial-gradient(ellipse at 50% 0,#493164,#19152f 74%);
+        color:inherit;text-decoration:none;box-shadow:0 8px 22px #05020e50}
+      .partner-rail[data-side=right] a:last-child{background:radial-gradient(ellipse at 50% 0,#303769,#171429 74%)}
+      .partner-rail a:is(:hover,:focus-visible){outline:2px solid #e5c478;outline-offset:3px}
+      .partner-rail img{max-width:100%;max-height:80px;object-fit:contain}
+      .partner-rail strong{font-size:16px;color:#fff5de;line-height:1.4}
+      .partner-rail span{font-size:13px;border-top:1px solid #ffffff30;padding:8px 7px 0}
+    }
+  </style>${['left','right'].map(side=>{
+    const content=cards.filter(c=>c.side===side).map(c=>c.html).join('');
+    return content?`<aside hidden class="partner-rail" data-side="${side}" aria-label="쿠팡 이벤트 광고">
+      <small>광고 · 쿠팡 파트너스 활동으로 일정액의 수수료를 제공받습니다.</small>${content}</aside>`:'';
+  }).join('')}
+  <script>(${watchRails})()</script>`;
+}
+
+function watchRails(){
+  const rails=[...document.querySelectorAll('.partner-rail')];
+  const root=document.querySelector('#content');
+  function update(){
+    const area=root.querySelector('.home-content');
+    const box=area?.getBoundingClientRect();
+    const width=document.documentElement.clientWidth;
+    const blocked=document.querySelector('[data-adsense-side-rail],.google-side-rail,[data-anchor-status="displayed"][data-anchor-shown],ins.adsbygoogle[data-ad-format="vertical"]') ||
+      [...document.querySelectorAll('ins.adsbygoogle,iframe[id^="aswift_"],iframe[id^="google_ads_iframe"]')].some(el=>{
+        const r=el.getBoundingClientRect();
+        return r.width && r.height && (r.left<190 || r.right>width-190);
+      });
+    const off=!box || width<1420 || box.left<194 || width-box.right<194 || !!blocked ||
+      navigator.maxTouchPoints>1 && /Android|iPhone|iPad|Macintosh|Mobile/i.test(navigator.userAgent);
+    for(const rail of rails){
+      for(const a of rail.querySelectorAll('[data-end]'))if(Number(a.dataset.end)<=Date.now())a.remove();
+      rail.hidden=off || !rail.querySelector('a');
+      if(rail.offsetHeight>innerHeight-140)rail.hidden=true;
+    }
+  }
+  let pending=false;
+  function schedule(){
+    if(pending)return;
+    pending=true;
+    requestAnimationFrame(()=>{pending=false;update()});
+  }
+  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class','data-anchor-status','data-adsense-side-rail']});
+  new ResizeObserver(schedule).observe(root);
+  window.addEventListener('resize',schedule);
+  document.addEventListener('visibilitychange',schedule);
+  if(document.querySelector('.partner-rail [data-end]'))setInterval(schedule,60000);
+  update();
+}
+
 function centerBanner(){
   const source=`<!doctype html><html lang="ko"><meta charset="utf-8"><style>body{margin:0;overflow:hidden}iframe{border:0;display:block}</style><body>
 <script src="https://ads-partners.coupang.com/g.js"></script>
@@ -152,7 +234,7 @@ function coupangBanner(code,home=false) {
         width:String(document.documentElement.clientWidth), height:"140", tsource:""
       });
     </script></body></html>`;
-  return `${home?centerBanner():""}<style>
+  return `${home?centerBanner()+eventRails():""}<style>
     html:not(:lang(ko)) .coupang, #content:not(.home) ~ .coupang, #content[hidden] ~ .coupang { display:none }
     .coupang { width:min(680px,calc(100% - 24px)); margin:32px auto; text-align:center; color:#ddd5f6; font:14px/1.65 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
     .coupang iframe { display:block; width:100%; height:140px; margin:0 auto 12px; border:0; border-radius:12px; background:#211c36 }

@@ -459,10 +459,32 @@ jobs:
           (async () => {
             const browser = await chromium.launch();
             try {
-              for (const [name,path,width] of [['home','/ko/',1280],['dog','/ko/dictionary/dog/',390]]) {
+              for (const [name,path,width] of [['home','/ko/',1440],['mobile','/ko/',390],['dog','/ko/dictionary/dog/',390]]) {
                 const page = await browser.newPage({viewport:{width,height:900},locale:'ko-KR'});
                 await page.goto('https://mongmongai.com'+path,{waitUntil:'domcontentloaded'});
-                const ad = page.locator('.coupang');
+                await page.locator('#dream, article').first().waitFor();
+                if (name==='mobile') {
+                  if (await page.locator('#partner-center:visible,.partner-rail:visible').count()) throw Error('Mobile ad layout regression');
+                  await page.screenshot({path:'mobile.png'});
+                  console.log('Mobile home: no desktop ads');
+                  await page.close();
+                  continue;
+                }
+                if (name==='home') {
+                  await page.waitForTimeout(1500);
+                  const rails=await page.locator('.partner-rail:visible a').evaluateAll(nodes=>nodes.map(a=>{
+                    const {x,y,width,height}=a.getBoundingClientRect();
+                    return {x,y,width,height};
+                  }));
+                  console.log('Event rails:',JSON.stringify(rails));
+                }
+                const ad = page.locator(name==='home'?'#partner-center':'.coupang');
+                if(name==='home' && !await ad.waitFor({state:'visible',timeout:15000}).then(()=>true,()=>false)){
+                  await page.screenshot({path:'home.png'});
+                  console.warn('::warning::Center ad unavailable. Check provider availability and settings.');
+                  await page.close();
+                  continue;
+                }
                 await ad.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
                 const product = ad.frameLocator('iframe').locator('iframe');
                 const visible = await product.waitFor({state:'visible',timeout:15000}).then(()=>true,()=>false);
@@ -481,5 +503,6 @@ jobs:
           name: coupang-evidence
           path: |
             home.png
+            mobile.png
             dog.png
           retention-days: 7

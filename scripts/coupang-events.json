@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "reserveForAdSense": false,
+  "events": [
+    {"enabled":true,"side":"left","title":"쿠팡 이벤트 01","url":"https://link.coupang.com/a/jteQ4yYrIq","image":"","endsAt":null},
+    {"enabled":true,"side":"right","title":"쿠팡 이벤트 02","url":"https://link.coupang.com/a/jteS6hhSnY","image":"","endsAt":null},
+    {"enabled":true,"side":"right","title":"쿠팡 이벤트 03","url":"https://link.coupang.com/a/jteUdQhB12","image":"","endsAt":null}
+  ]
+}

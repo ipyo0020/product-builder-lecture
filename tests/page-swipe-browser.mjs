@@ -574,6 +574,55 @@ async function testRelease(browser,device,automatic=false) {
   } finally { servedRelease=release; await page.close(); }
 }
 
+async function testRails(browser){
+  const config=JSON.parse(await readFile('scripts/coupang-events.json','utf8'));
+  const current=config.events.filter(e=>e.enabled && (!e.endsAt || Date.parse(e.endsAt)>Date.now()));
+  const expected=['left','right'].flatMap(side=>current.filter(e=>e.side===side));
+  if(!config.enabled || config.reserveForAdSense || !expected.length)return;
+  for(const [mode,options] of [['desktop',{viewport:{width:1440,height:900}}],['phone',devices['Pixel 7']],['tablet',{viewport:{width:1536,height:1024},hasTouch:true}]]){
+    const page=await browser.newPage({...options,serviceWorkers:'block'});
+    await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+    await page.goto(origin+'/ko/#home');
+    await page.locator('#dream').waitFor();
+    const visible=page.locator('.partner-rail:visible a');
+    if(mode==='desktop'){
+      await visible.first().waitFor({timeout:5000});
+      const verify=async()=>{
+        const links=await visible.evaluateAll(nodes=>nodes.map(a=>{
+          const {x,y,width,bottom}=a.getBoundingClientRect();
+          return {x,y,width,bottom,url:a.href,rel:a.rel,target:a.target};
+        }));
+        assert.equal(links.length,expected.length);
+        assert.deepEqual(links.map(l=>l.url),expected.map(e=>e.url));
+        for(const l of links){
+          assert.equal(l.rel,'sponsored noopener noreferrer');
+          assert.equal(l.target,'_blank');
+          assert.ok(l.width>=160 && l.width<=180 && l.y>0 && l.bottom<900);
+        }
+        links.forEach((l,i)=>{
+          assert.ok(expected[i].side==='left'?l.x+l.width<190:l.x>=1250);
+          if(i && expected[i-1].side===expected[i].side)assert.ok(links[i-1].x===l.x && links[i-1].bottom<l.y);
+        });
+        return links[0].y;
+      };
+      const y=await verify();
+      await page.evaluate(()=>scrollTo(0,560));
+      assert.equal(await verify(),y);
+      await page.setViewportSize({width:1439,height:900});
+      assert.equal(await visible.count(),0);
+      await page.setViewportSize({width:1600,height:900});
+      await visible.first().waitFor();
+      await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<aside data-adsense-side-rail></aside>'));
+      await visible.first().waitFor({state:'hidden'});
+      await page.goto(origin+'/en/#home');
+      await page.locator('#dream').waitFor();
+    }
+    assert.equal(await visible.count(),0);
+    console.log('RAILS_OK',mode);
+    await page.close();
+  }
+}
+
 async function testPartner(browser){
   for(const [mode,options] of [['desktop',{viewport:{width:1440,height:950}}],['mobile',devices['Pixel 7']],['blocked',{viewport:{width:1440,height:900}}]]){
     const page=await browser.newPage({...options,serviceWorkers:'block'});
@@ -631,6 +680,7 @@ async function testPartner(browser){
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
   await testPartner(browsers[0]);
+  await testRails(browsers[0]);
   await testRelease(browsers[0],devices['Pixel 7']);
   await testRelease(browsers[1],devices['iPhone 13']);
   await testRelease(browsers[0],{viewport:{width:1366,height:900}},true);
