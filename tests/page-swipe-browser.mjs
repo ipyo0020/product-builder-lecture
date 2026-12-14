@@ -574,8 +574,63 @@ async function testRelease(browser,device,automatic=false) {
   } finally { servedRelease=release; await page.close(); }
 }
 
+async function testPartner(browser){
+  for(const [mode,options] of [['desktop',{viewport:{width:1440,height:950}}],['mobile',devices['Pixel 7']],['blocked',{viewport:{width:1440,height:900}}]]){
+    const page=await browser.newPage({...options,serviceWorkers:'block'});
+    let requests=0;
+    await page.route('**/*',route=>{
+      const url=route.request().url();
+      if(url===origin+'/api/context')return route.fulfill({json:{}});
+      if(url==='https://ads-partners.coupang.com/g.js'){
+        requests++;
+        if(mode==='blocked')return route.abort();
+        return route.fulfill({contentType:'application/javascript',body:`
+          window.PartnersCoupang={G:function(o){
+            if(o.id!==1066438)return;
+            const f=document.createElement('iframe');
+            f.src='data:text/html,creative';
+            f.width=o.width;
+            f.height=o.height;
+            document.body.append(f);
+          }};`});
+      }
+      return url.startsWith(origin+'/')?route.continue():route.abort();
+    });
+    await page.goto(origin+'/ko/#home');
+    await page.locator('#dream').waitFor();
+    const ad=page.locator('#partner-center');
+    async function position(before,after){
+      await page.locator(before+' + #partner-space + '+after).waitFor({state:'attached',timeout:7000});
+      const box=await ad.boundingBox();
+      const banner=await ad.locator('iframe').boundingBox();
+      const slot=await page.locator('#partner-space').boundingBox();
+      assert.equal(banner.width,680);
+      assert.equal(banner.height,140);
+      assert.ok(Math.abs(box.x-slot.x)<2 && Math.abs(box.y-slot.y)<2);
+      assert.ok(Math.abs(box.x+340-720)<3);
+      assert.equal(requests,1);
+    }
+    if(mode==='desktop')await position('[data-service-stats="home"]','.popular');
+    if(mode==='blocked')await page.waitForFunction(()=>!document.querySelector('#partner-center'));
+    if(mode!=='desktop')assert.equal(await page.locator('#partner-space,#partner-center').count(),0);
+    await page.locator('#dream').fill('꿈에서 하늘을 나는 돼지와 강아지를 보았어요.');
+    await page.locator('#dream-form').evaluate(form=>form.requestSubmit());
+    await page.locator('[data-share-block="result"]').waitFor({state:'attached'});
+    if(mode==='desktop'){
+      await position('[data-share-block="result"]','.result-next-actions');
+      await page.setViewportSize({width:900,height:800});
+      await ad.waitFor({state:'hidden'});
+      await page.setViewportSize({width:1440,height:950});
+      await position('[data-share-block="result"]','.result-next-actions');
+    }else assert.equal(await page.locator('#partner-space,#partner-center').count(),0);
+    console.log('CENTER_OK',mode);
+    await page.close();
+  }
+}
+
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
+  await testPartner(browsers[0]);
   await testRelease(browsers[0],devices['Pixel 7']);
   await testRelease(browsers[1],devices['iPhone 13']);
   await testRelease(browsers[0],{viewport:{width:1366,height:900}},true);

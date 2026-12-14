@@ -50,7 +50,97 @@ const displayAd=code=>displayApproved ? `<aside class="display-ad site-width" ar
   <script>(window.adsbygoogle=window.adsbygoogle||[]).push({});</script>
 </aside>` : '';
 // Production defaults to ON. Set COUPANG_ENABLED=false before building to disable.
-function coupangBanner(code) {
+// Keep one browsing context alive while the SPA replaces #content.
+function mountCenterAd(source) {
+  const root=document.querySelector('#content');
+  const desktop=matchMedia('(min-width: 1024px) and (hover:hover) and (pointer:fine)');
+  const ad=document.createElement('aside');
+  ad.id='partner-center';
+  ad.setAttribute('aria-label','쿠팡 파트너스 광고');
+  ad.textContent='광고 · 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+  const frame=document.createElement('iframe');
+  frame.title='쿠팡 파트너스 추천 상품';
+  frame.width='680';
+  frame.height='140';
+  ad.append(frame);
+  const slot=document.createElement('div');
+  slot.id='partner-space';
+  let ready=false, started=false, timer;
+  function fail(){
+    clearTimeout(timer);
+    ready=false;
+    ad.remove();
+    slot.remove();
+  }
+  function start(){
+    started=true;
+    frame.addEventListener('load',()=>{
+      const doc=frame.contentDocument;
+      if(!doc?.defaultView?.PartnersCoupang) return fail();
+      const observer=new MutationObserver(check);
+      function check(){
+        const creative=doc.querySelector('iframe[src]:not([src=""]):not([src="about:blank"]),img[src]');
+        if(!creative || (creative.tagName==='IMG' && !creative.naturalWidth))return;
+        observer.disconnect();
+        clearTimeout(timer);
+        ready=true;
+        layout();
+      }
+      observer.observe(doc.body,{childList:true,subtree:true,attributes:true});
+      doc.addEventListener('load',check,true);
+      doc.addEventListener('error',fail,true);
+      check();
+    },{once:true});
+    frame.onerror=fail;
+    frame.srcdoc=source;
+    document.body.append(ad);
+    timer=setTimeout(fail,12000);
+  }
+  function layout(){
+    const anchor=root.querySelector('.home-content [data-service-stats="home"],.result-next [data-share-block="result"]');
+    const eligible=desktop.matches && document.documentElement.lang==='ko' && !root.hidden &&
+      anchor && anchor.parentElement.clientWidth>=680 && anchor.getClientRects().length;
+    if(!eligible){
+      slot.remove();
+      ad.style.visibility='hidden';
+      return;
+    }
+    if(!started) start();
+    if(!ready)return;
+    if(anchor.nextElementSibling!==slot)anchor.after(slot);
+    slot.style.height=ad.offsetHeight+'px';
+    const box=slot.getBoundingClientRect();
+    ad.style.top=box.top+scrollY+'px';
+    ad.style.left=box.left+scrollX+'px';
+    ad.style.visibility='visible';
+  }
+  const changes=new MutationObserver(layout);
+  changes.observe(root,{childList:true,attributes:true,attributeFilter:['hidden','class']});
+  changes.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  const sizes=new ResizeObserver(layout);
+  for(const el of [root,document.body,ad])sizes.observe(el);
+  desktop.addEventListener('change',layout);
+  window.addEventListener('resize',layout);
+  layout();
+}
+function centerBanner(){
+  const source=`<!doctype html><html lang="ko"><meta charset="utf-8"><style>body{margin:0;overflow:hidden}iframe{border:0;display:block}</style><body>
+<script src="https://ads-partners.coupang.com/g.js"></script>
+<script>
+new PartnersCoupang.G({"id":1066438,"template":"carousel","trackingCode":"AF5569012","width":"680","height":"140","tsource":""});
+</script>
+</body></html>`;
+  return `<style>
+    #partner-center{position:absolute;visibility:hidden;top:0;left:0;width:680px;text-align:center;color:#e2d7f8;font:14px/1.6 system-ui,sans-serif}
+    #partner-center iframe{display:block;width:680px;height:140px;border:0;margin:9px auto 0}
+    #partner-space{width:680px;margin:24px auto}
+    .result-next #partner-space{margin:10px auto}
+    @media(min-width:1024px) and (hover:hover) and (pointer:fine){.coupang{display:none}}
+    @media(max-width:1023px),(hover:none),(pointer:coarse){#partner-center,#partner-space{display:none}}
+  </style><script>(${mountCenterAd})(${JSON.stringify(source).replaceAll('<','\\u003c')})</script>`;
+}
+
+function coupangBanner(code,home=false) {
   if (code !== 'ko' || noindex || /^(false|0|off)$/i.test(process.env.COUPANG_ENABLED ?? '')) return '';
   // Keep the provider's parser-inserted scripts together across home re-renders.
   const frame = `<!doctype html><html lang="ko"><meta charset="utf-8">
@@ -62,7 +152,7 @@ function coupangBanner(code) {
         width:String(document.documentElement.clientWidth), height:"140", tsource:""
       });
     </script></body></html>`;
-  return `<style>
+  return `${home?centerBanner():""}<style>
     html:not(:lang(ko)) .coupang, #content:not(.home) ~ .coupang, #content[hidden] ~ .coupang { display:none }
     .coupang { width:min(680px,calc(100% - 24px)); margin:32px auto; text-align:center; color:#ddd5f6; font:14px/1.65 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
     .coupang iframe { display:block; width:100%; height:140px; margin:0 auto 12px; border:0; border-radius:12px; background:#211c36 }
@@ -239,7 +329,7 @@ for(const [code,locale] of Object.entries(languages)){
       </div>
       ${serviceIntroduction(t)}`)
     .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
-    .replace('<footer class="site-footer"',()=>coupangBanner(code)+'<footer class="site-footer"')
+    .replace('<footer class="site-footer"',()=>coupangBanner(code,true)+'<footer class="site-footer"')
     .replace('<!-- site-footer -->',()=>siteFooter(code));
   await writeFile(`${output}/${code}/index.html`,versionAssets(landing));
   if(code==='ko') await writeFile(`${output}/index.html`,
