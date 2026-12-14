@@ -1,3 +1,4 @@
+import {serviceStats} from '../functions/api/stats.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -295,6 +296,42 @@ test('out-of-scope reports keep the JSON schema and expose only a localized scop
   assert.deepEqual(parseReport(envelope(sample)),sample);
 });
 
+test('five new readings in one browser add five to the existing total',async t=>{
+  const {env,sqlite}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  t.mock.method(console,'log',()=>{});
+  sqlite.exec(readFileSync(new URL('../migrations/0005_service_readings.sql',import.meta.url),'utf8'));
+  sqlite.exec('UPDATE service_reading_totals SET completed=98');
+  const {cookie}=await browser(env);
+  const official='https://mongmongai.com';
+  const request=(origin,dream,request_type='initial')=>({
+    env,
+    request:new Request(origin+'/api/dream',{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie,'CF-Connecting-IP':'192.0.2.1','User-Agent':'Mozilla/5.0'},
+      body:JSON.stringify({dream,request_type,locale:'en',turnstile_token:crypto.randomUUID()})
+    })
+  });
+  const turnstile=hostname=>async()=>Response.json({success:true,action:'initial',hostname});
+  const read=()=>sqlite.prepare('SELECT completed FROM service_reading_totals').get().completed;
+  let openAiCalls=0;
+  const successful=async()=>{
+    openAiCalls++;
+    return Response.json(envelope(sample));
+  };
+  for (const [i,dream] of ['Flying over trees','Swimming in a lake','Walking on the moon','Meeting a tiger','Finding a key'].entries()){
+    const response=await securedDreamResponse(request(official,dream),successful,turnstile('mongmongai.com'));
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).report.status,'ok');
+    assert.equal(read(),99+i);
+  }
+  assert.equal(openAiCalls,5);
+  for (let i=0;i<2;i++){
+    const stats=await serviceStats({env,request:new Request(official+'/api/stats')},{cache:null});
+    assert.equal((await stats.json()).dreamReadings,103);
+  }
+  assert.equal(read(),103);
+});
+
 test('the service total counts a completed live initial reading once',async t=>{
   const {env,sqlite}=hallEnvironment();
   t.after(()=>sqlite.close());
@@ -497,6 +534,7 @@ test('Pickle browser login grants only initial dream readings and can be revoked
   t.mock.method(console,'log',()=>{});
   const warnings=t.mock.method(console,'warn',()=>{});
   const {env,sqlite}=hallEnvironment();
+  sqlite.exec(readFileSync(new URL('../migrations/0005_service_readings.sql',import.meta.url),'utf8'));
   env.HALL_RETENTION_CAPTURE='true';
   const key='ab'.repeat(32);
   const now=Math.floor(Date.now()/1000);
@@ -570,6 +608,7 @@ test('Pickle browser login grants only initial dream readings and can be revoked
     method:'POST',headers:{Origin:siteOrigin,Cookie:cookie},body:JSON.stringify({receipt:issued.hall.receipt})
   })});
   assert.equal(saved.status,200);
+  assert.equal(sqlite.prepare('SELECT completed FROM service_reading_totals').get().completed,1);
   assert.deepEqual((await saved.json()).lucky.main_numbers,lucky.main_numbers);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_entries').get().n,1);
   assert.equal((await securedDreamResponse({env,request:request({...input,request_type:'lucky_numbers'})},
