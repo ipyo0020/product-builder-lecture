@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-async function setupView(fetcher,language='en'){
+async function setupView(fetcher,language='en',preview=false){
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   let code=html.split('<script type="module">')[1].split('</script>')[0];
   code=code.replaceAll(/'(\/app\/[^']+)'/g,(_,path)=>JSON.stringify(new URL('..'+path,import.meta.url).href));
@@ -20,11 +20,12 @@ async function setupView(fetcher,language='en'){
   globalThis.location={hostname:'localhost',href:'http://localhost/'+language+'/#home',pathname:'/'+language+'/',search:'',hash:'#home'};
   globalThis.window={scrollTo(){},matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener:(event,fn)=>handlers.set("window:"+event,[...(handlers.get("window:"+event)??[]),fn])};
   globalThis.history={pushState:(_a,_b,hash)=>{location.hash=hash;}};
-  globalThis.document={querySelector:node,querySelectorAll:()=>[],documentElement:{},head:{append(){}},createElement:()=>({}),
+  globalThis.document={querySelector:node,querySelectorAll:()=>[],documentElement:{lang:language,hasAttribute:name=>preview && name==='data-preview'},head:{append(){}},createElement:()=>({}),
     addEventListener:(event,fn)=>handlers.set(event,[...(handlers.get(event)??[]),fn])};
   globalThis.fetch=fetcher;
   globalThis.localStorage={getItem:()=>null};
   const dispatch=async (event,target,fields={})=>{
+    if(target?.id==="dream") Object.assign(target,{style:{},scrollHeight:target.scrollHeight??128});
     for(const listener of handlers.get(event)??[]) await listener({target,preventDefault(){},...fields});
   };
   await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')+'#'+crypto.randomUUID());
@@ -304,4 +305,66 @@ for (const language of ['ko','en']) test(language+' automatic publication notice
   await dispatch('submit',{id:'dream-form',querySelector:node});
   assert.equal(version,'text-v1');
   assert.doesNotMatch(html(),/accept-story/);
+});
+
+for(const language of ['ko','en']){
+  test(language+' compact home retains controls and grows with the input',async()=>{
+    const {node,dispatch}=await setupView(async()=>Response.json({country:'KR'}),language);
+    const html=node('#content').innerHTML;
+    assert.equal(html.match(/<h1>/g)?.length,1);
+    assert.ok(html.includes(language==='ko'?'무료 AI 꿈 해몽':'Free AI dream interpretation'));
+    assert.match(html,/maxlength="2000"/);
+    assert.equal(html.match(/data-action="mood"/g)?.length,6);
+    assert.equal(html.match(/data-extra/g)?.length,3);
+    assert.equal(html.match(/name="dream-game"/g)?.length,3);
+    if(language==='ko'){
+      assert.ok(html.includes('꿈의 기억이 사라지기 전에, 몽몽이에게 들려주세요.'));
+      assert.match(html,/음성 입력<\/button>/);
+      assert.match(html,/예시 입력<\/button>/);
+    }
+    assert.equal(html.match(/class="lottery-choice-content"><svg aria-hidden="true"/g)?.length,3);
+    assert.equal(html.match(/class="lottery-choice-balls"/g)?.length,3);
+    assert.equal(html.match(/<i>\d+<\/i>/g)?.length,9);
+    assert.ok(html.indexOf('class="lottery-choice"')<html.indexOf('id="hall-registration"'));
+    const summary=html.split('id="hall-registration">')[1].split('<details>')[0];
+    assert.match(summary,language==='ko'?/자동 공개.*꿈 이야기와 해몽 요약/:/automatically published.*dream story and reading summary/);
+    const field={id:'dream',value:'dream '.repeat(100),scrollHeight:350};
+    await dispatch('input',field);
+    assert.equal(field.style.height,'350px');
+    assert.match(node('#counter').textContent,/600/);
+  });
+}
+
+test('static preview reveals each sample game and shares the same numbers without live requests',async()=>{
+  for(const language of ['ko','en']) for(const game of ['lotto645','powerball','mega']){
+    const requests=[];
+    const {node,dispatch,cardResult}=await setupView(async (path,options)=>{
+      requests.push([path,options?.method]);
+      return Response.json({dreamReports:true,dreamLucky:false});
+    },language,true);
+    window.matchMedia=()=>({matches:true});
+    const home=node('#content').innerHTML;
+    assert.equal(home.match(/name="dream-game"/g)?.length,3);
+    node('input[name="dream-game"]:checked').value=game;
+    await dispatch('input',{id:'dream',value:language==='ko'?'꿈에서 뱀을 보았어요':'I dreamed of a snake.'});
+    await dispatch('submit',{id:'dream-form',querySelector:node});
+    const result=node('#content').innerHTML;
+    assert.match(result,/data-global="open-lucky"/);
+    assert.match(result,/data-share-action="image"/);
+    assert.equal(result.match(/lucky-question/g)?.length,6);
+    const lucky=cardResult().lucky;
+    assert.equal(lucky.game,game);
+    assert.equal(new Set(lucky.numbers).size,game==='lotto645'?6:5);
+    assert.equal(lucky.special===null,game==='lotto645');
+    const opening=dispatch('click',{closest:s=>s==='[data-global]'?{dataset:{global:'open-lucky'}}:null});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.match(node('.lucky-panel').innerHTML,/is-casting/);
+    await opening;
+    const revealed=node('.lucky-panel').innerHTML;
+    assert.match(revealed,language==='ko'?/예시 번호/:/Sample numbers/);
+    assert.match(revealed,/data-global="copy"/);
+    assert.deepEqual([...revealed.matchAll(/<li [^>]*>(\d+)<\/li>/g)].map(m=>Number(m[1])),
+      [...lucky.numbers,...(lucky.special===null?[]:[lucky.special])]);
+    assert.deepEqual(requests.filter(([path,method])=>method==='POST'||/context|dream|hall/.test(path)),[]);
+  }
 });

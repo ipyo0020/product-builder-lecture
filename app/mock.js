@@ -10,7 +10,7 @@ export const mockDream = {
     await pause(260);
     const result = interpret(input);
     const seed = [input.text, ...input.moods, ...result.tags].join('|');
-    return {id:crypto.randomUUID(), input, result, game, entry:game ? generate(games[game],seed) : null,
+    return {source:'mock',id:crypto.randomUUID(), input, result, game, entry:game ? generate(games[game],seed) : null,
       createdAt:new Date().toISOString(), question:'', reward:null, status:'', consent:false};
   },
   async reply({session, question, history = [], interpret}) {

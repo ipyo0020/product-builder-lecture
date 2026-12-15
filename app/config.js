@@ -19,6 +19,10 @@ export function write(key,value) {
   try { localStorage.setItem('mongmongi.'+key,value); } catch {}
 }
 export async function context() {
+  // A static preview must never switch to live reports through /api/context.
+  if (globalThis.document?.documentElement?.hasAttribute?.('data-preview')) {
+    return {country:document.documentElement.lang==='en'?'US':'KR'};
+  }
   try {
     const response = await fetch('/api/context',{signal:AbortSignal.timeout(2000)});
     return response.ok ? await response.json() : {};

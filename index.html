@@ -333,7 +333,7 @@ import {luckyShareControls,setupSharing} from '/app/share.js';
 import {homeStats,createStatsDisplay} from '/app/service-stats.js';
 import {setupInstall} from '/app/install.js';
 import {symbolSlug} from '/app/dictionary-links.js';
-import {homeHero,serviceIntroduction} from '/app/home.js';
+import {homeHero} from '/app/home.js';
 import {installPageSwipe} from '/app/page-swipe.js';
 import {articles} from '/app/locales/symbol-pages.js';
 import legacyKo from '/app/locales/legacy-ko.js';
@@ -363,6 +363,10 @@ let wordSearchTimer;
 let dreamView="home";
 const root=document.querySelector("#content");
 const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+function fitDream(field){
+ field.style.height="auto";
+ field.style.height=field.scrollHeight+"px";
+}
 const chip=(label,attrs="")=>`<button type="button" class="chip" ${attrs}>${label}</button>`;
 const panel=(title,content)=>`<section class="panel result-panel"><h2>${title}</h2>${content}</section>`;
 const intro=(title,description)=>`<header class="page-intro"><span class="section-icon">✦</span><h1>${title}</h1><p>${description}</p></header>`;
@@ -441,7 +445,15 @@ function render(){
   root.innerHTML=globalUi.admin();
   return;
  }
- if(view==="home")root.innerHTML=`${homeHero(t,t(legacyKo,legacyEn))}<div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><span class="section-icon">✎</span><div><h2><label for="dream">${legacy("text18")}</label></h2><p>${legacy("text19")}</p></div></div><div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${legacy("text20")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice">♩ ${legacy("text21")}</button><button class="voice-button" type="button" data-action="sample-random">${legacy("text22")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p><fieldset class="moods"><legend>${legacy("text24")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name])=>chip(icon+" "+moodLabel(name),`data-action="mood" data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}</div></fieldset>${globalUi.readingGameField()}<aside class="hall-disclosure" id="hall-registration"><span aria-hidden="true">🏆</span><div><p>${globalUi.copy(globalUi.storyChoices()?"storyNotice":"hallInputNotice")}</p><p>${globalUi.copy(globalUi.storyChoices()?"storyHint":"hallGuideHint")} <a ${t('href="/ko/privacy/"','href="/en/privacy/"')}>${globalUi.copy("privacy")}</a></p></div></aside><button class="primary w-full" type="submit" aria-describedby="hall-registration"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button><p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form>${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>${serviceIntroduction(t)}`;
+ if(view==="home")root.innerHTML=`${homeHero(t,t(legacyKo,legacyEn))}<div class="site-width home-content"><form class="composer panel" id="dream-form"><div class="composer-heading"><div><h2><label for="dream">${legacy("text18")}</label></h2></div></div>
+  <div class="textarea-wrap"><textarea id="dream" maxlength="${globalUi.settings.maxInput}" placeholder="${t("기억나는 꿈을 자유롭게 적어주세요.","Write whatever you remember about your dream.")}">${esc(state.dream)}</textarea><div class="textarea-tools"><div class="quick-tools"><button class="voice-button" type="button" data-action="voice"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>${t("음성 입력","Voice")}</button><button class="voice-button" type="button" data-action="sample-random">${t("예시 입력","Example")}</button></div><span id="counter">${state.dream.length} / ${globalUi.settings.maxInput.toLocaleString(locale())}</span></div></div><p class="error" id="dream-error" role="alert" hidden>${legacy("text23")}</p>
+  <fieldset class="moods"><legend>${t("꿈속 감정","Feelings")} <span>${legacy("text25")}</span></legend><div class="chips">${moods.map(([icon,name],i)=>chip(icon+" "+moodLabel(name),`data-action="mood" ${i>=3?"data-extra":""} data-name="${name}" aria-pressed="${state.moods.includes(name)}"`)).join("")}<button class="chip" type="button" data-action="more-moods" aria-expanded="false">${t("더보기","More")} ＋</button></div></fieldset>
+  ${globalUi.readingGameField()}
+  <aside class="hall-disclosure" id="hall-registration"><p>${t("번호 일치 기록은 명예의 전당에 자동 공개되며, 개인정보를 제거한 꿈 이야기와 해몽 요약도 공개될 수 있어요.","Number matches are automatically published in the Hall of Fame. Your anonymized dream story and reading summary may also be published.")}</p>
+<details><summary>${t("자세히 보기","View details")}</summary><p>${globalUi.copy(globalUi.storyChoices()?"storyNotice":"hallInputNotice")}</p><p>${globalUi.copy(globalUi.storyChoices()?"storyHint":"hallGuideHint")} <a ${t('href="/ko/privacy/"','href="/en/privacy/"')}>${globalUi.copy("privacy")}</a></p></details></aside>
+  <button class="primary w-full" type="submit" aria-describedby="hall-registration"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+t("AI 꿈 해몽하기","Interpret my dream with AI")}</button>
+  <p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form>${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
+ if(view==="home")fitDream(root.querySelector("#dream"));
  if(view==="home")statsDisplay.mount(root.querySelector("[data-service-stats]"));
  if(view==="home"&&!globalUi.flags.interpretation){
   const form=root.querySelector("#dream-form");
@@ -589,7 +601,7 @@ async function renderWords(query,initial,page,section) {
 function modal(title,body){const d=document.querySelector("#modal");d.innerHTML=`<div class="dialog-heading"><h2 id="modal-title">${title}</h2><button class="icon-button" data-action="close" aria-label="${legacy("text64")}">✕</button></div>${body}`;d.showModal()}
 const followup=q=>t(followupKorean,followupEnglish)(state.active.result,q);
 document.addEventListener("input",event=>{
- if(event.target.id==="dream"){state.dream=event.target.value;document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale());document.querySelector("#dream-error").hidden=true}
+ if(event.target.id==="dream"){fitDream(event.target);state.dream=event.target.value;document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale());document.querySelector("#dream-error").hidden=true}
  if(event.target.id==="symbol-search"){state.search=event.target.value;state.shown=24;state.wordPage=0;renderDictionary()}
 });
 function showDreamError(message){
@@ -621,7 +633,7 @@ function updateDreamSubmit(form){
  if(!submit)return;
  submit.disabled=state.generating||!globalUi.flags.interpretation;
  submit.textContent=state.generating?globalUi.copy("aiLoading"):
-  globalUi.flags.interpretation?"✦ "+legacy("text26"):globalUi.copy("aiComingSoon");
+  globalUi.flags.interpretation?"✦ "+t("AI 꿈 해몽하기","Interpret my dream with AI"):globalUi.copy("aiComingSoon");
 }
 document.addEventListener("submit",async event=>{
  if(event.target.id!=="dream-form")return;
@@ -717,6 +729,12 @@ document.addEventListener("click",async event=>{
   if(action==="demo-example"&&globalUi.flags.interpretation)document.querySelector("#dream-form").requestSubmit();
   else document.querySelector("#dream").focus();
  }
+ if(action==="more-moods"){
+  const expanded=button.getAttribute("aria-expanded")!=="true";
+  button.setAttribute("aria-expanded",expanded);
+  button.parentElement.classList.toggle("expanded",expanded);
+  button.textContent=expanded?t("접기 −","Less −"):t("더보기 ＋","More ＋");
+ }
  if(action==="mood"){const name=button.dataset.name;state.moods=state.moods.includes(name)?state.moods.filter(x=>x!==name):[...state.moods,name];button.setAttribute("aria-pressed",state.moods.includes(name))}
  if(action==="new-dream"){
   Object.assign(state,{active:null,dream:"",selectedWord:"",moods:[],answers:[]});
@@ -726,7 +744,7 @@ document.addEventListener("click",async event=>{
  if(action==="edit"){state.dream=state.active.input.text;state.selectedWord=state.active.input.word;state.moods=[...state.active.input.moods];navigate("home")}
  if(action==="close")document.querySelector("#modal").close();
  if(action==="voice"){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){notice(legacy("text77"));return}modal(legacy("text78"),`<p>${legacy("text79")}</p><div class="actions"><button class="secondary" data-action="close">${legacy("text70")}</button><button class="primary" data-action="voice-start">${legacy("text80")}</button></div>`)}
- if(action==="voice-start"){document.querySelector("#modal").close();try{const r=new (window.SpeechRecognition||window.webkitSpeechRecognition)();r.lang=locale();r.onresult=e=>{state.dream=(state.dream+" "+Array.from(e.results).map(x=>x[0].transcript).join(" ")).trim().slice(0,globalUi.settings.maxInput);const field=document.querySelector("#dream");if(field){field.value=state.dream;document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale())}};r.onerror=e=>{if(e.error!=="aborted")notice(legacy("text81"))};r.onend=()=>{if(state.recognition===r)state.recognition=null};r.start();state.recognition=r}catch{notice(legacy("text82"))}}
+ if(action==="voice-start"){document.querySelector("#modal").close();try{const r=new (window.SpeechRecognition||window.webkitSpeechRecognition)();r.lang=locale();r.onresult=e=>{state.dream=(state.dream+" "+Array.from(e.results).map(x=>x[0].transcript).join(" ")).trim().slice(0,globalUi.settings.maxInput);const field=document.querySelector("#dream");if(field){field.value=state.dream;fitDream(field);document.querySelector("#counter").textContent=state.dream.length+" / "+globalUi.settings.maxInput.toLocaleString(locale())}};r.onerror=e=>{if(e.error!=="aborted")notice(legacy("text81"))};r.onend=()=>{if(state.recognition===r)state.recognition=null};r.start();state.recognition=r}catch{notice(legacy("text82"))}}
 });
 function scrollToInstall(){
  if(location.hash!=="#app-install")return false;
@@ -776,7 +794,7 @@ setupSharing({
    return {report:{title,dream_type,summary,locale},createdAt:active.createdAt,lucky:globalUi.shareLucky(active)};
   }
   const {title,summary}=active.result;
-  return {result:{title,summary},createdAt:active.createdAt};
+  return {result:{title,summary},createdAt:active.createdAt,lucky:globalUi.shareLucky(active)};
  }
 });
 analytics();

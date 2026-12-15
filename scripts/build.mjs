@@ -1,3 +1,4 @@
+import {lotteryChoice} from '../app/lottery-choice.js';
 import {createHash} from 'node:crypto';
 import {cp,mkdir,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {siteOrigin as origin,socialCaption,socialPreviewAlt,supportEmail} from '../app/site.js';
@@ -12,7 +13,8 @@ import {policies} from '../app/locales/policies.js';
 import {symbols,englishSymbols,categoryNames} from '../app/locales/symbol-data.js';
 import legacyKo from '../app/locales/legacy-ko.js';
 import legacyEn from '../app/locales/legacy-en.js';
-import {homeHero,serviceIntroduction} from '../app/home.js';
+import {homeHero} from '../app/home.js';
+import {serviceIntroduction} from '../app/service-introduction.js';
 import {symbolSlug} from '../app/dictionary-links.js';
 import {siteFooter} from '../app/footer.js';
 import {shareControls} from '../app/share.js';
@@ -412,6 +414,7 @@ for(const [code,locale] of Object.entries(languages)){
       <div class="site-width home-content">
         <section class="panel composer static-composer" aria-labelledby="static-dream-title">
           <div class="composer-heading"><span class="section-icon" aria-hidden="true">✎</span><div><h2 id="static-dream-title">${escape(labels.text18)}</h2><p>${escape(labels.text19)}</p></div></div>
+          ${localPreview && !livePreview ? lotteryChoice(code,key=>locale[key],escape,code==='ko'?'lotto645':'powerball') : ''}
           <p>${t('꿈 해몽에는 JavaScript가 필요해요. 아래에서 꿈 해몽 사전을 둘러볼 수 있어요.','Dream readings require JavaScript. You can still explore the dream dictionary below.')}</p>
         </section>
         ${homeStats(code)}
@@ -419,8 +422,7 @@ for(const [code,locale] of Object.entries(languages)){
           <details><summary>${escape(locale.dictionary)}</summary><p><a href="${hubPath}">${t('꿈 해몽 사전 전체 보기','Browse the dream dictionary')}</a></p><ul>${links}</ul></details>
           <details><summary>${escape(locale.lottery)}</summary><p>${escape(locale.unavailable)}</p></details>
         </section>
-      </div>
-      ${serviceIntroduction(t)}`)
+      </div>`)
     .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
     .replace('<footer class="site-footer"',()=>coupangBanner(code,true)+'<footer class="site-footer"')
     .replace('<!-- site-footer -->',()=>siteFooter(code));
@@ -450,13 +452,15 @@ for(const [code,locale] of Object.entries(languages)){
       key==='ads'?t('광고 승인 후 본문 흐름에 맞춰 일반 디스플레이 광고를 표시할 수 있어요. 해몽과 행운번호는 광고 시청이나 클릭 없이 무료로 제공해요.','After approval, the site may display standard ads within page content. Dream readings and lucky numbers are free and require no ad views or clicks.') :
       locale[key+'Body'];
     const faqLink=`<a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a>`;
+    const introduction=key==='about'?serviceIntroduction(t):'';
+    const introStyle=key==='about'?'<link rel="stylesheet" href="/app/service-introduction.css">':'';
     const hallGuide=key==='about' ? hallGuideSection(code) : '';
     const details=(key==='faq'?faq[code]:policy??[]).map(([heading,body])=>`<section><h2>${escape(heading)}</h2><p>${escape(body)}</p></section>`).join('');
     const support=policy?`<section><h2>${t('문의 및 삭제 요청','Support and deletion requests')}</h2>
 <p>${t('서비스 문의, 개인정보 및 게시글 삭제 요청은 아래 이메일로 보내 주세요.','Use the email below for service inquiries and requests to delete personal data or posts.')}
 <a href="mailto:${supportEmail}">${supportEmail}</a></p>
 <p>${t('게시글은 링크 또는 작성 시각 등 요청 대상을 찾는 데 필요한 정보만 알려 주세요. 꿈 원문, 관리 코드 등 민감한 정보는 첨부하지 마세요.','For a post, provide only what we need to find it, such as its link or posting time. Keep original dream text, management codes and other sensitive information out of your message.')}</p></section>`:'';
-    const links=key==='about'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a> · ${faqLink}</p>`:
+    const links=key==='about'?`<p>${faqLink}</p>`:
       key==='faq'?`<p><a href="${hubPath}">${escape(locale.dictionary)}</a></p>`:
       key==='contact'?`<p><a href="/${code}/#dream-square">${t('꿈 광장 열기','Open Dream Square')}</a> · <a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a> · <a href="/${code}/privacy/">${escape(locale.privacy)}</a></p>`:
       key==='terms'?`<p><a href="/${code}/privacy/">${escape(locale.privacy)}</a> · <a href="/${code}/contact/">${escape(locale.contact)}</a></p>`:
@@ -465,7 +469,7 @@ for(const [code,locale] of Object.entries(languages)){
     const switchLanguage=`<p><a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a></p>`;
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,
-      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css"></head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${policy?'':`<p>${escape(description)}</p>`}${details}${support}${hallGuide}${links}${advertising}${switchLanguage}</article></main></body></html>`);
+      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css">${introStyle}</head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${policy?'':`<p>${escape(description)}</p>`}${introduction}${details}${support}${hallGuide}${links}${advertising}${switchLanguage}</article></main></body></html>`);
     urls.push(`/${code}/${path}`);
   }
   const entries=entryMaps[code];

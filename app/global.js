@@ -1,3 +1,4 @@
+import {lotteryChoice} from './lottery-choice.js';
 import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
 import {analytics} from './analytics.js';
 import ko from './locales/ko.js';
@@ -8,7 +9,7 @@ import {context, development, flags, read, settings, write} from './config.js';
 import {compare, games, ruleFor, scheduledDraw, validNumbers} from './lottery.js';
 import {turnstileToken} from './turnstile.js';
 import {securityAdmin,updateSecurityAdmin} from './security-admin.js';
-import {hallView,lotteryLabel} from './hall.js';
+import {hallView} from './hall.js';
 import {hallStats} from './service-stats.js';
 import {clearStatsVisitor} from './stats-visitor.js';
 import {mockDream, testAd} from './mock.js';
@@ -104,7 +105,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const generated = {};
   let demoGame;
   let recoveredEntry;
-  const shareLucky=session=>session?.source==='live' && state.active===session && session.entry
+  const previewLucky=session=>development && session?.source==='mock' && flags.lucky && session.entry;
+  const shareLucky=session=>(session?.source==='live' || previewLucky(session)) && state.active===session && session.entry
     ? {game:session.game,numbers:[...session.entry.numbers],special:session.entry.special} : undefined;
   let turnstileSiteKey;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
@@ -341,14 +343,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   let selectedReadingGame;
   const readingGame=()=>[selectedReadingGame,read('lottery'),settings.countryGames[country],
     getLanguage()==='ko'?'lotto645':'powerball',...Object.keys(games)].find(enabled);
-  const readingGameField=()=>flags.lucky ? `<fieldset class="lottery-choice" aria-describedby="lottery-choice-help">
-    <legend>${copy('lotteryChoice')}</legend><p id="lottery-choice-help">${copy('lotteryChoiceHelp')}</p>
-    <div class="lottery-choice-grid">${Object.keys(games).filter(enabled).map((id,index)=>`<label class="lottery-choice-card">
-      <input type="radio" name="dream-game" value="${id}" ${id===readingGame()?'checked':''} required>
-      <span class="lottery-choice-content"><span aria-hidden="true">${games[id].country==='KR'?'🇰🇷':'🇺🇸'}</span>
-      <strong>${esc(lotteryLabel(id,getLanguage()))}</strong><span class="lottery-choice-check" aria-hidden="true">✓</span>
-      <span class="lottery-choice-balls" aria-hidden="true"><i>${[6,12,17][index]}</i><i>${[24,33,48][index]}</i><i>${[41,9,7][index]}</i></span></span>
-    </label>`).join('')}</div></fieldset>` : '';
+  const readingGameField=()=>flags.lucky
+    ? lotteryChoice(getLanguage(),copy,esc,readingGame(),Object.keys(games).filter(enabled)) : '';
 
   function normalizedLucky(lucky) {
     if (lucky?.status!=='complete' || !Object.hasOwn(games,lucky.game)) return null;
@@ -385,7 +381,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       return `<li class="${classes}"${label}>${number}</li>`;
     }).join('');
     return `<div class="lucky-reveal-body${reveal?' is-casting':''}">
-      <h2>${copy('lucky')}</h2>
+      <h2>${copy('lucky')}${previewLucky(session)?' · '+copy('mock'):''}</h2>
       <p class="lucky-reveal-status" role="status">${esc(status)}</p>
       <ul class="lotto-numbers" aria-label="${esc(game.name)}">${tiles}</ul>
       ${done?`<p>${game.name}${drawLabel?' · '+esc(drawLabel):''}</p>
@@ -397,7 +393,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
 
   async function openLucky(session) {
-    if (!session || session.source!=='live' || session.revealing || session.revealedCount ||
+    if (!session || (session.source!=='live' && !previewLucky(session)) || session.revealing || session.revealedCount ||
         (!session.entry && !session.hallReceipt)) return;
     session.revealing=true;
     session.luckyError=false;
@@ -439,15 +435,11 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
 
   function lucky(session) {
-    if (session.source==='live') {
-      if (session.report.status!=='ok') return '';
+    if (session.source==='live' || previewLucky(session)) {
+      if (session.source==='live' && session.report.status!=='ok') return '';
       return `<section class="panel result-panel lucky-panel">${luckyContent(session)}</section>`;
     }
-    if (!flags.lucky || !session.entry) return flags.lucky ? panel(copy('game'),`<select id="global-game" aria-label="${copy('game')}">${options(lotteryId)}</select>`) : '';
-    const entry = session.entry;
-    return panel(copy('lucky'),`<p>${games[session.game].name}${session.source==='live'?'':' · '+copy('mock')}</p>${balls(entry,[],false,games[session.game])}
-      <details><summary>${copy(session.source==='live'?'luckyReason':'reason')}</summary><ul>${[...entry.numbers,...(entry.special===null?[]:[entry.special])].map((number,index)=>`<li>${number} · ${esc(session.result.tags[index%Math.max(1,session.result.tags.length)]??motif(session))}</li>`).join('')}</ul></details>
-      <p>${copy('odds')}</p>${button('copy','copy')}`);
+    return flags.lucky ? panel(copy('game'),`<select id="global-game" aria-label="${copy('game')}">${options(lotteryId)}</select>`) : '';
   }
   function question(session) {
     if (session.source==='live') return '';
@@ -811,6 +803,12 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       }
       onRequest();
       const session=await mockDream.initial({input,interpret,game});
+      if (session.entry) {
+        const tags=session.result.tags.join(', ');
+        session.entry.generation_summary=getLanguage()==='ko'
+          ? `꿈 내용과 선택한 감정, 해몽 키워드(${tags || motif(session)})를 조합해 복권 규칙에 맞춰 만든 예시 번호입니다.`
+          : `Sample numbers generated from your dream, selected emotions and reading keywords (${tags || motif(session)}) using the selected lottery rules.`;
+      }
       counts.initialReadings++;
       if(session.game) generated[session.game]=(generated[session.game]??0)+1;
       return session;
