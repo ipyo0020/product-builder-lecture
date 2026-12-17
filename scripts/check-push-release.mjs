@@ -1,4 +1,4 @@
-// Verify the disabled release. Only the explicit provisioning step may add a missing Pages public key.
+// Verify an OFF release or preserve the current Pages push configuration. Only the explicit provisioning step may add a missing Pages public key.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {receiver} from '../server/web-push.js';
 const {CLOUDFLARE_API_TOKEN:token,CLOUDFLARE_ACCOUNT_ID:account,RUNNER_TEMP:tmp}=process.env;
@@ -22,7 +22,8 @@ let p=after?pages(await api('pages/projects/product-builder-lecture')):oldP;
 const w=after?worker(await api('workers/scripts/mongmong-hall-sync/settings')):oldW;
 check(db.database_name==='mongmong-production' && p.d1_databases?.HALL_DB?.id===db.database_id && w.HALL_DB?.id===db.database_id,'HALL_DB');
 const message=process.env.GITHUB_EVENT_PATH?JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).head_commit?.message:'';
-const copyOnly=message?.includes('[brand-copy]') && message.includes('[pages-admin-rebind]');
+const preserve=message?.includes('[preserve-push]') && !message.includes('[push-off-check]');
+if (preserve) check(!message.includes('[add-pages-push-public]'),'no provisioning on preservation releases');
 const [result]=await api('d1/database/'+db.database_id+'/query',
  `SELECT enabled,accepted,failed,(SELECT count(*) FROM push_jobs) AS jobs,
    (SELECT count(*) FROM push_jobs WHERE status NOT IN ('accepted','failed')) AS outstanding,
@@ -31,10 +32,11 @@ const state=result.results?.[0];
 check(result.success && state && ['enabled','accepted','failed','jobs','outstanding','subscriptions']
   .every(k=>Number.isSafeInteger(state[k]) && state[k]>=0),'push aggregates');
 console.log('PUSH_STATE',after?'after':'before',JSON.stringify(state));
-check(state.enabled===0,'public push OFF');
+if (!preserve) check(state.enabled===0,'public push OFF');
 check(state.outstanding===0,'no outstanding push jobs');
-if (copyOnly) {
-  // A copy-only Pages release must preserve existing history and subscriptions.
+if (preserve) {
+  check([0,1].includes(state.enabled),'valid push mode');
+  // A Pages release in preservation mode must preserve existing history and subscriptions.
   const snapshot=tmp+'/push-counts-before.json';
   if (!after) writeFileSync(snapshot,JSON.stringify(state),{mode:0o600});
   else {
@@ -78,6 +80,13 @@ console.log('PUSH_CONFIG',JSON.stringify({pages:await shape(p.env_vars.VAPID_PUB
 check(plain(w.HALL_SYNC_ENABLED)!=='false','Hall sync disabled');
 check(key && key===workerKey,'VAPID public key equality');
 await receiver(key);
+if (preserve) {
+  const res=await fetch('https://mongmongai.com/api/push',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
+  check(res.ok,'public push endpoint');
+  const info=await res.json();
+  check(info.active===null && info.key===(state.enabled?key:null),'anonymous push API matches existing mode');
+  console.log('PUSH_API matches D1 and no anonymous subscription');
+}
 check(signing,'Worker-only signing secret');
 check(contact,'VAPID subject');
 for (const [previous,current] of [[oldP.env_vars,p.env_vars],[oldW,w]]) {
@@ -86,7 +95,7 @@ for (const [previous,current] of [[oldP.env_vars,p.env_vars],[oldW,w]]) {
    check(now && now.type===v.type && now.text===v.text && now.value===v.value,'existing bindings preserved');
  }
 }
-console.log('PUSH_RELEASE_OK',after?'after':'before','HALL_DB, sync, bindings, VAPID match, enabled=0 outstanding=0');
+console.log('PUSH_RELEASE_OK',after?'after':'before','HALL_DB, sync, bindings, VAPID match, outstanding=0');
 
 // Opt-in Pages-only redeploy. Inspect binding types only, never log configuration or response bodies.
 if (process.env.GITHUB_EVENT_PATH && JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'))

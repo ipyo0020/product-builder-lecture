@@ -136,15 +136,15 @@ jobs:
           if (pending.length) throw new Error('Approved D1 migrations must be applied separately: '+pending.join(', '));
           JS
 
-      - name: Check disabled push release before deployment
-        if: contains(github.event.head_commit.message, '[push-off-check]')
+      - name: Check push configuration before deployment
+        if: contains(github.event.head_commit.message, '[push-off-check]') || contains(github.event.head_commit.message, '[preserve-push]')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/check-push-release.mjs before ${{ contains(github.event.head_commit.message, '[add-pages-push-public]') && '--add-missing-public-key' || '' }}
 
       - name: Deploy existing Hall Sync Worker and its Cron
-        if: ${{ !(contains(github.event.head_commit.message, '[pages-admin-rebind]') && contains(github.event.head_commit.message, '[push-off-check]')) }}
+        if: ${{ !(contains(github.event.head_commit.message, '[pages-admin-rebind]') && (contains(github.event.head_commit.message, '[push-off-check]') || contains(github.event.head_commit.message, '[preserve-push]'))) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -267,8 +267,8 @@ jobs:
           done
           exit 1
 
-      - name: Check disabled push release after deployment
-        if: contains(github.event.head_commit.message, '[push-off-check]')
+      - name: Check push configuration after deployment
+        if: contains(github.event.head_commit.message, '[push-off-check]') || contains(github.event.head_commit.message, '[preserve-push]')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
