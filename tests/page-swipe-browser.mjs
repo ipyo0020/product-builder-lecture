@@ -374,7 +374,7 @@ async function testTypography(browser,options,language) {
     const submit=page.locator('#dream-form button[type="submit"]');
     await page.waitForFunction(()=>!document.querySelector('#dream-form button[type="submit"]').disabled);
     assert.equal(await page.locator('.hero h1').textContent(),ko?'오늘은 어떤 꿈을 꾸셨나요?':'What did you dream about last night?');
-    assert.equal((await submit.textContent()).trim(),ko?'✦ 몽몽이에게 꿈 이야기하기':'✦ Tell Mongmong your dream');
+    assert.equal((await submit.textContent()).trim(),ko?'✦ 몽몽이에게 무료로 꿈 이야기하기':'✦ Get your free dream reading');
     const breaks=await page.evaluate(()=>{
       const readLines=element=>{
         const lines=new Map(),walk=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
@@ -406,7 +406,7 @@ async function testTypography(browser,options,language) {
     });
     console.log('BRAND_LINES',language,JSON.stringify(breaks));
     assert.ok(breaks.fits && breaks.title.length<=2 && breaks.sub.length<=4 && breaks.hint.length<=3);
-    assert.ok(breaks.title.length && breaks.sub.length>=2 && breaks.hint.length && breaks.cta.length);
+    assert.ok(breaks.title.length && breaks.sub.length>=2 && breaks.hint.length && breaks.cta.length===1);
     if (!ko) assert.ok(breaks.sub.at(-1).endsWith('and a little luck with Mongmong.'));
     const footer=await page.locator('.site-footer').evaluate(footer=>{
       const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
