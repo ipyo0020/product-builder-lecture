@@ -1,3 +1,4 @@
+import {pushAdmin,updatePushAdmin} from './push.js';
 import {reviewSquare,squareReviewLabel} from './dream-square-admin.js';
 
 const fields={
@@ -20,6 +21,7 @@ export function securityAdmin(copy,panel) {
     <button class="secondary" type="submit" value="load">${copy('securityLoad')}</button>
     <button class="secondary" type="submit" value="lottery-status">${copy('lotterySyncStatus')}</button>
     <button class="secondary" type="submit" value="lottery-refresh">${copy('lotterySyncRefresh')}</button>
+    ${pushAdmin()}
     <ul id="lottery-sync-status" aria-live="polite"></ul>
     <button class="secondary" type="submit" value="retention">${copy('hallRetentionPreview')}</button>
     <ul id="hall-retention-status" aria-live="polite"></ul>
@@ -46,6 +48,7 @@ export async function updateSecurityAdmin(event,copy) {
   const button=event.submitter;
   if (button) button.disabled=true;
   try {
+    if (action?.startsWith('admin-')) return await updatePushAdmin(form,action,secret);
     if (action==='square-review') {
       await reviewSquare(form.querySelector('[data-square-review]'),secret,copy('securityUnavailable'));
       status.textContent='';

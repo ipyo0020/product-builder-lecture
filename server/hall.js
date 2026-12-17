@@ -59,7 +59,7 @@ export async function verifyHall(env,token) {
   return derived ? verify(derived,token) : null;
 }
 
-async function fingerprint(value) {
+export async function fingerprint(value) {
   const bytes = await crypto.subtle.digest('SHA-256',encoder.encode(JSON.stringify(value)));
   return btoa(String.fromCharCode(...new Uint8Array(bytes)));
 }

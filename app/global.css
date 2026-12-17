@@ -286,3 +286,11 @@
 .hall-general .hall-guide-note { margin:.1rem 0 1rem; font-size:.85rem; color:#d6cce4; line-height:1.55; }
 .hall-general h4 { padding-top:.9rem; border-top:1px solid #eacaff30; }
 .hall-general a { display:inline-flex; align-items:center; gap:.45rem; color:#ffdfa1; font-size:.9rem; min-height:44px; }
+
+.push-card{margin:1.25rem auto 0;padding:1.2rem;border:1px solid #dcb76980;border-radius:20px;background:linear-gradient(130deg,#46286a,#231637);color:#fff5e1;text-align:center}
+.push-card h3,.push-card strong{color:#ffdf94}
+.push-card .chips{justify-content:center}
+.push-card [data-push]{background:#ffdf94;color:#382052}
+[data-push-box] p:empty{display:none}
+[data-push-box] button{white-space:normal;overflow-wrap:anywhere}
+[data-push-section][hidden]{display:none!important}

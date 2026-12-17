@@ -1,3 +1,4 @@
+import {pushControls} from './push.js';
 import {lotteryChoice} from './lottery-choice.js';
 import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
 import {analytics} from './analytics.js';
@@ -127,10 +128,14 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const motif = session => session.result.tags[0] ?? session.result.elements[0]?.name ?? copy('motif');
   const localTime = value => new Intl.DateTimeFormat(getLanguage(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 
+  const push=pushControls(root,getLanguage,()=>state.active?.hallReceipt);
+  const notificationGame=new URLSearchParams(location.search).get('pushGame');
+  if (location.hash==='#hall' && enabled(notificationGame)) filters.game=notificationGame;
   const manual = read('lottery');
   if (enabled(manual)) lotteryId=manual;
 
   context().then(info => {
+    void push.refresh();
     country = info.country;
     turnstileSiteKey=info.turnstileSiteKey;
     live = info.liveLottery === true;
@@ -387,7 +392,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       ${done?`<p>${game.name}${drawLabel?' · '+esc(drawLabel):''}</p>
         ${entry.generation_summary?`<details><summary>${copy('luckyReason')}</summary><p>${esc(entry.generation_summary)}</p></details>`:''}
         <button type="button" class="text-button lucky-copy" data-global="copy">${getLanguage()==='ko'?'행운번호 복사':'Copy lucky numbers'}</button>
-        <p class="lucky-disclaimer">${copy('luckyDisclaimer')}</p>`:
+        <p class="lucky-disclaimer">${copy('luckyDisclaimer')}</p>${session.source==='live' && session.hallReceipt?push.card():''}`:
         `<button type="button" class="primary lucky-open" data-global="open-lucky"${session.revealing||(!entry&&!session.hallReceipt)?' disabled':''}>${revealCopy('luckyOpen')}</button>`}
     </div>`;
   }
@@ -523,7 +528,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const code=getLanguage();
     const pages=['about','contact','terms','ads'];
     return panel(copy('menuMore'),`<div class="chips">${pages.map(key=>`<a class="chip" href="/${code}/${key}/">${copy(key)}</a>`).join('')}${button('cookies','legal','data-key="cookies"')}</div>`)+
-      panel(copy('hallPrivacyMenu'),`<p>${copy('hallPolicy')}</p>${button('hallManage','hall-manage')}`);
+      push.settings(panel)+panel(copy('hallPrivacyMenu'),`<p>${copy('hallPolicy')}</p>${button('hallManage','hall-manage')}`);
   }
   function demo(examples) {
     return panel(copy('demo'),`<p>${copy('demoIntro')}</p><h3>${copy('demoDreams')}</h3><p>${copy('demoSteps')}</p><div class="chips">${examples}</div>

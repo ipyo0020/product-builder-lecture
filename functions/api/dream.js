@@ -1,3 +1,4 @@
+import {autoLink} from '../../server/push.js';
 import {siteOrigin} from '../../app/site.js';
 import {choicesEnabled} from '../../server/hall-choices.js';
 import {cardInstructions,evaluateCard} from '../../server/hall-card.js';
@@ -47,7 +48,7 @@ function logOpenAiResult({traceId,status,stage,reason,reportFailure,startedAt,st
   }));
 }
 
-export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher=fetch,traceId=crypto.randomUUID()) {
+export async function dreamResponse({request,env,waitUntil},fetcher=fetch,turnstileFetcher=fetch,traceId=crypto.randomUUID()) {
   if (!dreamEnabled(env) || !securityConfigured(env)) return json({error:'disabled'},503);
   if (request.headers.get('Origin')!==new URL(request.url).origin) return json({error:'origin'},403);
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??'')) return json({error:'invalid'},415);
@@ -198,6 +199,10 @@ export async function dreamResponse({request,env},fetcher=fetch,turnstileFetcher
       return json({error:'unavailable'},503);
     }
     if (choice && issued.reused) diagnose('reused','existing_issuance');
+    if (!pickle && waitUntil && issued.hall?.receipt) {
+      try { waitUntil(autoLink(env,request,session,issued.hall.receipt).catch(()=>{})); }
+      catch { /* Push scheduling must never invalidate an issued reading. */ }
+    }
     completed=true;
     countReading=new URL(request.url).origin===siteOrigin;
     return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record});

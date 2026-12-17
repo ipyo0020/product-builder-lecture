@@ -34,3 +34,15 @@ self.addEventListener('fetch', event => {
     });
   }));
 });
+
+self.addEventListener('push',event=>{
+  const {title,body,tag,game,locale}=event.data.json();
+  event.waitUntil(self.registration.showNotification(title,{body,tag,data:{game,locale}}));
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  const {game,locale}=event.notification.data??{};
+  const path=locale==='ko'?'/ko/':'/en/';
+  const target=['lotto645','mega','powerball'].includes(game)?'?pushGame='+game+'#hall':'#home';
+  event.waitUntil(self.clients.openWindow(path+target));
+});

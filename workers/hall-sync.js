@@ -1,3 +1,4 @@
+import {runPush} from '../server/push.js';
 import {reconcileChoices} from '../server/hall-choices.js';
 import {games} from '../app/lottery.js';
 import {syncKorea} from '../server/hall.js';
@@ -13,6 +14,7 @@ export default {
     if (maintenance) context.waitUntil(purgeSecurity(env.HALL_DB));
     const draws=updateDraws(env,now,maintenance).finally(()=>reconcileChoices(env,now.getTime()));
     context.waitUntil(draws);
+    context.waitUntil(draws.catch(()=>{}).then(()=>runPush(env,Date.now())).catch(()=>{}));
     if (maintenance && env.HALL_RETENTION_CLEANUP==='true') {
       context.waitUntil(draws.then(()=>cleanupHall(env.HALL_DB,now)));
     }
