@@ -1,3 +1,4 @@
+import {runAdminPush} from '../server/admin-push.js';
 import {runPush} from '../server/push.js';
 import {reconcileChoices} from '../server/hall-choices.js';
 import {games} from '../app/lottery.js';
@@ -10,6 +11,7 @@ import {cleanupHall, compareUsIssuances} from '../server/hall-retention.js';
 export default {
   scheduled(event,env,context) {
     const now = new Date(event.scheduledTime);
+    context.waitUntil(runAdminPush(env).catch(()=>console.error("Admin push check failed")));
     const maintenance = [10,40].includes(now.getUTCMinutes());
     if (maintenance) context.waitUntil(purgeSecurity(env.HALL_DB));
     const draws=updateDraws(env,now,maintenance).finally(()=>reconcileChoices(env,now.getTime()));

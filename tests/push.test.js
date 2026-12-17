@@ -116,11 +116,12 @@ test('admin authentication, queue cancellation, transient retry budget, 404 and 
     await post(cookie,{action:'admin-off'},env.SECURITY_ADMIN_SECRET);
     assert.equal((await post(cookie,{action:'test'})).status,409);
     await post(cookie,{action:'admin-on'},env.SECURITY_ADMIN_SECRET);
-    await post(cookie,{action:'admin-morning'},env.SECURITY_ADMIN_SECRET);
+    assert.equal((await post(cookie,{action:'admin-morning'},env.SECURITY_ADMIN_SECRET)).status,400);
+    await post(cookie,{action:'test'});
     let attempts=0;
     const start=Date.now();
     for (let i=0;i<6;i++) await runPush(env,start+i*300000,async(j,m)=>{
-      assert.match(m.title,/테스트.*어젯밤/);attempts++;return code;
+      assert.match(m.title,/테스트/);attempts++;return code;
     });
     assert.equal(attempts,code===503?3:1);
     assert.equal(rows('SELECT * FROM push_devices').length,Number(code===503));

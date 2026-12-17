@@ -5,20 +5,82 @@ const post=async (data,secret)=>{
   return response.json();
 };
 
+const probes=new WeakMap();
 export function pushAdmin() {
   const ko=document.documentElement.lang==='ko';
-  const labels=ko?['현황','전체 켜기','전체 끄기','내 기기 번호 테스트','내 기기 아침 테스트']:
-    ['Stats','Enable all','Disable all','Match test on this device','Morning test on this device'];
-  return '<h3>Web Push</h3><div class="chips">'+['stats','on','off','test','morning'].map((action,i)=>
-    '<button class="secondary" type="submit" value="admin-'+action+'">'+labels[i]+'</button>').join('')+
-    '</div><p data-push-admin role="status"></p>';
+  const labels=ko?['현황','전체 켜기','전체 끄기']:['Stats','Enable all','Disable all'];
+  const buttons=(names,text)=>'<div class="chips">'+names.map((action,i)=>
+    '<button class="secondary" type="submit" value="admin-'+action+'">'+text[i]+'</button>').join('')+'</div>';
+  return '<h3>Web Push</h3>'+buttons(['stats','on','off'],labels)+'<p data-push-admin role="status"></p>'+
+    '<h3>'+(ko?'관리자 전용 테스트 · 전체 OFF':'Administrator test · global OFF')+'</h3>'+
+    '<p>'+(ko?'이 브라우저 한 대에만 한 번 보냅니다. 등록 후 15분 안에 요청하고 화면을 유지하세요.':
+      'One message to this browser only. Send within 15 minutes and keep this page open.')+'</p>'+
+    buttons(['probe-prepare','probe-register'],ko?['1. 관리자 인증','2. 이 기기 등록']:['1. Authenticate','2. Register this device'])+
+    '<label>'+(ko?'제목':'Title')+'<input name="probeTitle" maxlength="60" autocomplete="off"></label>'+
+    '<label>'+(ko?'내용':'Message')+'<input name="probeBody" maxlength="240" autocomplete="off"></label>'+
+    buttons(['probe-send','probe-status','probe-cancel'],ko?['3. 이 기기에 발송','발송 상태','테스트 등록 취소']:['3. Send to this device','Status','Cancel test'])+
+    '<p data-probe-status role="status"></p>';
+}
+
+async function probe(form,action,secret,ko) {
+  const out=form.querySelector('[data-probe-status]');
+  const session=probes.get(form)??{};
+  if (session.busy) return;
+  probes.set(form,session);
+  session.busy=true;
+  const say=(a,b)=>{out.textContent=ko?a:b;};
+  async function call(data) {
+    const r=await fetch('/api/admin-push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},
+      body:JSON.stringify({action,...data}),redirect:'error',signal:AbortSignal.timeout(12000)});
+    if (!r.ok) throw Error(String(r.status));
+    return r.json();
+  }
+  try {
+    if (action==='prepare') {
+      session.key=(await call({})).key;
+      return say('인증 완료. 이 기기 등록을 누르세요.','Authenticated. Register this device.');
+    }
+    if (action==='register') {
+      if (!session.key) return say('먼저 관리자 인증을 하세요.','Authenticate first.');
+      if (!window.PushManager || !window.Notification || !navigator.serviceWorker)
+        return say('푸시 지원 브라우저 또는 홈 화면 앱에서 열어 주세요.','Use a supported browser or installed app.');
+      if (Notification.permission!=='granted' && await Notification.requestPermission()!=='granted')
+        return say('알림 권한이 필요합니다.','Notification permission required.');
+      const manager=(await navigator.serviceWorker.ready).pushManager;
+      const key=Uint8Array.from(atob(session.key.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+      const sub=await manager.getSubscription()??await manager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+      const current=new Uint8Array(sub.options.applicationServerKey);
+      if (current.length!==key.length || !key.every((v,i)=>v===current[i]))
+        return say('기존 구독 키가 다릅니다. 별도 브라우저를 사용하세요.','Different subscription key. Use another browser.');
+      session.token=(await call({subscription:sub})).token;
+      session.endpoint=sub.endpoint;
+      return say('이 기기를 등록했습니다. 제목과 내용을 입력하세요.','Registered. Enter a title and message.');
+    }
+    if (!session.token) return say('이 화면에서 기기를 등록하세요.','Register here first.');
+    const data={token:session.token};
+    if (action==='send') {
+      data.title=form.elements.probeTitle.value.trim();
+      data.body=form.elements.probeBody.value.trim();
+      if (!data.title || !data.body) return say('제목과 내용을 모두 입력하세요.','Enter both fields.');
+      const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (sub?.endpoint!==session.endpoint) return say('구독이 변경되었습니다. 테스트를 취소하세요.','Subscription changed. Cancel this test.');
+    }
+    const {state}=await call(data);
+    const messages={ready:['등록 완료','Registered'],queued:['발송 대기 중입니다. 약 5분 후 상태를 확인하세요.','Queued. Check in about 5 minutes.'],
+      sending:['전송 중','Sending'],accepted:['푸시 서비스 접수 완료. 실제 수신은 기기에서 확인하세요.','Accepted. Check your device for delivery.'],
+      failed:['전송 실패','Delivery failed'],cancelled:['테스트 등록 취소 완료','Test cancelled']};
+    say(...messages[state]);
+    if (state==='cancelled') probes.delete(form);
+  } catch (e) {
+    if (e.message==='409') say('전체 OFF 상태, 일반 구독 여부, 기존 테스트 또는 만료를 확인하세요.','Check global OFF, existing subscriptions or expiry.');
+    else say('관리자 인증, 알림 권한 및 연결을 확인하세요.','Check credentials, permissions and connection.');
+  } finally { session.busy=false; }
 }
 export async function updatePushAdmin(form,action,secret) {
   const ko=document.documentElement.lang==='ko';
+  if (action.startsWith('admin-probe-')) return probe(form,action.slice(12),secret,ko);
   const s=await post({action},secret);
-  form.querySelector('[data-push-admin]').textContent=s.queued===true?
-    (ko?'이 기기로 테스트 발송을 예약했어요.':'Test queued for this device.'):
-    [s.enabled?'ON':'OFF',...(ko?['활성','오늘 신규(KST)','누적 발송','성공','실패','대기']:
+  form.querySelector('[data-push-admin]').textContent=    [s.enabled?'ON':'OFF',...(ko?['활성','오늘 신규(KST)','누적 발송','성공','실패','대기']:
       ['Active','New today (KST)','Total','Accepted','Failed','Queued']).map((label,i)=>
         label+' '+[s.active,s.today,s.accepted+s.failed,s.accepted,s.failed,s.queued][i])].join(' · ');
 }

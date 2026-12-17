@@ -44,6 +44,7 @@ export async function onRequestPost({request,env}) {
     if (action.startsWith('admin-')) {
       if (!await authorized(request,env)) return fail(403);
       if (['admin-stats','admin-on','admin-off'].includes(action)) return await admin(db,action,now);
+      return fail(400);
     }
     const session=await getSession(request,env);
     if (!session) return fail(403);
@@ -54,9 +55,9 @@ export async function onRequestPost({request,env}) {
       return json({removed:true},200,cookie('',0));
     }
     const {key,active}=await state(env,old);
-    if (['test','admin-test','admin-morning'].includes(action)) {
+    if (action==='test') {
       if (!active || !key) return fail(409);
-      const kind=action==='admin-morning'?'test-morning':'test-match';
+      const kind='test-match';
       await db.prepare(`INSERT OR IGNORE INTO push_jobs(key,device,kind,game,round,tier,due,expires)
         VALUES(?,?,?,'lotto645',1255,5,?,?)`).bind(await hash(old+kind+Math.floor(now/300000)),old,kind,now,now+1800000).run();
       return json({queued:true});
