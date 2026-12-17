@@ -218,6 +218,7 @@ body { background: var(--bg); color: var(--ink); }
 .home .voice-button { background:none; border:0; min-height:44px; padding:0 6px; }
 .home .hero h1:lang(ko), .home .hero p:lang(ko), #dream:lang(ko)::placeholder, .home .composer>.primary:lang(ko) { word-break:keep-all; }
 .home .hero p, .home .composer>.primary { text-wrap:balance; }
+.home .hero .dream-luck { display:inline-block; max-width:100%; }
 .home .textarea-tools, .home .quick-tools { flex-wrap:wrap; }
 .home .voice-button, .home #counter { white-space:nowrap; }
 .home #counter { margin-inline-start:auto; }

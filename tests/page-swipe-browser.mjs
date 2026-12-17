@@ -407,6 +407,7 @@ async function testTypography(browser,options,language) {
     console.log('BRAND_LINES',language,JSON.stringify(breaks));
     assert.ok(breaks.fits && breaks.title.length<=2 && breaks.sub.length<=4 && breaks.hint.length<=3);
     assert.ok(breaks.title.length && breaks.sub.length>=2 && breaks.hint.length && breaks.cta.length);
+    if (!ko) assert.ok(breaks.sub.at(-1).endsWith('and a little luck with Mongmong.'));
     const footer=await page.locator('.site-footer').evaluate(footer=>{
       const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
         const style=getComputedStyle(element);
