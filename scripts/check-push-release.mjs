@@ -71,3 +71,28 @@ for (const [previous,current] of [[oldP.env_vars,p.env_vars],[oldW,w]]) {
  }
 }
 console.log('PUSH_RELEASE_OK',after?'after':'before','HALL_DB, sync, bindings, VAPID match, enabled=0 accepted=0 failed=0 jobs=0');
+
+// Opt-in Pages-only redeploy. Inspect binding types only, never log configuration or response bodies.
+if (process.env.GITHUB_EVENT_PATH && JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'))
+    .head_commit?.message?.includes('[pages-admin-rebind]')) {
+  const project=after?await api('pages/projects/product-builder-lecture'):before('mongmong-pages-project');
+  const secret=vars=>vars?.SECURITY_ADMIN_SECRET?.type==='secret_text';
+  const active=project.canonical_deployment;
+  const bound=secret(pages(project).env_vars);
+  console.log('ADMIN_BINDING',after?'after':'before','productionSecret='+bound,
+    'deploymentSecret='+(active?.env_vars?secret(active.env_vars):'unknown'),
+    'currentCommit='+(active?.deployment_trigger?.metadata?.commit_hash===process.env.GITHUB_SHA));
+  check(bound,'missing production admin Secret');
+  if (after) {
+    check(active?.environment==='production' && active.deployment_trigger?.metadata?.commit_hash===process.env.GITHUB_SHA,
+      'canonical production deployment');
+    if (active.env_vars) check(secret(active.env_vars),'deployed admin Secret');
+    const origin='https://mongmongai.com';
+    for (const [path,action] of [['security',null],['push','admin-stats'],['admin-push','prepare']]) {
+      const res=await fetch(origin+'/api/'+path,{redirect:'error',signal:AbortSignal.timeout(15000),
+        ...(action?{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action})}:{})});
+      console.log('ADMIN_ANONYMOUS',path,res.status);
+      check(res.status===403,'anonymous access '+path);
+    }
+  }
+}
