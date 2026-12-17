@@ -141,7 +141,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/check-push-release.mjs before
+        run: node scripts/check-push-release.mjs before ${{ contains(github.event.head_commit.message, '[add-pages-push-public]') && '--add-missing-public-key' || '' }}
 
       - name: Deploy existing Hall Sync Worker and its Cron
         env:
@@ -257,8 +257,14 @@ jobs:
       - name: Verify anonymous push API is off
         if: contains(github.event.head_commit.message, '[push-off-check]')
         run: |
-          curl -fsS --max-time 20 --retry 5 --retry-all-errors https://mongmongai.com/api/push |
-            jq -e 'has("key") and .key == null and .active == null' >/dev/null
+          for delay in 0 5 10 20 30 45; do
+            sleep "$delay"
+            if curl -fsS --max-time 20 https://mongmongai.com/api/push |
+              jq -e 'has("key") and .key == null and .active == null' >/dev/null; then
+              exit 0
+            fi
+          done
+          exit 1
 
       - name: Check disabled push release after deployment
         if: contains(github.event.head_commit.message, '[push-off-check]')
