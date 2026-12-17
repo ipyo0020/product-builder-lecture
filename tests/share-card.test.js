@@ -142,7 +142,7 @@ test('studio previews the actual result immediately and exports only the selecte
   const events=[];
   openShareCard({language:'ko',result,onSave:format=>events.push(['save',format]),
     onShare:(format,channel)=>events.push(['share',format,channel])});
-  await pause(90);
+  await t.waitFor(()=>assert.equal(ui.controls['.share-card-save'].disabled,false));
   const original=ui.draws().map(entry=>entry.value);
   assert.ok(original.includes(result.title),JSON.stringify({original,status:ui.controls['[data-share-status]'].textContent}));
   assert.ok(original.includes(result.type));
@@ -181,7 +181,7 @@ test('studio previews the actual result immediately and exports only the selecte
   assert.equal(ui.canvas.height,1920);
   assert.equal(ui.canvas.dataset.cardAspect,'story');
   assert.equal(ui.controls['.share-card-save'].disabled,true);
-  await pause(90);
+  await t.waitFor(()=>assert.equal(ui.controls['.share-card-save'].disabled,false));
   assert.deepEqual(ui.dimensions.at(-1),[1080,1920]);
   await ui.controls['.share-card-save'].trigger('click');
   assert.deepEqual(ui.downloads,['mongmong-story.png']);
