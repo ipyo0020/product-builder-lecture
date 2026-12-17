@@ -268,7 +268,7 @@ test('a revealed number set can be included, independently of aspect ratio or su
       assert.ok(drawn.some(entry=>entry.value===String(number) && entry.y<footer-30));
     }
     assert.ok(drawn.some(entry=>entry.value==='표시될 해몽 분류'));
-    assert.ok(drawn.some(entry=>entry.value==='꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.'));
+    assert.ok(drawn.some(entry=>entry.value==='꿈에서 떠올린 행운번호예요. 실제 당첨을 예측하지 않아요.'));
     assert.ok(drawn.some(entry=>entry.value==='선택 가능한 요약'));
   }
   ui.clear();

@@ -8,11 +8,11 @@ export const socialPreviewAlt = {
 export const socialShareCopy = {
   ko:{
     headline:'꿈 이야기를 들려주세요',
-    tagline:'무료 AI 해몽과 꿈 사전을 이용해 보세요. 오락용 행운번호는 당첨 확률을 높이지 않아요.'
+    tagline:'몽몽이와 함께 꿈속 의미를 찾아보세요. 재미로 보는 행운번호는 당첨 확률을 높이지 않아요.'
   },
   en:{
     headline:'Tell us about your dream',
-    tagline:'Explore free AI readings and the dream dictionary. Lucky numbers are for fun and do not improve your odds.'
+    tagline:'Explore what your dream might mean with Mongmong. Lucky numbers are for fun and do not improve your odds.'
   }
 };
 

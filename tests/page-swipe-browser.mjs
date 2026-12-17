@@ -369,6 +369,44 @@ async function testTypography(browser,options,language) {
     for (const selector of ['#dream','.navigation a','.site-footer']) {
       await usesFont(selector,'Pretendard Variable');
     }
+    // Measure rendered line breaks after the production fonts have loaded.
+    const ko=language==='ko';
+    const submit=page.locator('#dream-form button[type="submit"]');
+    await page.waitForFunction(()=>!document.querySelector('#dream-form button[type="submit"]').disabled);
+    assert.equal(await page.locator('.hero h1').textContent(),ko?'오늘은 어떤 꿈을 꾸셨나요?':'What did you dream about last night?');
+    assert.equal((await submit.textContent()).trim(),ko?'✦ 몽몽이에게 꿈 이야기하기':'✦ Tell Mongmong your dream');
+    const breaks=await page.evaluate(()=>{
+      const readLines=element=>{
+        const lines=new Map(),walk=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
+        const range=document.createRange();
+        while(walk.nextNode()){
+          const node=walk.currentNode;
+          for(let i=0;i<node.length;i++){
+            range.setStart(node,i);
+            range.setEnd(node,i+1);
+            const top=Math.round(range.getBoundingClientRect().top);
+            lines.set(top,(lines.get(top)||'')+node.data[i]);
+          }
+        }
+        return [...lines.values()].map(line=>line.trim()).filter(Boolean);
+      };
+      const title=document.querySelector('.hero h1'),sub=document.querySelector('.hero p');
+      const field=document.querySelector('#dream'),style=getComputedStyle(field);
+      const mirror=document.createElement('div');
+      Object.assign(mirror.style,{position:'absolute',visibility:'hidden',fontFamily:style.fontFamily,
+        fontSize:style.fontSize,letterSpacing:style.letterSpacing,wordBreak:getComputedStyle(field,'::placeholder').wordBreak,
+        width:(field.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight))+'px'});
+      mirror.textContent=field.placeholder;
+      document.body.append(mirror);
+      const hint=readLines(mirror);
+      mirror.remove();
+      const cta=document.querySelector('#dream-form button[type="submit"]');
+      return {width:innerWidth,title:readLines(title),sub:readLines(sub),hint,cta:readLines(cta),
+        fits:[title,sub,field,cta].every(el=>el.scrollWidth<=el.clientWidth+1)};
+    });
+    console.log('BRAND_LINES',language,JSON.stringify(breaks));
+    assert.ok(breaks.fits && breaks.title.length<=2 && breaks.sub.length<=4 && breaks.hint.length<=3);
+    assert.ok(breaks.title.length && breaks.sub.length>=2 && breaks.hint.length && breaks.cta.length);
     const footer=await page.locator('.site-footer').evaluate(footer=>{
       const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
         const style=getComputedStyle(element);
@@ -416,7 +454,7 @@ async function testTypography(browser,options,language) {
     });
     await lucky.locator('[data-global="open-lucky"]').click();
     assert.equal(await lucky.locator('.lucky-reveal-status').textContent(),
-      language==='ko'?'수리수리 당첨되라, 얏!':'A little magic. May luck find you!');
+      language==='ko'?'꿈속 행운이 하나씩 모습을 드러내요!':'A little magic. May luck find you!');
     assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
     await page.waitForFunction(()=>window.sawFirstLuckyBall===true);
     await lucky.locator('.lucky-disclaimer').waitFor();
@@ -429,7 +467,7 @@ async function testTypography(browser,options,language) {
     const create=page.locator('.dream-card-invitation .lucky-card-cta');
     assert.equal((await create.textContent()).trim(),language==='ko'?'나만의 꿈 카드 만들기':'Create my dream card');
     if (language==='ko') assert.equal(await lucky.locator('.lucky-disclaimer').textContent(),
-      '꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.');
+      '꿈에서 떠올린 행운번호예요. 실제 당첨을 예측하지 않아요.');
     const picker=page.locator('.dream-card-invitation .lucky-share-picker');
     assert.equal(await picker.locator('[data-share-action="kakao"]').isVisible(),false);
     await picker.locator('summary').click();
@@ -714,6 +752,8 @@ try {
   await desktop.locator('#navigation a[href="#dictionary"]').click();
   await active(desktop,'dictionary');
   await testTypography(browsers[1],devices['iPhone 13'],'ko');
+  await testTypography(browsers[0],{viewport:{width:1366,height:900}},'ko');
+  await testTypography(browsers[0],devices['Pixel 7'],'en');
   await testTypography(browsers[0],{viewport:{width:1366,height:900}},'en');
   await testHallTabs(browsers[0],devices['Pixel 7']);
   await testHallTabs(browsers[0],{viewport:{width:1280,height:900}});

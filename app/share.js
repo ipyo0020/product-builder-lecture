@@ -215,11 +215,11 @@ async function shareKakao(block,data,text,surface) {
     await kakao.Share.sendDefault({
       objectType:'feed',
       content:{
-        title:dictionary?data.title:'몽몽이 무료 AI 꿈 해몽',
+        title:dictionary?data.title:'몽몽이 | 꿈을 읽어주는 특별한 친구',
         description:dictionary?data.message:socialCaption('ko',' '),
         imageUrl:previewImage,imageWidth:1200,imageHeight:630,link
       },
-      buttons:[{title:dictionary?text.openSite:'무료 꿈 해몽 받기',link}]
+      buttons:[{title:dictionary?text.openSite:'몽몽이에게 꿈 이야기하기',link}]
     });
   } catch {
     await fallback();

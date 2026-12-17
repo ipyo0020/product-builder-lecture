@@ -177,9 +177,9 @@ test('the official Kakao SDK receives the branded feed and copies the homepage l
   const link={webUrl:'https://mongmongai.com',mobileWebUrl:'https://mongmongai.com'};
   assert.deepEqual(messages[0],{
     objectType:'feed',
-    content:{title:'몽몽이 무료 AI 꿈 해몽',description:'꿈 이야기를 들려주세요 무료 AI 해몽과 꿈 사전을 이용해 보세요. 오락용 행운번호는 당첨 확률을 높이지 않아요.',
+    content:{title:'몽몽이 | 꿈을 읽어주는 특별한 친구',description:'꿈 이야기를 들려주세요 몽몽이와 함께 꿈속 의미를 찾아보세요. 재미로 보는 행운번호는 당첨 확률을 높이지 않아요.',
       imageUrl:'https://mongmongai.com/pwa/social-preview.png',imageWidth:1200,imageHeight:630,link},
-    buttons:[{title:'무료 꿈 해몽 받기',link}]
+    buttons:[{title:'몽몽이에게 꿈 이야기하기',link}]
   });
   await browser.click('kakao','dictionary');
   assert.match(messages[1].content.link.webUrl,/\/en\/dictionary\/snake\//);

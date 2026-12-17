@@ -216,7 +216,8 @@ body { background: var(--bg); color: var(--ink); }
 #dream { min-height:128px; resize:none; overflow:hidden; padding:14px 16px; font-size:16px; border:0; }
 .home .textarea-tools { padding:0 12px 6px; font-size:13px; }
 .home .voice-button { background:none; border:0; min-height:44px; padding:0 6px; }
-.home .hero p:lang(ko) { word-break:keep-all; text-wrap:balance; }
+.home .hero h1:lang(ko), .home .hero p:lang(ko), #dream:lang(ko)::placeholder, .home .composer>.primary:lang(ko) { word-break:keep-all; }
+.home .hero p, .home .composer>.primary { text-wrap:balance; }
 .home .textarea-tools, .home .quick-tools { flex-wrap:wrap; }
 .home .voice-button, .home #counter { white-space:nowrap; }
 .home #counter { margin-inline-start:auto; }

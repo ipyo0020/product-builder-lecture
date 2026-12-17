@@ -57,7 +57,7 @@ export default {
   hallCongratulations:"축하합니다!",
   hallFictionLabel:"가상 예시 · 실제 당첨 기록이 아닙니다",
   hallLuckyDream:"행운을 불러온 꿈 이야기",
-  hallReading:"몽몽이의 해몽",
+  hallReading:"몽몽이가 풀어낸 꿈 이야기",
   hallReadExample:"전체 꿈 이야기 보기",
   hallExampleDream:"달빛을 따라 걷다가 고요한 물가에서 작은 별을 발견했어요.",
   hallExampleReading:"달빛과 고요한 물은 마음을 가라앉히고 한 걸음씩 나아갈 여유를 떠올리게 해요.",
@@ -88,7 +88,7 @@ export default {
   hallQuestion:"꿈 질문",
 
 
-  luckyDisclaimer:"꿈 해석을 기반으로 생성되며 실제 당첨을 예측하지 않습니다.",
+  luckyDisclaimer:"꿈에서 떠올린 행운번호예요. 실제 당첨을 예측하지 않아요.",
 
 
 
@@ -99,20 +99,20 @@ export default {
   hallPsychological:"심리 해석",
   hallAdvice:"오늘의 조언",
   hallNoticeTitle:"안내",
-  aiTimeout:'해몽 응답이 지연됐어요. 작성한 꿈 내용은 그대로예요. 다시 시도해 주세요.',
+  aiTimeout:'꿈을 읽는 데 시간이 걸리네요. 적어 주신 이야기는 그대로 있어요. 다시 시도해 주세요.',
   scenarios:'상황별 세부 해몽',
-  reportNotice:"꿈의 장면과 감정을 돌아보기 위한 AI 해몽이에요. 미래 예측이나 심리 진단을 제공하지 않아요.", livePrivacy:"꿈과 선택한 감정은 해몽을 위해 몽몽AI에 전송돼요. 실명·연락처·민감정보는 빼주세요.", liveFollowupLater:"추가 질문 답변은 준비 중이에요.", luckyReason:"번호 선정 이유 · 내 꿈에 맞는 행운번호", aiBusy:"요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.", aiRefused:"이 내용으로는 해몽을 제공하기 어려워요. 공유해도 괜찮은 장면을 중심으로 다시 적어보세요.", area_wealth:"재물", area_business:"사업", area_work:"직장", area_romance:"연애", area_relationships:"인간관계", reportCopied:"해몽 보고서를 복사했어요.",
+  reportNotice:"꿈의 장면과 감정을 돌아보기 위한 AI 해몽이에요. 미래 예측이나 심리 진단을 제공하지 않아요.", livePrivacy:"꿈 이야기와 선택한 감정은 AI 해몽을 위해 OpenAI에 전송돼요. 실명·연락처·민감정보는 빼주세요.", liveFollowupLater:"추가 질문 답변은 준비 중이에요.", luckyReason:"어떤 꿈속 장면에서 떠올린 번호일까요?", aiBusy:"요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.", aiRefused:"이 내용으로는 해몽을 제공하기 어려워요. 공유해도 괜찮은 장면을 중심으로 다시 적어보세요.", area_wealth:"재물", area_business:"사업", area_work:"직장", area_romance:"연애", area_relationships:"인간관계", reportCopied:"몽몽이의 꿈 풀이를 복사했어요.",
   homeMenu:'꿈 해몽',
   demo:'기능 체험', demoIntro:'이 화면의 꿈과 답변은 개발용 예시입니다.', demoDreams:'예시 꿈 해몽', demoResults:'복권 결과와 번호 비교', demoHall:'번호가 일치한 꿈 이야기', demoAdmin:'광고와 기능 설정', menuMore:'서비스 안내', demoSteps:'예시 꿈을 선택한 뒤 해몽 결과에서 추천 질문을 눌러보세요.',
   verifiedDraw:'최근 확인한 당첨번호', verifiedOn:'확인일', latestWinningNumbers:'최신 공식 당첨번호',
-  aiComingSoon:'AI 해몽 준비 중',
+  aiComingSoon:'몽몽이 꿈 해몽 준비 중',
   searchDictionary:'꿈 사전에서 검색하기',
   browseDictionary:'꿈 해몽 사전 전체 보기',
   symbolQuestion:'이 꿈에서 {symbol}은(는) 어떤 의미일까요?',
   hallRetentionDb:'D1 데이터베이스 크기', hallRetentionQueue:'삭제 예정 건수', hallRetentionDue:'삭제 가능', hallRetentionLog:'최근 삭제 기록', hallRetentionPrivate:'비공개 임시 자료', hallRetentionUnmatched:'미당첨 공개 검토 자료',
   hallRetentionPreview:'데이터 보관 및 삭제 미리보기',
   lotterySyncChecked:'마지막 조회', lotterySyncStatus:'당첨번호 갱신 상태', lotterySyncRefresh:'당첨번호 지금 갱신',
-  lottery:'복권 결과', game:'복권 종류', official:'공식 추첨 번호', date:'추첨 날짜 / 회차', next:'다음 추첨 예정', updated:'최종 조회 시간', source:'데이터 출처', special:'특수 번호', bonus:'추첨 보너스', older:'이전 추첨', loading:'불러오는 중…', unavailable:'현재 결과를 조회할 수 없어요.', delayed:'최근 추첨 결과가 아직 공급처에 게시되지 않았어요.', stale:'공급처에 연결할 수 없어 마지막으로 저장된 결과를 보여드려요.', retry:'다시 시도', select:'복권을 선택하세요', lucky:'내 꿈에 맞는 행운번호', odds:'실제 당첨 확률을 높이지 않아요.', copy:'번호 복사', copied:'번호를 복사했어요.', copyError:'클립보드에 접근할 수 없어요.', reason:'테스트 번호를 만들 때 활용한 꿈의 단서', motif:'가장 기억에 남는 장면', mock:'개발용 예시 · 가상 데이터', ask:'꿈에 대해 더 물어보기', question:'추가 질문', askButton:'질문하기', rewardTitle:'꿈 이야기를 계속해 볼까요?', rewardBody:'광고 한 편으로 몽몽이에게 한 번 더 질문할 수 있어요.', rewardStart:'광고 보고 답변받기', rewardLater:'다음에 질문할게요', rewardReady:'테스트 광고 준비 완료', rewardFinish:'테스트 광고 시청 완료', cancelled:'광고를 취소했어요. 작성한 질문은 그대로예요.', rewardNone:'보여드릴 테스트 광고가 없어요.', rewardNetwork:'테스트 광고 네트워크 오류가 발생했어요.', rewarded:'광고 보상을 확인했어요.', answering:'답변을 준비하고 있어요…', aiError:'예시 답변을 만들지 못했어요. 같은 보상으로 다시 시도할 수 있어요.', aiLoading:'해몽을 준비하고 있어요…', aiFirstError:'해몽을 만들지 못했어요. 다시 시도해 주세요.', interests:'이 꿈에서 어떤 장면을 더 살펴보면 좋을까요?', feelings:'꿈에서 느낀 감정에는 어떤 의미가 있을까요?', symbols:'가장 선명했던 장면에 어떤 상징이 있나요?', hall:'명예의 전당', tier:'번호 일치 등수', all:'전체', noMatch:'조건에 맞는 기록이 없어요.', accepted:'익명 공개를 위한 검토에 동의', consentInfo:'이 설정은 전송되지 않아요. 실제 공개는 별도 동의와 검토 후 진행돼요.', generated:'번호 생성 시각', stats:'가상 생성 조합 수', matches:'번호 일치 건수', lotteryNote:'번호가 일치해도 복권 구매나 당첨 여부가 확인된 것은 아니에요.', admin:'개발용 설정', metrics:'예시 대시보드', save:'테스트 설정 적용', saved:'현재 탭에 테스트 설정을 적용했어요.', about:'서비스 소개', contact:'문의하기', terms:'이용약관', privacy:'개인정보 처리방침', ads:'광고 및 제휴', cookies:'개인정보 선택', allow:'선택적 분석 허용', decline:'선택적 분석 거부', termsBody:'꿈 해몽은 돌아보기 위한 참고용이며 미래 예측이나 심리 진단을 제공하지 않아요. 복권 콘텐츠는 오락용이며 이 사이트는 복권을 판매하지 않아요.', aboutBody:'몽몽이는 가입 없이 꿈을 돌아보고 한·영 꿈 사전을 이용할 수 있는 서비스예요.', adsBody:'승인 후 일반 디스플레이 광고를 표시할 수 있어요. 광고와 관계없이 꿈 해몽과 행운번호는 무료로 제공해요.', delete:'이 꿈 지우기', deleted:'꿈과 추가 질문을 지웠어요.', articleTitle:'꿈 해몽', dictionary:'꿈 해몽 사전', live:'실제 추첨 결과', examples:'가상 비교 예시', adminAdOutcome:'테스트 광고 결과', adminAiFailure:'다음 답변 한 번 실패', adminNoAd:'광고 미송출', adminNetwork:'네트워크 오류', normal:'정상', adminManual:'추첨 결과 수동 입력 검증', adminReview:'예시 사례 공개 검토', hide:'예시 비공개', adminRecount:'예시 통계 재집계', invalidDraw:'유효한 번호를 입력해 주세요.', drawSaved:'메모리에 예시 결과를 반영했어요.',
+  lottery:'복권 결과', game:'복권 종류', official:'공식 추첨 번호', date:'추첨 날짜 / 회차', next:'다음 추첨 예정', updated:'최종 조회 시간', source:'데이터 출처', special:'특수 번호', bonus:'추첨 보너스', older:'이전 추첨', loading:'불러오는 중…', unavailable:'현재 결과를 조회할 수 없어요.', delayed:'최근 추첨 결과가 아직 공급처에 게시되지 않았어요.', stale:'공급처에 연결할 수 없어 마지막으로 저장된 결과를 보여드려요.', retry:'다시 시도', select:'복권을 선택하세요', lucky:'꿈에서 찾은 행운번호', odds:'실제 당첨 확률을 높이지 않아요.', copy:'번호 복사', copied:'번호를 복사했어요.', copyError:'클립보드에 접근할 수 없어요.', reason:'테스트 번호를 만들 때 활용한 꿈의 단서', motif:'가장 기억에 남는 장면', mock:'개발용 예시 · 가상 데이터', ask:'꿈에 대해 더 물어보기', question:'추가 질문', askButton:'질문하기', rewardTitle:'꿈 이야기를 계속해 볼까요?', rewardBody:'광고 한 편으로 몽몽이에게 한 번 더 질문할 수 있어요.', rewardStart:'광고 보고 답변받기', rewardLater:'다음에 질문할게요', rewardReady:'테스트 광고 준비 완료', rewardFinish:'테스트 광고 시청 완료', cancelled:'광고를 취소했어요. 작성한 질문은 그대로예요.', rewardNone:'보여드릴 테스트 광고가 없어요.', rewardNetwork:'테스트 광고 네트워크 오류가 발생했어요.', rewarded:'광고 보상을 확인했어요.', answering:'답변을 준비하고 있어요…', aiError:'예시 답변을 만들지 못했어요. 같은 보상으로 다시 시도할 수 있어요.', aiLoading:'몽몽이가 꿈속 이야기를 읽고 있어요...', aiFirstError:'몽몽이가 꿈을 끝까지 읽지 못했어요. 잠시 후 다시 시도해 주세요.', interests:'이 꿈에서 어떤 장면을 더 살펴보면 좋을까요?', feelings:'꿈에서 느낀 감정에는 어떤 의미가 있을까요?', symbols:'가장 선명했던 장면에 어떤 상징이 있나요?', hall:'명예의 전당', tier:'번호 일치 등수', all:'전체', noMatch:'조건에 맞는 기록이 없어요.', accepted:'익명 공개를 위한 검토에 동의', consentInfo:'이 설정은 전송되지 않아요. 실제 공개는 별도 동의와 검토 후 진행돼요.', generated:'번호 생성 시각', stats:'가상 생성 조합 수', matches:'번호 일치 건수', lotteryNote:'번호가 일치해도 복권 구매나 당첨 여부가 확인된 것은 아니에요.', admin:'개발용 설정', metrics:'예시 대시보드', save:'테스트 설정 적용', saved:'현재 탭에 테스트 설정을 적용했어요.', about:'서비스 소개', contact:'문의하기', terms:'이용약관', privacy:'개인정보 처리방침', ads:'광고 및 제휴', cookies:'개인정보 선택', allow:'선택적 분석 허용', decline:'선택적 분석 거부', termsBody:'꿈 해몽은 돌아보기 위한 참고용이며 미래 예측이나 심리 진단을 제공하지 않아요. 복권 콘텐츠는 오락용이며 이 사이트는 복권을 판매하지 않아요.', aboutBody:'몽몽이는 가입 없이 꿈을 돌아보고 한·영 꿈 사전을 이용할 수 있는 서비스예요.', adsBody:'승인 후 일반 디스플레이 광고를 표시할 수 있어요. 광고와 관계없이 꿈 해몽과 행운번호는 무료로 제공해요.', delete:'이 꿈 지우기', deleted:'꿈과 추가 질문을 지웠어요.', articleTitle:'꿈 해몽', dictionary:'꿈 해몽 사전', live:'실제 추첨 결과', examples:'가상 비교 예시', adminAdOutcome:'테스트 광고 결과', adminAiFailure:'다음 답변 한 번 실패', adminNoAd:'광고 미송출', adminNetwork:'네트워크 오류', normal:'정상', adminManual:'추첨 결과 수동 입력 검증', adminReview:'예시 사례 공개 검토', hide:'예시 비공개', adminRecount:'예시 통계 재집계', invalidDraw:'유효한 번호를 입력해 주세요.', drawSaved:'메모리에 예시 결과를 반영했어요.',
   siteTitle:'몽몽이 MONGMONG AI | 꿈 해몽과 꿈 사전',
   siteDescription:'몽몽이에서 지난밤의 꿈을 해석하고 한국어·영어 꿈 사전에서 상징의 의미를 찾아보세요. 회원가입 없이 이용할 수 있어요.',
   title:'무료 AI 꿈 해몽과 꿈 해몽 사전 | 몽몽이',

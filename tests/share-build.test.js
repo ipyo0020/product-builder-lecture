@@ -117,7 +117,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.doesNotMatch(home,/service-mascot-art|mongmong-sleeping|class="service-cards"/);
     assert.equal(about.match(/class="panel service-card"/g)?.length,4);
     assert.equal(about.match(/mongmong-sleeping.webp/g)?.length,1);
-    assert.equal(about.split(language==='ko'?'몽몽술사의 한마디':'A word from Mongmong').length,2);
+    assert.equal(about.split(language==='ko'?'몽몽이의 한마디':'A word from Mongmong').length,2);
     assert.equal(about.split(`href="/${language}/dictionary/"`).length,2);
     assert.match(about,/id="hall-guide"/);
     const navigation=home.match(/<nav class="navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';

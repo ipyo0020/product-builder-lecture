@@ -148,7 +148,7 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
       }))
     }});
   },'ko');
-  assert.match(node('#content').innerHTML,/꿈과 선택한 감정은 해몽을 위해 몽몽AI에 전송돼요\./);
+  assert.match(node('#content').innerHTML,/꿈 이야기와 선택한 감정은 AI 해몽을 위해 OpenAI에 전송돼요\./);
   const submit=()=>dispatch('submit',{id:'dream-form',querySelector:node});
   await dispatch('input',{id:'dream',value:first});
   const pending=submit();
@@ -172,7 +172,7 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
   await dispatch('input',{id:'dream',value:second});
   await submit();
   assert.equal(location.hash,'#home');
-  assert.match(node('#dream-error').textContent,/작성한 꿈 내용은 그대로예요/);
+  assert.match(node('#dream-error').textContent,/적어 주신 이야기는 그대로 있어요/);
   assert.equal(node('#dream-ritual').hidden,true);
   assert.equal(node('button[type="submit"]').disabled,false);
   await submit();
@@ -224,7 +224,7 @@ test('the initial live result immediately shows and shares its saved numbers and
 });
 
 for(const [language,advice,disclaimer] of [
-  ['ko','몽몽술사의 오늘의 조언','미래 예측이나 심리 진단을 제공하지 않아요.'],
+  ['ko','몽몽이가 건네는 오늘의 한마디','미래 예측이나 심리 진단을 제공하지 않아요.'],
   ['en','Today’s advice from Mongmong','It does not predict events or diagnose mental health conditions.']
 ]){
   test(`the ${language} live result keeps advice and sharing, with privacy controls available separately`,async()=>{
@@ -240,7 +240,7 @@ for(const [language,advice,disclaimer] of [
     assert.ok(home.includes(`href="/${language}/privacy/"`));
     assert.ok(home.includes(language==='ko'?'향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.' : 'In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.'));
     assert.doesNotMatch(home,/내 꿈과 해몽은 비공개로 유지돼요|Your dream and reading stay private/);
-    assert.match(home,language==="ko"?/해몽을 위해 몽몽AI에 전송돼요/:/sent to Mongmong AI for interpretation/);
+    assert.match(home,language==="ko"?/해몽을 위해 OpenAI에 전송돼요/:/sent to OpenAI for your reading/);
     await dispatch('input',{id:'dream',value:'A dream under the moon'});
     await dispatch('submit',{id:'dream-form',querySelector:node});
     const content=node('#content').innerHTML;
@@ -312,13 +312,13 @@ for(const language of ['ko','en']){
     const {node,dispatch}=await setupView(async()=>Response.json({country:'KR'}),language);
     const html=node('#content').innerHTML;
     assert.equal(html.match(/<h1>/g)?.length,1);
-    assert.ok(html.includes(language==='ko'?'무료 AI 꿈 해몽':'Free AI dream interpretation'));
+    assert.ok(html.includes(language==='ko'?'오늘은 어떤 꿈을 꾸셨나요?':'What did you dream about last night?'));
     assert.match(html,/maxlength="2000"/);
     assert.equal(html.match(/data-action="mood"/g)?.length,6);
     assert.equal(html.match(/data-extra/g)?.length,3);
     assert.equal(html.match(/name="dream-game"/g)?.length,3);
     if(language==='ko'){
-      assert.ok(html.includes('꿈의 기억이 사라지기 전에, 몽몽이에게 들려주세요.'));
+      assert.ok(html.includes('꿈에는 저마다의 이야기가 있어요.<br>몽몽이가 꿈속에 숨겨진 의미와 행운을 찾아드려요.'));
       assert.match(html,/음성 입력<\/button>/);
       assert.match(html,/예시 입력<\/button>/);
     }

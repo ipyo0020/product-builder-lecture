@@ -23,7 +23,7 @@ export function siteFooter(language, {interactive=false, languages=true, develop
       <nav aria-labelledby="footer-service">
         <h2 id="footer-service">${t('서비스','Service')}</h2>
         <ul>
-          <li><a href="#home">${t('AI 꿈 해몽','AI dream interpretation')}</a></li>
+          <li><a href="#home">${t('몽몽이 꿈 해몽','Dream readings with Mongmong')}</a></li>
           <li><a href="/${code}/dictionary/">${locale.dictionary}</a></li>
           <li data-footer-install><a href="#app-install">${t('홈 화면에 설치','Install on your home screen')}</a></li>
           ${development?'<li><a href="#admin">'+locale.admin+'</a></li>':''}
