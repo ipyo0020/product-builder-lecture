@@ -1,3 +1,4 @@
+import {measure} from './measurement.js';
 const post=async (data,secret)=>{
   const response=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json',
     ...(secret?{Authorization:'Bearer '+secret}:{})},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
@@ -176,6 +177,7 @@ export function pushControls(root,getLanguage,getReceipt) {
           sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
         }
         await save(sub,matches,morning,receipt);
+        if (action==='join') measure('push_subscribe');
         if (action!=='join') note=t('알림 설정을 저장했어요.','Notification settings saved.');
       }
     } catch {

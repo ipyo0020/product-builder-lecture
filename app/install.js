@@ -1,3 +1,4 @@
+import {measure} from './measurement.js';
 import {watchRelease} from './pwa-update.js';
 
 export function setupInstall(activity) {
@@ -38,6 +39,7 @@ export function setupInstall(activity) {
     updateVisibility();
   });
   window.addEventListener('appinstalled', () => {
+    measure("pwa_install");
     installed = true;
     deferredPrompt = undefined;
     updateVisibility();

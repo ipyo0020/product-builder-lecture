@@ -328,6 +328,7 @@ dialog .actions{justify-content:flex-end}
   <script src="/words/index.js" defer></script>
   <script src="/word-index.js" defer></script>
   <script type="module">
+import {trackNavigation} from '/app/analytics.js';
 import {initialLanguage, metadata, analytics, installGlobal} from '/app/global.js';
 import {siteFooter} from '/app/footer.js';
 import {luckyShareControls,setupSharing} from '/app/share.js';
@@ -415,6 +416,7 @@ function renderChrome(){
  toggle.textContent=legacy("text10");
 }
 function render(){
+ trackNavigation();
  const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"home";
  if(view==="home" || view==="result")dreamView=view==="result" && state.active?"result":"home";
  if(view!=="home" && view!=="hall")statsDisplay.mount(null);

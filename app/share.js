@@ -1,3 +1,4 @@
+import {measure} from './measurement.js';
 import {siteOrigin,socialCaption} from './site.js';
 import {shareIcon} from './share-icons.js';
 
@@ -302,8 +303,12 @@ export function setupSharing({getLanguage=()=>document.documentElement.lang,getR
           prepareKakaoPreview:prepareKakaoCardPreview,
           onSave:format=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_save',share_platform:platform,
             share_surface:surface,share_format:format}),
-          onShare:(format,channel)=>imageFormats.has(format)&&track('mongmong_share',{share_action:'image_share',share_platform:channel,
-            share_surface:surface,share_format:format})
+          onShare:(format,channel)=>{
+            if (!imageFormats.has(format)) return;
+            measure('dream_card_share');
+            track('mongmong_share',{share_action:'image_share',share_platform:channel,
+              share_surface:surface,share_format:format});
+          }
         });
       } else if (intent) {
         window.open(intent,'_blank','noopener,noreferrer');

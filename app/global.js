@@ -1,3 +1,4 @@
+import {measure} from './measurement.js';
 import {pushControls} from './push.js';
 import {lotteryChoice} from './lottery-choice.js';
 import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
@@ -419,6 +420,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         const normalized=normalizedLucky(data.lucky);
         if (!normalized) throw Error('invalid_lucky_number_rules');
         Object.assign(session,normalized,{management:data.record?.management,round:data.record?.round});
+        measure('lucky_number_issued');
         rememberReveal(session.hallReceipt);
         if (session.management) write('hallManagement',session.management);
       }
@@ -788,7 +790,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       if (liveReports) {
         const {report,hall,record}=await requestDream({
           request_type:'initial',story_notice:storyChoices?'text-v1':undefined,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
-        },onRequest);
+        },()=>{measure('dream_start');onRequest();});
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,
           overview:report.interpretation,traditional:report.traditional_interpretation,
@@ -799,6 +801,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
           areas:report.life_areas.map(area=>[area.category,area.interpretation])
         };
         const normalized=normalizedLucky(report.lucky_numbers);
+        if (report.status==='ok') measure('dream_complete');
+        if (normalized) measure('lucky_number_issued');
         const hallReceipt=hall?.receipt;
         if (normalized && hallReceipt) rememberReveal(hallReceipt);
         if (normalized && record?.management) write('hallManagement',record.management);
