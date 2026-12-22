@@ -16,7 +16,7 @@ const server=createServer(async (request,response)=>{
     response.writeHead(200,{'Content-Type':'application/json'});
     return response.end('{}');
   }
-  const file=resolve(dist,'.'+url.pathname+(url.pathname.endsWith('/')?'index.html':''));
+  const file=resolve(dist,'.'+decodeURIComponent(url.pathname)+(url.pathname.endsWith('/')?'index.html':''));
   try {
     if (!file.startsWith(dist+sep)) throw Error('Invalid path');
     let body=await readFile(file);
@@ -468,7 +468,7 @@ async function testTypography(browser,options,language) {
     const create=page.locator('.dream-card-invitation .lucky-card-cta');
     assert.equal((await create.textContent()).trim(),language==='ko'?'나만의 꿈 카드 만들기':'Create my dream card');
     if (language==='ko') assert.equal(await lucky.locator('.lucky-disclaimer').textContent(),
-      '꿈에서 떠올린 행운번호예요. 실제 당첨을 예측하지 않아요.');
+      '행운번호는 실제 복권 당첨을 예측하거나 보장하지 않아요.');
     const picker=page.locator('.dream-card-invitation .lucky-share-picker');
     assert.equal(await picker.locator('[data-share-action="kakao"]').isVisible(),false);
     await picker.locator('summary').click();
@@ -547,8 +547,8 @@ async function testTypography(browser,options,language) {
 
     await page.goto(origin+'/'+language+'/dictionary/dog/');
     await usesFont('.symbol-article h1',display);
-    await page.locator('.symbol-article .symbol-notes a[href="https://www.mdpi.com/2297-7007/156/8/484"]').waitFor();
-    assert.equal(await page.locator('.symbol-article h3').count(),2);
+    await page.locator('.symbol-article .symbol-notes').waitFor();
+    assert.equal(await page.locator('.symbol-article h3').count(),5);
     assert.equal(await page.locator('.related-dreams a').count(),3);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
     await page.locator('.symbol-article .article-cta').click();
@@ -613,132 +613,52 @@ async function testRelease(browser,device,automatic=false) {
   } finally { servedRelease=release; await page.close(); }
 }
 
-async function testRails(browser,ads){
-  const config=JSON.parse(await readFile('scripts/coupang-events.json','utf8'));
-  const current=config.events.filter(e=>e.enabled && ads[e.side] && ads[e.placement] && (!e.endsAt || Date.parse(e.endsAt)>Date.now()));
-  const expected=['left','right'].flatMap(side=>current.filter(e=>e.side===side));
-  if(!ads.coupang || !config.enabled || config.reserveForAdSense || !expected.length)return;
-  for(const [mode,options] of [['desktop',{viewport:{width:1440,height:900}}],['phone',devices['Pixel 7']],['tablet',{viewport:{width:1536,height:1024},hasTouch:true}],['failed',{viewport:{width:1600,height:900}}]]){
-    const page=await browser.newPage({...options,serviceWorkers:'block'});
-    const images=[];
-    await page.route('**/*',route=>{
-      const url=route.request().url();
-      if(expected.some(e=>e.image===url)){
-        images.push(url);
-        return mode==='desktop'?route.continue():route.abort();
-      }
-      return url.startsWith(origin+'/')?route.continue():route.abort();
-    });
-    await page.goto(origin+'/ko/#home');
-    await page.locator('#dream').waitFor();
-    const visible=page.locator('.partner-rail:visible a:not([hidden])');
-    if(mode==='desktop'){
-      await page.waitForFunction(()=>[...document.querySelectorAll('.partner-rail img')].every(i=>i.src && i.complete));
-      const verify=async()=>{
-        const links=await visible.evaluateAll(nodes=>nodes.map(a=>{
-          const {x,y,width,height,bottom}=a.getBoundingClientRect();
-          const img=a.querySelector('img');
-          return {x,y,width,height,bottom,url:a.href,rel:a.rel,target:a.target,src:img.src,w:img.naturalWidth,h:img.naturalHeight};
-        }));
-        const boxes=await page.locator('#content > .site-width').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
-        console.log('OFFICIAL_BANNERS',page.viewportSize().width,JSON.stringify(links.map(l=>[l.w,l.h,l.width,l.height,l.x,l.y])));
-        assert.deepEqual(links.map(l=>l.url),expected.map(e=>e.url));
-        links.forEach((l,i)=>{
-          assert.equal(l.src,expected[i].image);
-          assert.equal(l.rel,'sponsored noopener noreferrer');
-          assert.equal(l.target,'_blank');
-          assert.ok(l.width>=160 && l.width<=240 && l.w>0 && l.h>0);
-          assert.ok(Math.abs(l.height-l.width*l.h/l.w)<1);
-          const left=expected[i].side==='left';
-          assert.ok(boxes.every(b=>left?l.x+l.width<=b.left:l.x>=b.right));
-          if(i && expected[i-1].side===expected[i].side)assert.ok(links[i-1].x===l.x && links[i-1].bottom<l.y);
-          else assert.equal(l.y,links[0].y);
-        });
-        return links[0].y;
-      };
-      const y=await verify();
-      await page.evaluate(()=>scrollTo(0,560));
-      assert.equal(await verify(),y);
-      await page.setViewportSize({width:1439,height:900});
-      assert.equal(await visible.count(),0);
-      for(const [width,height] of [[1600,1000],[1920,1200]]){
-        await page.setViewportSize({width,height});
-        await visible.first().waitFor();
-        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
-        await verify();
-      }
-      await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<aside data-adsense-side-rail></aside>'));
-      await visible.first().waitFor({state:'hidden'});
-      await page.goto(origin+'/en/#home');
-      await page.locator('#dream').waitFor();
-    }else if(mode==='failed'){
-      await page.waitForFunction(()=>!document.querySelector('.partner-rail a'));
-      assert.equal(images.length,expected.length);
-    }else assert.equal(images.length,0);
-    assert.equal(await visible.count(),0);
-    console.log('RAILS_OK',mode);
-    await page.close();
-  }
-}
-async function testPartner(browser){
-  for(const [mode,options] of [['desktop',{viewport:{width:1440,height:950}}],['mobile',devices['Pixel 7']],['blocked',{viewport:{width:1440,height:900}}]]){
-    const page=await browser.newPage({...options,serviceWorkers:'block'});
+async function testReadings(browser){
+  for(const language of ['ko','en']) for(const width of [320,390,1440]){
+    const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
     let requests=0;
     await page.route('**/*',route=>{
       const url=route.request().url();
-      if(url===origin+'/api/context')return route.fulfill({json:{}});
-      if(url==='https://ads-partners.coupang.com/g.js'){
-        requests++;
-        if(mode==='blocked')return route.abort();
-        return route.fulfill({contentType:'application/javascript',body:`
-          window.PartnersCoupang={G:function(o){
-            if(o.id!==1066438)return;
-            const f=document.createElement('iframe');
-            f.src='data:text/html,creative';
-            f.width=o.width;
-            f.height=o.height;
-            document.body.append(f);
-          }};`});
-      }
-      return url.startsWith(origin+'/')?route.continue():route.abort();
+      if(url.includes('ads-partners.coupang.com'))requests++;
+      return url.startsWith(origin+'/') ? route.continue() : route.abort();
     });
-    await page.goto(origin+'/ko/#home');
-    await page.locator('#dream').waitFor();
-    const ad=page.locator('#partner-center');
-    async function position(before,after){
-      await page.locator(before+' + #partner-space + '+after).waitFor({state:'attached',timeout:7000});
-      const box=await ad.boundingBox();
-      const banner=await ad.locator('iframe').boundingBox();
-      const slot=await page.locator('#partner-space').boundingBox();
-      assert.equal(banner.width,680);
-      assert.equal(banner.height,140);
-      assert.ok(Math.abs(box.x-slot.x)<2 && Math.abs(box.y-slot.y)<2);
-      assert.ok(Math.abs(box.x+340-720)<3);
-      assert.equal(requests,1);
+    await page.goto(origin+'/'+language+'/#home');
+    await page.locator('#dream-form + .home-readings').waitFor();
+    const links=page.locator('.home-readings > div > a');
+    assert.equal(await links.count(),3);
+    const first=await links.first().boundingBox();
+    const second=await links.nth(1).boundingBox();
+    assert.equal(first.y===second.y,width>=760);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.equal(requests,0);
+    await page.locator('.home-reading-guide').waitFor();
+    if (language==='ko') {
+      await page.locator('.home-lab header a').click();
+      await page.locator('.lab-grid a').first().click();
+      await page.locator('.lab time').waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
-    if(mode==='desktop')await position('[data-service-stats="home"]','.popular');
-    if(mode==='blocked')await page.waitForFunction(()=>!document.querySelector('#partner-center'));
-    if(mode!=='desktop')assert.equal(await page.locator('#partner-space,#partner-center').count(),0);
-    await page.locator('#dream').fill('꿈에서 하늘을 나는 돼지와 강아지를 보았어요.');
-    await page.locator('#dream-form').evaluate(form=>form.requestSubmit());
-    await page.locator('[data-share-block="result"]').waitFor({state:'attached'});
-    if(mode==='desktop'){
-      await position('[data-share-block="result"]','.result-next-actions');
-      await page.setViewportSize({width:900,height:800});
-      await ad.waitFor({state:'hidden'});
-      await page.setViewportSize({width:1440,height:950});
-      await position('[data-share-block="result"]','.result-next-actions');
-    }else assert.equal(await page.locator('#partner-space,#partner-center').count(),0);
-    console.log('CENTER_OK',mode);
+    await page.goto(origin+'/'+language+'/#home');
+    await links.first().click();
+    await page.locator('.dream-scenarios').waitFor();
+    assert.equal(await page.locator('article h3').count(),5);
+    assert.equal(await page.locator('.editorial-links a').count(),4);
+    await page.locator('.editorial-note').waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.locator('.editorial-links a[href="/'+language+'/privacy/"]').click();
+    await page.locator('a[href="https://myadcenter.google.com/"]').waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.goto(origin+'/'+language+'/dictionary/'+(language==='ko'?encodeURIComponent('눈'):'dog')+'/');
+    assert.equal(await page.locator('.coupang').count(),0);
+    assert.equal(await page.locator('.display-ad').count(),0);
+    console.log('Content, navigation and policy checks passed:',browser.browserType().name(),language,width);
     await page.close();
   }
 }
 
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
-  const switches=JSON.parse(await readFile('scripts/ad-settings.json','utf8'));
-  if(switches.coupang && switches.dynamic)await testPartner(browsers[0]);
-  await testRails(browsers[0],switches);
+  for(const browser of browsers)await testReadings(browser);
   await testRelease(browsers[0],devices['Pixel 7']);
   await testRelease(browsers[1],devices['iPhone 13']);
   await testRelease(browsers[0],{viewport:{width:1366,height:900}},true);

@@ -335,7 +335,7 @@ import {luckyShareControls,setupSharing} from '/app/share.js';
 import {homeStats,createStatsDisplay} from '/app/service-stats.js';
 import {setupInstall} from '/app/install.js';
 import {symbolSlug} from '/app/dictionary-links.js';
-import {homeHero} from '/app/home.js';
+import {homeHero,popularReadings} from '/app/home.js';
 import {installPageSwipe} from '/app/page-swipe.js';
 import {articles} from '/app/locales/symbol-pages.js';
 import legacyKo from '/app/locales/legacy-ko.js';
@@ -455,7 +455,7 @@ function render(){
   <aside class="hall-disclosure" id="hall-registration"><p>${t("번호 일치 기록은 명예의 전당에 자동 공개되며, 개인정보를 제거한 꿈 이야기와 해몽 요약도 공개될 수 있어요.","Number matches are automatically published in the Hall of Fame. Your anonymized dream story and reading summary may also be published.")}</p>
 <details><summary>${t("자세히 보기","View details")}</summary><p>${globalUi.copy(globalUi.storyChoices()?"storyNotice":"hallInputNotice")}</p><p>${globalUi.copy(globalUi.storyChoices()?"storyHint":"hallGuideHint")} <a ${t('href="/ko/privacy/"','href="/en/privacy/"')}>${globalUi.copy("privacy")}</a></p></details></aside>
   <button class="primary w-full" type="submit" aria-describedby="hall-registration"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button>
-  <p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form>${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
+  <p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form>${popularReadings(language)}${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
  if(view==="home")fitDream(root.querySelector("#dream"));
  if(view==="home")statsDisplay.mount(root.querySelector("[data-service-stats]"));
  if(view==="home"&&!globalUi.flags.interpretation){
@@ -513,9 +513,10 @@ function render(){
   root.innerHTML=intro(legacy("text45"),legacy("text46"))+`
    <label class="search">⌕ <input type="search" id="symbol-search" aria-label="${legacy("text47")}" value="${esc(state.search)}" placeholder="${legacy("text48")}"></label>
    <section class="dictionary-popular" id="dictionary-popular">
-    <h2>${t("인기 꿈 해몽","Popular dream meanings")}</h2>
+    <h2>${t("추천 꿈 해몽","Recommended dream meanings")}</h2>
     <ul>${["dog","water","teeth"].map((slug,index)=>`<li><a class="panel" ${dictionaryHref(slug)}><span aria-hidden="true">${["✧","≈","✦"][index]}</span><strong>${esc(articles[slug][language==="ko"?0:1][0])}</strong></a></li>`).join("")}</ul>
    </section>
+   ${language==='ko'?'<a class="text-button" href="/ko/lab/">몽몽이 꿈 연구소 →</a>':''}
    <div class="word-scope" aria-label="${legacy("text49")}">
     <button class="chip" data-action="word-mode" data-mode="symbols">${legacy("text50")}</button>
     <button class="chip" data-action="word-mode" data-mode="all">${legacy("text51")}

@@ -48,7 +48,7 @@ export default {
   hallFull:"Read full interpretation",
   hallPrivate:"The dream and interpretation are private.",
   lotteryChoice:"Choose lucky numbers",
-  lotteryChoiceHelp:"Choose one lottery.",
+  lotteryChoiceHelp:"Choose one lottery. Lucky numbers cannot predict or guarantee a win.",
   closeOlder:"Close previous draws",
   loadOlder:"Load more previous draws",
   hallNoStoryWithMatches:"There are number matches, but no published dream stories yet.",
@@ -88,7 +88,7 @@ export default {
   hallQuestion:"Dream question",
 
 
-  luckyDisclaimer:"These numbers are inspired by your dream. They can’t predict a win.",
+  luckyDisclaimer:"Lucky numbers cannot predict or guarantee a lottery win.",
 
 
 

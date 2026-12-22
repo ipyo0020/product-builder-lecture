@@ -48,7 +48,7 @@ export default {
   hallFull:"전체 꿈 해몽 보기",
   hallPrivate:"꿈 이야기와 해몽은 공개되지 않았어요.",
   lotteryChoice:"행운번호 선택",
-  lotteryChoiceHelp:"원하는 복권을 하나 선택해 주세요.",
+  lotteryChoiceHelp:"복권을 하나 선택해 주세요. 행운번호는 실제 당첨을 예측하거나 보장하지 않아요.",
   closeOlder:"이전 추첨 닫기",
   loadOlder:"더 이전 추첨 불러오기",
   hallNoStoryWithMatches:"번호 일치 기록은 있지만 아직 공개된 꿈 이야기가 없어요.",
@@ -88,7 +88,7 @@ export default {
   hallQuestion:"꿈 질문",
 
 
-  luckyDisclaimer:"꿈에서 떠올린 행운번호예요. 실제 당첨을 예측하지 않아요.",
+  luckyDisclaimer:"행운번호는 실제 복권 당첨을 예측하거나 보장하지 않아요.",
 
 
 

@@ -1,4 +1,5 @@
 export const references = {
+  birth: {url:"https://encykorea.aks.ac.kr/Article/E0058080",ko:"한국민족문화대백과사전 〈출생〉",en:"Encyclopedia of Korean Culture, Birth"},
   kimjang: {
     url: 'https://ich.unesco.org/en/RL/kimjang-making-and-sharing-kimchi-in-the-republic-of-korea-00881',
     ko: '유네스코 인류무형문화유산 〈김장, 김치를 담그고 나누는 문화〉',
@@ -21,8 +22,8 @@ export const references = {
   },
   research: {
     url: 'https://www.mdpi.com/2297-7007/156/8/484',
-    ko: 'Michael Schredl, 「Dreaming: a psychological view」',
-    en: 'Michael Schredl, “Dreaming: a psychological view”'
+    ko: 'M. Schredl, L. Wittmann, 「Dreaming: a psychological view」',
+    en: 'M. Schredl, L. Wittmann, “Dreaming: a psychological view”'
   }
 };
 

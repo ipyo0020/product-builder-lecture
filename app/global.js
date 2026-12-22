@@ -2,7 +2,7 @@ import {measure} from './measurement.js';
 import {pushControls} from './push.js';
 import {lotteryChoice} from './lottery-choice.js';
 import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
-import {analytics} from './analytics.js';
+import {analytics,revokeAnalytics} from './analytics.js';
 import ko from './locales/ko.js';
 import en from './locales/en.js';
 import {articles} from './locales/symbol-pages.js';
@@ -656,6 +656,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       write('analytics',action);
       if (action==='allow') analytics();
       if (action==='decline') {
+        revokeAnalytics();
         await clearStatsVisitor();
         if (document.querySelector('#optional-analytics')?.dataset.started) location.reload();
       }
