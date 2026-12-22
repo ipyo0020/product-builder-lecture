@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {extname,resolve,sep} from 'node:path';
@@ -407,7 +407,7 @@ async function testTypography(browser,options,language) {
     console.log('BRAND_LINES',language,JSON.stringify(breaks));
     assert.ok(breaks.fits && breaks.title.length<=2 && breaks.sub.length<=4 && breaks.hint.length<=3);
     assert.ok(breaks.title.length && breaks.sub.length>=2 && breaks.hint.length && breaks.cta.length===1);
-    if (!ko) assert.ok(breaks.sub.at(-1).endsWith('and a little luck with Mongmong.'));
+    if (!ko) assert.equal(breaks.sub.join(' '),'Every dream has a story. Explore dream scenes, feelings and traditional interpretations with Mongmong.');
     const footer=await page.locator('.site-footer').evaluate(footer=>{
       const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
         const style=getComputedStyle(element);
@@ -631,6 +631,10 @@ async function testReadings(browser){
     assert.equal(first.y===second.y,width>=760);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.equal(requests,0);
+    if(process.env.BROWSER_EVIDENCE_DIR) {
+      await mkdir(process.env.BROWSER_EVIDENCE_DIR,{recursive:true});
+      await page.screenshot({path:resolve(process.env.BROWSER_EVIDENCE_DIR,`${browser.browserType().name()}-${language}-${width}-home.png`),fullPage:true});
+    }
     await page.locator('.home-reading-guide').waitFor();
     if (language==='ko') {
       await page.locator('.home-lab header a').click();
@@ -645,6 +649,9 @@ async function testReadings(browser){
     assert.equal(await page.locator('.editorial-links a').count(),4);
     await page.locator('.editorial-note').waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(process.env.BROWSER_EVIDENCE_DIR) {
+      await page.screenshot({path:resolve(process.env.BROWSER_EVIDENCE_DIR,`${browser.browserType().name()}-${language}-${width}-article.png`),fullPage:true});
+    }
     await page.locator('.editorial-links a[href="/'+language+'/privacy/"]').click();
     await page.locator('a[href="https://myadcenter.google.com/"]').waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -656,9 +663,60 @@ async function testReadings(browser){
   }
 }
 
+// Exercise the real production-origin consent path with all traffic kept on this test runner.
+async function testAnalyticsConsent(browser) {
+  const page=await browser.newPage({serviceWorkers:'block'});
+  const production='https://mongmongai.com';
+  let tagRequests=0;
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin===production) {
+      if(url.pathname==='/api/stats/visit')return route.fulfill({status:200,json:{}});
+      return route.fulfill({response:await route.fetch({url:origin+url.pathname+url.search})});
+    }
+    if(url.hostname==='www.googletagmanager.com' && url.pathname==='/gtm.js'){
+      tagRequests++;
+      return route.fulfill({status:200,contentType:'text/javascript',body:'window.testGtmLoaded=true;'});
+    }
+    return route.abort();
+  });
+  try {
+    await page.goto(production+'/ko/#home');
+    await page.locator('#dream').waitFor();
+    assert.equal(tagRequests,0);
+    await page.locator('footer button[data-global="legal"][data-key="cookies"]').click();
+    await page.locator('#modal [data-global="allow"]').click();
+    await page.waitForFunction(()=>window.testGtmLoaded===true);
+    assert.equal(tagRequests,1);
+    const consent=await page.evaluate(()=>window.dataLayer.filter(entry=>entry[0]==='consent').map(entry=>[entry[1],entry[2]]));
+    assert.deepEqual(consent.map(([mode,state])=>[mode,state.analytics_storage]),[['default','denied'],['update','granted']]);
+    assert.ok(consent.every(([,state])=>['ad_storage','ad_user_data','ad_personalization'].every(key=>state[key]==='denied')));
+    await page.locator('#navigation a[href="#dictionary"]').click();
+    await page.waitForFunction(()=>window.dataLayer.some(entry=>entry[0]==='event' && entry[1]==='page_view' &&
+      entry[2].send_to==='G-H1V2FT25BX' && entry[2].page_location==='https://mongmongai.com/ko/dictionary/'));
+    // The withdrawal reloads the document. Preserve evidence in test-only session storage.
+    await page.evaluate(()=>{
+      const original=window.dataLayer.push;
+      window.dataLayer.push=function(...entries){
+        for(const entry of entries)if(entry[0]==='consent' && entry[1]==='update' && entry[2].analytics_storage==='denied')
+          sessionStorage.setItem('testAnalyticsRevoked','yes');
+        return original.apply(this,entries);
+      };
+    });
+    await page.locator('footer button[data-global="legal"][data-key="cookies"]').click();
+    await page.locator('#modal [data-global="decline"]').click();
+    await page.waitForFunction(()=>sessionStorage.getItem('testAnalyticsRevoked')==='yes' &&
+      localStorage.getItem('mongmongi.analytics')==='decline');
+    console.log('Production-origin browser analytics consent, sanitized GA4 navigation, and withdrawal passed (no live analytics requests).');
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
   for(const browser of browsers)await testReadings(browser);
+  await testAnalyticsConsent(browsers[0]);
   await testRelease(browsers[0],devices['Pixel 7']);
   await testRelease(browsers[1],devices['iPhone 13']);
   await testRelease(browsers[0],{viewport:{width:1366,height:900}},true);
