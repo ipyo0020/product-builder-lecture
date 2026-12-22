@@ -35,7 +35,8 @@ assert.ok(!project.source || project.source.config.production_deployments_enable
 assert.equal(production.d1_databases.HALL_DB.id,database.database_id);
 assert.equal(bindings.HALL_DB.id,database.database_id);
 assert.deepEqual(schedules.schedules.map(s=>s.cron).sort(),workerConfig.triggers.crons.slice().sort());
-assert.ok(bindings.HALL_RETENTION_CLEANUP?.text===undefined || bindings.HALL_RETENTION_CLEANUP.text==='false','Unexpected cleanup configuration');
+const cleanup=bindings.HALL_RETENTION_CLEANUP;
+assert.ok(!cleanup || (cleanup.type==='plain_text' && cleanup.text==='false'),'Unexpected cleanup configuration');
 console.log('PASS: existing Pages and Worker D1 bindings, Worker schedule, native production deployment configuration.');
 
 async function query(sql) {

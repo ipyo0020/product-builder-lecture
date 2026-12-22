@@ -112,6 +112,12 @@ jobs:
           ADSENSE_CMP_READY: ${{ vars.ADSENSE_CMP_READY }}
           ADSENSE_DISPLAY_SLOT: ${{ vars.ADSENSE_DISPLAY_SLOT }}
 
+      - name: Verify existing production data and recovery point before any deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/check-final-readonly.mjs
+
       - name: Check production branch, Pages settings, and D1 schema
         env:
           GH_TOKEN: ${{ github.token }}
