@@ -101,7 +101,7 @@ export default {
   hallNoticeTitle:"안내",
   aiTimeout:'꿈을 읽는 데 시간이 걸리네요. 적어 주신 이야기는 그대로 있어요. 다시 시도해 주세요.',
   scenarios:'상황별 세부 해몽',
-  reportNotice:"꿈의 장면과 감정을 돌아보기 위한 AI 해몽이에요. 미래 예측이나 심리 진단을 제공하지 않아요.", livePrivacy:"꿈 이야기와 선택한 감정은 AI 해몽을 위해 OpenAI에 전송돼요. 실명·연락처·민감정보는 빼주세요.", liveFollowupLater:"추가 질문 답변은 준비 중이에요.", luckyReason:"어떤 꿈속 장면에서 떠올린 번호일까요?", aiBusy:"요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.", aiRefused:"이 내용으로는 해몽을 제공하기 어려워요. 공유해도 괜찮은 장면을 중심으로 다시 적어보세요.", area_wealth:"재물", area_business:"사업", area_work:"직장", area_romance:"연애", area_relationships:"인간관계", reportCopied:"몽몽이의 꿈 풀이를 복사했어요.",
+  reportNotice:"꿈의 장면과 감정을 돌아보기 위한 AI 해몽이에요. 미래 예측이나 심리 진단을 제공하지 않아요.", livePrivacy:"개인정보 보호를 위해 실명 연락처 민감정보는 빼주세요.", liveFollowupLater:"추가 질문 답변은 준비 중이에요.", luckyReason:"어떤 꿈속 장면에서 떠올린 번호일까요?", aiBusy:"요청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.", aiRefused:"이 내용으로는 해몽을 제공하기 어려워요. 공유해도 괜찮은 장면을 중심으로 다시 적어보세요.", area_wealth:"재물", area_business:"사업", area_work:"직장", area_romance:"연애", area_relationships:"인간관계", reportCopied:"몽몽이의 꿈 풀이를 복사했어요.",
   homeMenu:'꿈 해몽',
   demo:'기능 체험', demoIntro:'이 화면의 꿈과 답변은 개발용 예시입니다.', demoDreams:'예시 꿈 해몽', demoResults:'복권 결과와 번호 비교', demoHall:'번호가 일치한 꿈 이야기', demoAdmin:'광고와 기능 설정', menuMore:'서비스 안내', demoSteps:'예시 꿈을 선택한 뒤 해몽 결과에서 추천 질문을 눌러보세요.',
   verifiedDraw:'최근 확인한 당첨번호', verifiedOn:'확인일', latestWinningNumbers:'최신 공식 당첨번호',

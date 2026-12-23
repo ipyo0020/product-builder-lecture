@@ -162,7 +162,8 @@ test('second live dream keeps its text after a timeout and can be resubmitted',a
       }))
     }});
   },'ko');
-  assert.match(node('#content').innerHTML,/꿈 이야기와 선택한 감정은 AI 해몽을 위해 OpenAI에 전송돼요\./);
+  assert.match(node('#content').innerHTML,/개인정보 보호를 위해 실명 연락처 민감정보는 빼주세요\./);
+  assert.doesNotMatch(node('#content').innerHTML,/꿈 이야기와 선택한 감정은 AI 해몽을 위해 OpenAI에 전송돼요/);
   const submit=()=>dispatch('submit',{id:'dream-form',querySelector:node});
   await dispatch('input',{id:'dream',value:first});
   const pending=submit();
@@ -254,7 +255,7 @@ for(const [language,advice,disclaimer] of [
     assert.ok(home.includes(`href="/${language}/privacy/"`));
     assert.ok(home.includes(language==='ko'?'향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.' : 'In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.'));
     assert.doesNotMatch(home,/내 꿈과 해몽은 비공개로 유지돼요|Your dream and reading stay private/);
-    assert.match(home,language==="ko"?/해몽을 위해 OpenAI에 전송돼요/:/sent to OpenAI for your reading/);
+    assert.match(home,language==="ko"?/개인정보 보호를 위해 실명 연락처 민감정보는 빼주세요\./:/sent to OpenAI for your reading/);
     await dispatch('input',{id:'dream',value:'A dream under the moon'});
     await dispatch('submit',{id:'dream-form',querySelector:node});
     const content=node('#content').innerHTML;

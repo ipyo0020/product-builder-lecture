@@ -370,7 +370,11 @@ jobs:
               grep -Fq "<html lang=\"$lang\"" "$RUNNER_TEMP/mongmong-page.html"
               grep -Fq "<link rel=\"canonical\" href=\"$url\">" "$RUNNER_TEMP/mongmong-page.html"
             done
-            grep -Fq 'https://encykorea.aks.ac.kr/Article/E0058917' "$RUNNER_TEMP/mongmong-page.html"
+            if [[ "$lang" == ko ]]; then
+              grep -Fq 'https://encykorea.aks.ac.kr/Article/E0058080' "$RUNNER_TEMP/mongmong-page.html"
+            else
+              grep -Fq 'https://encykorea.aks.ac.kr/Article/E0058917' "$RUNNER_TEMP/mongmong-page.html"
+            fi
           done
           status=$(curl --silent --show-error --retry 3 --max-time 15 --output /dev/null \
             --write-out '%{http_code}' 'https://mongmongai.com/en/dictionary/missing-production-check/')
