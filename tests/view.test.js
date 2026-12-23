@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 async function setupView(fetcher,language='en',preview=false){
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   let code=html.split('<script type="module">')[1].split('</script>')[0];
+  code=(await readFile(new URL("../word-index.js",import.meta.url),"utf8"))+"\n"+code;
   code=code.replaceAll(/'(\/app\/[^']+)'/g,(_,path)=>JSON.stringify(new URL('..'+path,import.meta.url).href));
   code=code.replace('import {luckyShareControls,setupSharing}', 'import {luckyShareControls,setupSharing as attachSharing}');
   code+='\nfunction setupSharing(config){window.testSharing=config;attachSharing(config);}';
@@ -32,6 +33,19 @@ async function setupView(fetcher,language='en',preview=false){
   await new Promise(resolve=>setImmediate(resolve));
   return {node,dispatch,cardResult:window.testSharing.getResult};
 }
+
+test('Korean home includes the same reading cards before stats, with no live ads on dynamic screens',async()=>{
+  const {node,dispatch}=await setupView(async()=>Response.json({country:'KR'}),'ko',true);
+  const html=node('#content').innerHTML;
+  assert.match(html,/<\/form><section class="home-readings"/);
+  assert.ok(html.indexOf('home-readings') < html.indexOf('data-service-stats'));
+  for(const slug of ['teeth','snake','pig'])assert.ok(html.includes('/ko/dictionary/'+slug+'/'));
+  for(const view of ['home','hall','dream-square','result','dictionary']){
+    location.hash='#'+view;
+    await dispatch('window:hashchange',node('#content'));
+    assert.doesNotMatch(node('#content').innerHTML,/class="coupang"|partner-rail|adsbygoogle|ads-partners/);
+  }
+});
 
 test('browser entry module renders development home, creates a result, and keeps a cancelled question',async()=>{
   const {node,dispatch}=await setupView(async()=>Response.json({country:'US',liveLottery:false}));
@@ -318,7 +332,7 @@ for(const language of ['ko','en']){
     assert.equal(html.match(/data-extra/g)?.length,3);
     assert.equal(html.match(/name="dream-game"/g)?.length,3);
     if(language==='ko'){
-      assert.ok(html.includes('꿈에는 저마다의 이야기가 있어요.<br>몽몽이가 꿈속에 숨겨진 의미와 행운을 찾아드려요.'));
+      assert.ok(html.includes('꿈에는 저마다의 이야기가 있어요.<br>몽몽이와 꿈속 장면, 감정, 전통 해몽의 의미를 살펴보세요.'));
       assert.match(html,/음성 입력<\/button>/);
       assert.match(html,/예시 입력<\/button>/);
     }

@@ -30,7 +30,8 @@ export function screenView() {
   const [,pathLanguage,section,article] = location.pathname.split('/');
   const language = (pathLanguage || document.documentElement.lang) === 'ko' ? 'ko' : 'en';
   const route = location.hash.slice(1) || 'home';
-  const screen = section === 'dictionary' ? (article ? 'article' : 'dictionary')
+  const screen = section === 'lab' ? (article ? 'lab/article' : 'lab')
+    : section === 'dictionary' ? (article ? 'article' : 'dictionary')
     : route === 'admin' ? null : screens.has(route) ? route : 'home';
   if (!screen) {
     fields = undefined;

@@ -8,12 +8,13 @@ import {articles} from '../app/locales/symbol-pages.js';
 import {faq,interpretations,references} from '../app/locales/editorial.js';
 import {symbolGuides} from '../app/locales/symbol-guides.js';
 import {dictionaryEdits} from '../app/locales/dictionary-edits.js';
-import {dictionaryCulture} from '../editorial/dictionary-culture.js';
+import {reading as renderReading} from './readings.mjs';
 import {policies} from '../app/locales/policies.js';
 import {symbols,englishSymbols,categoryNames} from '../app/locales/symbol-data.js';
 import legacyKo from '../app/locales/legacy-ko.js';
 import legacyEn from '../app/locales/legacy-en.js';
-import {homeHero} from '../app/home.js';
+import {featured} from '../editorial/featured-ko.js';
+import {homeHero,popularReadings} from '../app/home.js';
 import {serviceIntroduction} from '../app/service-introduction.js';
 import {symbolSlug} from '../app/dictionary-links.js';
 import {siteFooter} from '../app/footer.js';
@@ -44,200 +45,22 @@ const publisher=adsText.match(/^google\.com,\s*(pub-\d{16}),\s*DIRECT,\s*f08c47f
 if (!noindex && !publisher) throw new Error('Missing Google AdSense publisher in ads.txt');
 const adsenseMeta=publisher ? `<meta name="google-adsense-account" content="ca-${publisher}">` : '';
 const ads=JSON.parse(await readFile('scripts/ad-settings.json','utf8'));
+// A pathname is added only after the operator has manually checked its article.
+const reviewedForAds=new Set(JSON.parse(await readFile('editorial/ad-reviewed.json','utf8')));
 const displaySlot=process.env.ADSENSE_DISPLAY_SLOT??'';
 const displayApproved=ads.adsense && publisher && !preview && process.env.CF_PAGES==='1' && process.env.CF_PAGES_BRANCH==='main' &&
-  process.env.ADSENSE_DISPLAY_APPROVED==='true' && /^\d{10}$/.test(displaySlot);
-const displayAd=code=>displayApproved ? `<aside class="display-ad site-width" aria-label="${code==='ko'?'광고':'Advertisement'}">
+  process.env.ADSENSE_DISPLAY_APPROVED==='true' && process.env.ADSENSE_CMP_READY==='true' && /^\d{10}$/.test(displaySlot);
+const displayAd=(code,path)=>displayApproved && reviewedForAds.has('/'+code+'/'+path) ? `<aside class="display-ad site-width" aria-label="${code==='ko'?'광고':'Advertisement'}">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${publisher}" crossorigin="anonymous"></script>
   <ins class="adsbygoogle" style="display:block" data-ad-client="ca-${publisher}" data-ad-slot="${displaySlot}" data-ad-format="auto" data-full-width-responsive="true"></ins>
   <script>(window.adsbygoogle=window.adsbygoogle||[]).push({});</script>
 </aside>` : '';
-// Production defaults to ON. Set COUPANG_ENABLED=false before building to disable.
-// Keep one browsing context alive while the SPA replaces #content.
-function mountCenterAd(source) {
-  const root=document.querySelector('#content');
-  const desktop=matchMedia('(min-width: 1024px) and (hover:hover) and (pointer:fine)');
-  const ad=document.createElement('aside');
-  ad.id='partner-center';
-  ad.setAttribute('aria-label','쿠팡 파트너스 광고');
-  ad.textContent='광고 · 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
-  const frame=document.createElement('iframe');
-  frame.title='쿠팡 파트너스 추천 상품';
-  frame.width='680';
-  frame.height='140';
-  ad.append(frame);
-  const slot=document.createElement('div');
-  slot.id='partner-space';
-  let ready=false, started=false, timer;
-  function fail(){
-    clearTimeout(timer);
-    ready=false;
-    ad.remove();
-    slot.remove();
-  }
-  function start(){
-    started=true;
-    frame.addEventListener('load',()=>{
-      const doc=frame.contentDocument;
-      if(!doc?.defaultView?.PartnersCoupang) return fail();
-      const observer=new MutationObserver(check);
-      function check(){
-        const creative=doc.querySelector('iframe[src]:not([src=""]):not([src="about:blank"]),img[src]');
-        if(!creative || (creative.tagName==='IMG' && !creative.naturalWidth))return;
-        observer.disconnect();
-        clearTimeout(timer);
-        ready=true;
-        layout();
-      }
-      observer.observe(doc.body,{childList:true,subtree:true,attributes:true});
-      doc.addEventListener('load',check,true);
-      doc.addEventListener('error',fail,true);
-      check();
-    },{once:true});
-    frame.onerror=fail;
-    frame.srcdoc=source;
-    document.body.append(ad);
-    timer=setTimeout(fail,12000);
-  }
-  function layout(){
-    const anchor=root.querySelector('.home-content [data-service-stats="home"],.result-next [data-share-block="result"]');
-    const eligible=desktop.matches && document.documentElement.lang==='ko' && !root.hidden &&
-      anchor && anchor.parentElement.clientWidth>=680 && anchor.getClientRects().length;
-    if(!eligible){
-      slot.remove();
-      ad.style.visibility='hidden';
-      return;
-    }
-    if(!started) start();
-    if(!ready)return;
-    if(anchor.nextElementSibling!==slot)anchor.after(slot);
-    slot.style.height=ad.offsetHeight+'px';
-    const box=slot.getBoundingClientRect();
-    ad.style.top=box.top+scrollY+'px';
-    ad.style.left=box.left+scrollX+'px';
-    ad.style.visibility='visible';
-  }
-  const changes=new MutationObserver(layout);
-  changes.observe(root,{childList:true,attributes:true,attributeFilter:['hidden','class']});
-  changes.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  const sizes=new ResizeObserver(layout);
-  for(const el of [root,document.body,ad])sizes.observe(el);
-  desktop.addEventListener('change',layout);
-  window.addEventListener('resize',layout);
-  layout();
-}
-const eventSettings=JSON.parse(await readFile('scripts/coupang-events.json','utf8'));
-function eventRails(){
-  if(!eventSettings.enabled || eventSettings.reserveForAdSense)return '';
-  const cards=eventSettings.events.map(({enabled,side,title,url,image,endsAt,placement},i)=>{
-    if(!enabled || !ads[side] || !ads[placement])return null;
-    if(!/^https:\/\/link\.coupang\.com\/a\/[\w-]+$/.test(url) ||
-       !/^https:\/\/img\d+a\.coupangcdn\.com\/image\/affiliate\/event\/promotion\/[\w./-]+$/.test(image) || (endsAt && !Number.isFinite(Date.parse(endsAt))))
-      throw Error('Invalid Coupang event '+(i+1));
-    return {side,html:`<a hidden href="${escape(url)}" target="_blank" rel="sponsored noopener noreferrer"${endsAt?' data-end="'+Date.parse(endsAt)+'"':''}><img alt="${escape(title)}" data-src="${escape(image)}"></a>`};
-  }).filter(Boolean);
-  if(!cards.length)return '';
-  return `<style>
-    .partner-rail,.partner-rail a[hidden]{display:none}
-    @media (min-width:1440px) and (min-height:640px) and (hover:hover) and (pointer:fine){
-      html:lang(ko) #content.home:not([hidden]) ~ .partner-rail:not([hidden]){
-        display:flex;flex-direction:column;gap:12px;position:fixed;top:104px;width:var(--rail-size);
-        max-height:calc(100dvh - 120px);overflow-y:auto;scrollbar-width:none;
-        z-index:1;text-align:center;word-break:keep-all
-      }
-      .partner-rail::-webkit-scrollbar{display:none}
-      .partner-rail[data-side=left]{left:var(--rail-inset)}
-      .partner-rail[data-side=right]{right:var(--rail-inset)}
-      .partner-rail small{font:13px/1.55 system-ui,sans-serif;color:#e5dcfa}
-      .partner-rail a,.partner-rail small{flex:none}
-      .partner-rail img{display:block;width:100%;height:auto}
-    }
-  </style>${['left','right'].map(side=>{
-    const content=cards.filter(c=>c.side===side).map(c=>c.html).join('');
-    return content?`<aside hidden class="partner-rail" data-side="${side}" aria-label="쿠팡 이벤트 광고">
-      <small>광고 · 쿠팡 파트너스 활동으로 일정액의 수수료를 제공받습니다.</small>${content}</aside>`:'';
-  }).join('')}
-  <script>(${watchRails})()</script>`;
-}
-
-function watchRails(){
-  const rails=[...document.querySelectorAll('.partner-rail')];
-  const root=document.querySelector('#content');
-  const desktop=matchMedia('(min-width:1440px) and (min-height:640px) and (hover:hover) and (pointer:fine)');
-  function update(){
-    const width=document.documentElement.clientWidth;
-    const bounds=[...root.querySelectorAll(':scope > .site-width')].map(el=>el.getBoundingClientRect());
-    const gap=Math.floor(Math.min(...bounds.flatMap(b=>[b.left,width-b.right])));
-    const available=Math.min(240,gap-22);
-    const blocked=document.querySelector('[data-adsense-side-rail],.google-side-rail,[data-anchor-status="displayed"][data-anchor-shown],ins.adsbygoogle[data-ad-format="vertical"]') ||
-      [...document.querySelectorAll('ins.adsbygoogle,iframe[id^="aswift_"],iframe[id^="google_ads_iframe"]')].some(el=>{
-        const r=el.getBoundingClientRect();
-        return r.width && r.height && (r.left<gap || r.right>width-gap);
-      });
-    const off=!desktop.matches || root.hidden || document.documentElement.lang!=='ko' ||
-      !bounds.length || available<160 || !!blocked ||
-      navigator.maxTouchPoints>1 && /Android|iPhone|iPad|Macintosh|Mobile/i.test(navigator.userAgent);
-    for(const rail of rails){
-      for(const a of rail.querySelectorAll('a')){
-        if(a.dataset.end && Number(a.dataset.end)<=Date.now()){a.remove();continue}
-        const img=a.firstElementChild;
-        if(off || img.hasAttribute('src'))continue;
-        img.onload=()=>{a.hidden=false;schedule()};
-        img.onerror=()=>{a.remove();schedule()};
-        img.src=img.dataset.src;
-      }
-    }
-    // Measure decoded originals before display. Use one width and top for both sides.
-    const loaded=rails.map(rail=>[...rail.querySelectorAll('a:not([hidden]) img')]);
-    const maxRatio=Math.max(...loaded.map(images=>images.reduce((h,img)=>h+img.naturalHeight/img.naturalWidth,0)));
-    const fit=maxRatio ? Math.floor((innerHeight-208)/maxRatio) : available;
-    const size=Math.min(available,Math.max(160,fit),Math.max(160,Math.min(...loaded.flat().map(img=>img.naturalWidth))));
-    rails.forEach((rail,i)=>{
-      rail.hidden=off || !loaded[i].length;
-      if(rail.hidden)return;
-      const inset=Math.max(6,gap-size-16);
-      if(rail.style.getPropertyValue('--rail-size')!==size+'px')rail.style.setProperty('--rail-size',size+'px');
-      if(rail.style.getPropertyValue('--rail-inset')!==inset+'px')rail.style.setProperty('--rail-inset',inset+'px');
-    });
-  }
-  let pending=false;
-  function schedule(){
-    if(pending)return;
-    pending=true;
-    requestAnimationFrame(()=>{pending=false;update()});
-  }
-  desktop.addEventListener('change',schedule);
-  new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class','data-anchor-status','data-adsense-side-rail']});
-  new ResizeObserver(schedule).observe(root);
-  window.addEventListener('resize',schedule);
-  document.addEventListener('visibilitychange',schedule);
-  if(document.querySelector('.partner-rail [data-end]'))setInterval(schedule,60000);
-  update();
-}
-
-function centerBanner(){
-  const source=`<!doctype html><html lang="ko"><meta charset="utf-8"><style>body{margin:0;overflow:hidden}iframe{border:0;display:block}</style><body>
-<script src="https://ads-partners.coupang.com/g.js"></script>
-<script>
-new PartnersCoupang.G({"id":1066438,"template":"carousel","trackingCode":"AF5569012","width":"680","height":"140","tsource":""});
-</script>
-</body></html>`;
-  return `<style>
-    #partner-center{position:absolute;visibility:hidden;top:0;left:0;width:680px;text-align:center;color:#e2d7f8;font:14px/1.6 system-ui,sans-serif}
-    #partner-center iframe{display:block;width:680px;height:140px;border:0;margin:9px auto 0}
-    #partner-space{width:680px;margin:24px auto}
-    .result-next #partner-space{margin:10px auto}
-    @media(min-width:1024px) and (hover:hover) and (pointer:fine){.coupang{display:none}}
-    @media(max-width:1023px),(hover:none),(pointer:coarse){#partner-center,#partner-space{display:none}}
-  </style><script>(${mountCenterAd})(${JSON.stringify(source).replaceAll('<','\\u003c')})</script>`;
-}
-
-function coupangBanner(code,home=false) {
-  if (!ads.coupang || code !== 'ko' || noindex || /^(false|0|off)$/i.test(process.env.COUPANG_ENABLED ?? '')) return '';
-  const rails=home?eventRails():'';
-  if(!ads.dynamic)return rails;
-  // Keep the provider's parser-inserted scripts together across home re-renders.
+// Keep affiliate ads off until article review is complete.
+const partnerEnabled = ads.coupang && ads.dynamic && !noindex &&
+  Object.keys(featured).some(slug=>reviewedForAds.has('/ko/dictionary/'+slug+'/')) &&
+  !/^(false|0|off)$/i.test(process.env.COUPANG_ENABLED ?? '');
+function coupangBanner() {
+  if (!partnerEnabled) return '';
   const frame = `<!doctype html><html lang="ko"><meta charset="utf-8">
     <style>body{margin:0;overflow:hidden}iframe{display:block;max-width:100%;border:0}</style>
     <body><script src="https://ads-partners.coupang.com/g.js"></script>
@@ -247,15 +70,15 @@ function coupangBanner(code,home=false) {
         width:String(document.documentElement.clientWidth), height:"140", tsource:""
       });
     </script></body></html>`;
-  return `${home?centerBanner()+rails:""}<style>
-    html:not(:lang(ko)) .coupang, #content:not(.home) ~ .coupang, #content[hidden] ~ .coupang { display:none }
+  return `<style>
+
     .coupang { width:min(680px,calc(100% - 24px)); margin:32px auto; text-align:center; color:#ddd5f6; font:14px/1.65 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
     .coupang iframe { display:block; width:100%; height:140px; margin:0 auto 12px; border:0; border-radius:12px; background:#211c36 }
     @media(max-width:703px){ .coupang iframe { max-width:320px } }
   </style>
   <aside class="coupang" aria-label="쿠팡 파트너스 광고">
+    <p>광고 · 이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
     <iframe title="쿠팡 관심 상품 추천" height="140" data-srcdoc="${escape(frame)}"></iframe>
-    이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
   </aside>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -302,6 +125,10 @@ const entryMaps=Object.fromEntries(Object.entries(dictionaries).map(([code,items
   [code,new Map(items.map(item=>[symbolSlug(item),item]))]));
 const articleSlugs=Object.fromEntries(Object.entries(entryMaps).map(([code,entries])=>
   [code,new Set([...Object.keys(articles),...entries.keys()])]));
+for(const path of reviewedForAds){
+  const match=typeof path==='string' && path.match(/^\/(ko|en)\/dictionary\/([^/]+)\/$/);
+  if(!match || !articleSlugs[match[1]].has(match[2]))throw Error('Unknown reviewed dictionary path: '+path);
+}
 function articleName(slug,code){
   if(code==='ko' && slug==='snow') return '눈(눈송이)';
   if(code==='ko' && slug==='눈') return '눈(시야)';
@@ -367,6 +194,14 @@ const expandedEntries=Object.fromEntries(await Promise.all(Object.keys(languages
   }
   return [code,entries];
 })));
+const topicGroups=(await readFile('editorial/related-topics.txt','utf8')).trim().split(/\r?\n/).map(row=>row.split(' '));
+for(const slug of topicGroups.flat()){
+  if(!articleSlugs.ko.has(slug))throw Error('Unknown related topic '+slug);
+}
+const lab=JSON.parse(await readFile('editorial/lab.json','utf8'));
+const labLink='<a class="lab-link" href="/ko/lab/">몽몽이 꿈 연구소 →</a>';
+const categoryFor=(code,slug)=>entryMaps[code].get(slug)?.category ??
+  ({sky:'자연·날씨',water:'자연·날씨',family:'사람·관계',money:'물건·기호',pig:'동물'}[slug]??'');
 const urls=['/'];
 const sourceLink=(key,code)=>`<a href="${references[key].url}">${escape(references[key][code])}</a>`;
 await rm(output,{force:true,recursive:true});
@@ -417,14 +252,14 @@ for(const [code,locale] of Object.entries(languages)){
           ${localPreview && !livePreview ? lotteryChoice(code,key=>locale[key],escape,code==='ko'?'lotto645':'powerball') : ''}
           <p>${t('꿈 해몽에는 JavaScript가 필요해요. 아래에서 꿈 해몽 사전을 둘러볼 수 있어요.','Dream readings require JavaScript. You can still explore the dream dictionary below.')}</p>
         </section>
+        ${popularReadings(code)}
         ${homeStats(code)}
         <section class="popular" id="dictionary">
           <details><summary>${escape(locale.dictionary)}</summary><p><a href="${hubPath}">${t('꿈 해몽 사전 전체 보기','Browse the dream dictionary')}</a></p><ul>${links}</ul></details>
-          <details><summary>${escape(locale.lottery)}</summary><p>${escape(locale.unavailable)}</p></details>
+          <details><summary>${escape(locale.lottery)}</summary><p>${t('공식 추첨 번호와 발급 번호의 비교 결과는 JavaScript를 켜면 확인할 수 있어요. 번호 일치 기록은 실제 복권 당첨을 증명하지 않아요.','Enable JavaScript to see official draw numbers and number matches. A recorded match does not prove a lottery prize.')}</p><a href="/${code}/about/">${t('번호 비교 방식 안내','How number matching works')}</a></details>
         </section>
       </div>`)
     .replace('<!-- square-title -->몽몽이의 꿈 광장',t('몽몽이의 꿈 광장','Mongmong Dream Square'))
-    .replace('<footer class="site-footer"',()=>coupangBanner(code,true)+'<footer class="site-footer"')
     .replace('<!-- site-footer -->',()=>siteFooter(code));
   await writeFile(`${output}/${code}/index.html`,versionAssets(landing));
   if(code==='ko') await writeFile(`${output}/index.html`,
@@ -465,11 +300,14 @@ for(const [code,locale] of Object.entries(languages)){
       key==='contact'?`<p><a href="/${code}/#dream-square">${t('꿈 광장 열기','Open Dream Square')}</a> · <a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a> · <a href="/${code}/privacy/">${escape(locale.privacy)}</a></p>`:
       key==='terms'?`<p><a href="/${code}/privacy/">${escape(locale.privacy)}</a> · <a href="/${code}/contact/">${escape(locale.contact)}</a></p>`:
       key==='privacy'?`<ul><li><a href="https://policies.google.com/technologies/partner-sites">${t('Google이 파트너 사이트의 데이터를 사용하는 방법','How Google uses data from partner sites')}</a></li><li><a href="https://myadcenter.google.com/">${t('Google 내 광고 센터','Google My Ad Center')}</a></li><li><a href="/${code}/#privacy-choices">${escape(locale.cookies)}</a></li><li><a href="/${code}/contact/">${escape(locale.contact)}</a></li></ul>`:'';
-    const advertising=key==='ads'?`<p>${t('선택적 방문 통계 설정은 광고 동의와 별개예요. 행운번호는 당첨 확률을 높이지 않아요.','Optional visit analytics preferences are separate from advertising consent. Lucky numbers do not improve the odds of winning.')}</p>`:'';
+    const affiliateNotice=partnerEnabled ? t(
+      '일부 한국어 꿈 사전의 관련 글 아래에 쿠팡 파트너스 광고를 한 개 표시할 수 있어요. 광고 영역에 가까워지면 쿠팡의 외부 스크립트가 로드되며, 이때 IP 주소와 브라우저 정보가 쿠팡에 전달될 수 있어요. 광고를 통한 구매에 따라 몽몽이가 일정액의 수수료를 받을 수 있어요.',
+      'Some Korean articles may show one Coupang Partners ad below related links. Near the ad, loading the external script may send your IP address and browser information to Coupang. We may receive a commission on purchases.') : '';
+    const advertising=key==='ads'?`<p>${t('선택적 방문 통계 설정은 광고 동의와 별개예요. 행운번호는 당첨 확률을 높이지 않아요. 광고가 활성화되면 운영자 검토와 광고 게재 요건을 충족한 사전 원고에만 표시해요.','Optional visit analytics preferences are separate from advertising consent. Lucky numbers do not improve the odds of winning. When advertising is enabled, it is limited to operator-reviewed dictionary articles that meet advertising requirements.')}</p>`:''; 
     const switchLanguage=`<p><a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a></p>`;
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,
-      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css">${introStyle}</head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${policy?'':`<p>${escape(description)}</p>`}${introduction}${details}${support}${hallGuide}${links}${advertising}${switchLanguage}</article></main></body></html>`);
+      `<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,title,description)}<link rel="stylesheet" href="/app/article.css">${introStyle}</head><body><main><a href="/${code}/">MONGMONG AI</a><article><h1>${escape(title)}</h1>${policy?'':`<p>${escape(description)}</p>`}${introduction}${details}${support}${hallGuide}${links}${advertising}${affiliateNotice && ['ads','privacy'].includes(key)?`<p>${affiliateNotice}</p>`:''}${switchLanguage}</article></main></body></html>`);
     urls.push(`/${code}/${path}`);
   }
   const entries=entryMaps[code];
@@ -481,15 +319,16 @@ for(const [code,locale] of Object.entries(languages)){
   );
   const hubTrail=[['MONGMONG AI',`/${code}/`],[locale.dictionary,hubPath]];
   const navLabel=t('현재 위치','Breadcrumb');
+  const editorialLinks=`<small class="editorial-links"><a href="/${code}/about/">${t('서비스 및 편집 기준','About the service and editorial standards')}</a> · <a href="/${code}/contact/">${t('문의 및 정정 요청','Contact and corrections')}</a> · <a href="/${code}/privacy/">${t('개인정보 처리방침','Privacy policy')}</a> · <a href="/${code}/#privacy-choices">${t('개인정보 선택','Privacy choices')}</a></small>`;
   const searchLink=t('단어로 꿈 해몽 사전 검색하기','Search the dream dictionary by word');
   for(const slug of articleSlugs[code]){
-    const category=entries.get(slug)?.category??'';
+    const category=categoryFor(code,slug);
     if(!categories.has(category)) categories.set(category,[]);
     categories.get(category).push(slug);
   }
   const categoryLabel=category=>category?(code==='ko'?category:categoryNames[category]??category):t('기타 상징','Other symbols');
   const groupedLinks=[...categories].map(([category,slugs])=>`<section class="dictionary-category"><h2>${escape(categoryLabel(category))}</h2><ul class="dictionary-links">${slugs.map(articleLink).join('')}</ul></section>`).join('\n');
-  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}${optionalAnalytics}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p><section><h2>${t('사전의 해석 기준','How to read the dictionary')}</h2><p>${t('출처를 확인한 전통 해몽은 한국 민속의 사례로 소개합니다. 심리적 관점과 상황별 질문은 꿈의 감정과 일상 경험을 비교하는 데 쓰세요. 꿈으로 미래나 건강 상태를 판단할 수 없어요.','Sourced traditional readings describe examples from Korean folklore. Use psychological perspectives and scenario questions to compare dream emotions with waking experiences. Dreams cannot establish future events or health conditions.')}</p><ul><li>${sourceLink('folklore',code)}</li><li>${sourceLink('research',code)}</li></ul><p><a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a></p></section>${groupedLinks}</main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
+  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}${optionalAnalytics}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p><section><h2>${t('사전의 해석 기준','How to read the dictionary')}</h2><p>${t('출처를 확인한 전통 해몽은 한국 민속의 사례로 소개합니다. 심리적 관점과 상황별 질문은 꿈의 감정과 일상 경험을 비교하는 데 쓰세요. 꿈으로 미래나 건강 상태를 판단할 수 없어요.','Sourced traditional readings describe examples from Korean folklore. Use psychological perspectives and scenario questions to compare dream emotions with waking experiences. Dreams cannot establish future events or health conditions.')}</p><ul><li>${sourceLink('folklore',code)}</li><li>${sourceLink('research',code)}</li></ul><p><a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a></p></section>${code==='ko'?labLink:''}${groupedLinks}${editorialLinks}</main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
   urls.push(hubPath);
 
   for(const slug of articleSlugs[code]){
@@ -498,40 +337,28 @@ for(const [code,locale] of Object.entries(languages)){
     const name=articleName(slug,code);
     const description=articles[slug]?.[code==='ko'?0:1][1]??item.description;
     const title=code==='ko'?`${name}${name.endsWith('꿈')?' 해몽':' 꿈 해몽'} | 몽몽이`:`${name} Dream Meaning | MONGMONG AI`;
-    const category=item ? categoryLabel(item.category) : '';
+    const category=categoryLabel(categoryFor(code,slug));
     const translated=articleSlugs[other].has(slug);
+    const review=code==='ko' && Object.hasOwn(featured,slug) ? featured[slug] : null;
     const edit=dictionaryEdits[slug];
     const fullEdit=edit?.[code];
     const newEntry=expandedEntries[code].get(slug);
-    const edited=fullEdit??newEntry;
-    const culture=fullEdit?.culture??dictionaryCulture[slug]?.[code];
-    const cultureSource=fullEdit?.culture ? edit.cultureSource : dictionaryCulture[slug]?.source;
+
     const trail=[...hubTrail,[name,`/${code}/${path}`]];
-    const localGuides=symbolGuides[slug]?.[code];
-    const guide=localGuides?.length ? `<section class="dream-scenarios"><h2>${t('상황에 따라 살펴보기','Consider what happened in the dream')}</h2>${
-      localGuides.map(([heading,paragraph])=>`<h3>${escape(heading)}</h3><p>${escape(paragraph)}</p>`).join('')
-    }</section>` : '';
-    const context=interpretations[slug];
-    const perspectives=context?`<section><h2>${t('한국 민속에서의 해석','Interpretation in Korean folklore')}</h2><p>${escape(context[code][0])}</p><p>${sourceLink(context.source,code)}</p></section>
-<section><h2>${t('심리적 관점','A psychological perspective')}</h2><p>${escape(context[code][1])}</p><p>${t('다음 글은 꿈과 깨어 있을 때의 경험을 다루는 일반 연구이며, 개별 상징의 뜻을 입증하지는 않아요.','This research discusses dreams and waking experience in general. It does not validate a meaning for this symbol.')} ${sourceLink('research',code)}</p></section>`:'';
-    const categoryEntries=categories.get(item?.category??'')??[];
+    const categoryEntries=categories.get(categoryFor(code,slug))??[];
     const index=categoryEntries.indexOf(slug);
     const categoryRelated=categoryEntries.slice(index+1).concat(categoryEntries.slice(0,index));
-    const related=(edit?.related ?? (slug==='과일' && !categoryRelated.length ? ['pig','family'] : categoryRelated))
-      .filter(key=>articleSlugs[code].has(key)).slice(0,4);
+    const thematic=[...new Set(topicGroups.filter(group=>group.includes(slug)).flat())]
+      .filter(key=>key!==slug && articleSlugs[code].has(key));
+    const related=review?.related ?? edit?.related ??
+      (thematic.length>=2 ? thematic : [...new Set([...thematic,...categoryRelated,'family','집'])]).slice(0,4)
+        .filter(key=>key!==slug && articleSlugs[code].has(key));
     const relatedLinks=related.length?`<section class="related-dreams"><h2>${t('함께 보는 꿈 상징','Related dream symbols')}</h2><ul>${related.map(articleLink).join('')}</ul></section>`:'';
     const reading=code==='ko'?'무료 AI 맞춤 해몽':'Free personalized dream reading';
-    const editedBody=edited ? `<p class="symbol-lead">${escape(edited.intro)}</p>
-<section><h2>${t('장면과 감정으로 읽기','Scenes and feelings')}</h2>
-${fullEdit ? fullEdit.scenes.map(([title,body])=>`<h3>${escape(title)}</h3><p>${escape(body)}</p>`).join('') :
-  `<p>${escape(newEntry.scene)}</p>`}</section>
-<section><h2>${t('심리적 관점에서 돌아보기','A psychological perspective')}</h2><p>${escape(edited.reflection)}</p></section>
-${culture ? `<section><h2>${t('문화적 배경','Cultural context')}</h2><p>${escape(culture)}</p><p>${sourceLink(cultureSource,code)}</p></section>` : ''}
-<section class="symbol-notes"><h2>${t('해석의 범위와 참고 자료','Limits and sources')}</h2>
-<p>${t('아래 연구는 깨어 있을 때의 경험이 꿈에 반영될 수 있음을 다뤄요. 이 항목의 장면별 풀이는 자기 경험을 돌아보는 예시이며, 개인과 문화에 따라 다르게 느낄 수 있어요. 꿈만으로 미래나 건강 상태를 판단할 수 없어요.','The research below discusses how waking experiences may enter dreams. The scenarios here offer prompts for reflection. Their relevance varies by person and culture. A dream alone cannot establish future events or health conditions.')}</p>
-<ul><li>${sourceLink('research',code)}</li>${culture ? '' : `<li>${sourceLink('folklore',code)} · ${t('한국 해몽의 일반적인 역사와 사례','General history and examples of Korean dream interpretation')}</li>`}</ul></section>` :
-      `<p>${escape(description)}</p>${item&&item.description!==description?`<p>${escape(item.description)}</p>`:''}${perspectives}${guide}
-${context ? '' : `<p>${t('장면을 최근 경험과 비교해 보세요. 다음 연구는 일반적인 꿈과 경험의 관계를 다루며, 개별 꿈으로 미래를 예측할 수 있다는 근거는 제공하지 않아요.','Compare the scene with recent experiences. The research below discusses dreams and waking life in general and does not establish that a dream predicts an event.')} ${sourceLink('research',code)}</p>`}`;
+    const editedBody=renderReading({code,slug,review,fullEdit,newEntry,escape,sourceLink});
+    const approvedArticle=reviewedForAds.has('/'+code+'/'+path);
+    const editorialNotice=t('AI를 활용해 작성한 꿈 해몽 참고 자료입니다. 개인의 꿈과 경험을 바탕으로 읽어 주세요.','This dream reference was prepared with AI assistance. Read the interpretations in the context of your own experiences.');
+    const reviewNotice=approvedArticle?t('운영자 검토 완료','Reviewed by the site operator'):t('운영자 검토 전','Awaiting site operator review');
     const detailHead=head(code,path,title,description,{translated});
     const page=`<!doctype html><html lang="${code}"${preview?' data-preview':''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${detailHead}${breadcrumbData(trail)}${kakaoMeta}
 <link rel="stylesheet" href="/app/article.css">
@@ -539,12 +366,14 @@ ${context ? '' : `<p>${t('장면을 최근 경험과 비교해 보세요. 다음
 ${optionalAnalytics}</head>
 <body><main>${breadcrumbs(trail,navLabel)}
 <article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header>
-${editedBody}<a class="article-cta" href="/${code}/#home">${reading}</a></article>
-${coupangBanner(code)}
+${editedBody}<p class="editorial-note"><small>${editorialNotice} · ${reviewNotice}</small></p><a class="article-cta" href="/${code}/#home">${reading}</a></article>
 ${relatedLinks}
-${fullEdit ? displayAd(code) : ''}
+${code==='ko'?labLink:''}
+${code==='ko' && review && approvedArticle && !displayApproved ? coupangBanner() : ''}
+${displayAd(code,path)}
 ${shareControls(code,{article:true})}
 ${translated?`<a lang="${other}" hreflang="${other}" href="/${other}/${path}">${other==='ko'?'한국어':'English'}</a>`:''}
+${editorialLinks}
 </main>
 <script type="module">
 import {analytics} from '/app/analytics.js';
@@ -577,6 +406,37 @@ for(const code of Object.keys(languages)){
   await writeFile(`${output}/${code}/404.html`,page);
   if(ko) await writeFile(`${output}/404.html`,page);
 }
+// Korean-only articles have no fictitious English alternates.
+const labName='몽몽이 꿈 연구소';
+const labPath='/ko/lab/';
+async function writeLab(post) {
+  const path=post ? `lab/${post.slug}/` : 'lab/';
+  const title=post?.title??labName;
+  const description=post?.description??'수면과 기억, 반복되는 장면, 한국의 꿈 문화를 여섯 편의 글로 살펴보세요.';
+  const trail=[['몽몽이','/ko/'],[labName,labPath]];
+  if(post)trail.push([title,`/ko/${path}`]);
+  const links=lab.filter(p=>p!==post).map(p=>`<a href="${labPath}${p.slug}/"><small>${escape(p.category)}</small><strong>${escape(p.title)}</strong>${post?'':`<span>${escape(p.description)}</span>`}</a>`).join('');
+  const content=post ? `<article>
+    <header><small>${escape(post.category)}</small><h1>${escape(title)}</h1>
+    <p>작성일 <time datetime="${post.written}">${post.written}</time> · ${escape(post.review)}</p></header>
+    ${post.body.split(/\n+/).map(line=>line.startsWith('◇ ')?`<h2>${escape(line.slice(2))}</h2>`:`<p>${escape(line)}</p>`).join('')}
+    <h2>참고 자료</h2><ul>${post.sources.map(([label,url])=>`<li><a href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>
+    <h2>함께 읽는 꿈 해몽</h2><div class="lab-tags">${post.related.map(slug=>{
+      if(!articleSlugs.ko.has(slug))throw Error('Missing lab destination '+slug);
+      return `<a href="/ko/dictionary/${encodeURIComponent(slug)}/">${escape(articleName(slug,'ko'))}</a>`;
+    }).join('')}</div></article><h2>연구소의 다른 글</h2>` :
+    `<h1>${labName}</h1><p>${description}</p>`;
+  await mkdir(output+'/ko/'+path,{recursive:true});
+  await writeFile(output+'/ko/'+path+'index.html',`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    ${head('ko',path,title+' | 몽몽이',description,{translated:false})}${breadcrumbData(trail)}${optionalAnalytics}
+    <link rel="stylesheet" href="/app/article.css"></head><body><main class="lab">
+    ${breadcrumbs(trail,'현재 위치')}${content}<div class="lab-grid">${links}</div>
+    <a class="lab-link" href="/ko/dictionary/">꿈 해몽 사전 →</a> · <a href="/ko/contact/">문의 및 정정 요청</a>
+    </main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
+  urls.push('/ko/'+path);
+}
+await writeLab();
+for(const post of lab)await writeLab(post);
 if(!noindex) await writeFile(`${output}/sitemap.xml`,`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url=>`<url><loc>${officialUrl(url)}</loc></url>`).join('')}</urlset>`);
 await writeFile(`${output}/robots.txt`,noindex?'User-agent: *\nDisallow: /\n':`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 await writeFile(`${output}/_headers`,`/sw.js

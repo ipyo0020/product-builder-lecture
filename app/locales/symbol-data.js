@@ -229,7 +229,7 @@ const extraSymbols=`동물|강아지|개,반려견|강아지가 다가온 장면
 음식|과일|사과,바나나|과일의 맛과 상태는 기대하던 결과를 어떻게 느끼는지 생각하게 해요.
 음식|케이크|생일케이크|케이크는 축하받고 싶은 마음이나 기념하고 싶은 일을 떠올리게 해요.
 음식|커피|카페라떼,아메리카노|커피를 마시는 장면은 잠시 쉬거나 누군가와 이야기하고 싶은 마음을 비출 수 있어요.
-음식|물|생수,물 한 잔|물을 마셨는지 찾았는지에 따라 필요한 휴식의 감각이 달라져요.
+자연·날씨|물|생수,물 한 잔|물을 마셨는지 찾았는지에 따라 필요한 휴식의 감각이 달라져요.
 음식|술|맥주,와인|술자리에서 편안했는지 불편했는지 관계의 분위기를 떠올려 보세요.
 음식|사탕|캔디,초콜릿|달콤한 음식은 작은 보상이나 위로를 원하는 마음을 연상시켜요.
 탈것|자동차|승용차,차|자동차가 향한 방향과 운전한 사람을 떠올리면 선택의 주도권을 살펴볼 수 있어요.
@@ -358,7 +358,7 @@ const englishSymbols = [
  ["낯선 사람","사람·관계","Stranger","stranger,strangers","Recall what drew your attention to the stranger and whether you wanted to get closer or leave.","A stranger asked me to show them the way."],
  ["집","장소","Home","home,house,apartment","Notice what felt familiar or out of place. That contrast may bring up a feeling of safety, belonging, or change.","I returned to my childhood home and found a new room."],
  ["학교","장소","School","school,classroom,exam","Think about what was expected of you and how prepared you felt. Does a current situation bring up a similar feeling?","I went back to school and could not find my classroom."],
- ["숲","장소","Forest","forest,woods","Recall whether you followed a path or explored freely. Notice how it felt when you could no longer see what lay ahead.","I walked through a quiet forest."],
+ ["숲","자연·날씨","Forest","forest,woods","Recall whether you followed a path or explored freely. Notice how it felt when you could no longer see what lay ahead.","I walked through a quiet forest."],
  ["추락","행동·사건","Falling","falling,fell,fall down","Recall the moment you started falling. Think about whether you felt fear, surprise, or relief.","I was falling through the air and woke up before I landed."],
  ["수영","행동·사건","Swimming","swimming,swam,swim","Think about whether swimming felt easy or whether you struggled against the water.","I swam across a lake and watched the shore get closer."],
  ["열쇠","물건·기호","Key","key,keys","Recall what the key opened, or what you hoped it would open. That detail may bring an opportunity or obstacle to mind.","I found a key with no idea which door it opened."],

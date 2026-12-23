@@ -1,9 +1,9 @@
 {
-  "coupang": true,
-  "left": true,
-  "right": true,
-  "rightTop": true,
-  "rightBottom": true,
+  "coupang": false,
+  "left": false,
+  "right": false,
+  "rightTop": false,
+  "rightBottom": false,
   "dynamic": true,
   "adsense": false
 }

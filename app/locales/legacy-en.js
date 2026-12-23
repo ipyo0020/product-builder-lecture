@@ -26,7 +26,7 @@ export default {
   "text25": "Optional · Select any",
   "text26": "Get your free dream reading",
   "text27": "No account needed. Your dream is not saved.",
-  "text28": "Popular dream symbols",
+  "text28": "Recommended dream symbols",
   "text29": "Browse the dream dictionary",
   "text30": "Mongmong’s reading",
   "text31": "Start with one scene you remember and tell Mongmong about it.",

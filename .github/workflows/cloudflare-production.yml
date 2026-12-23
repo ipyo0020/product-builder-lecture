@@ -38,7 +38,79 @@ jobs:
           CF_PAGES: '1'
           CF_PAGES_BRANCH: main
       - name: Verify navigation, typography, and footer in Chromium and WebKit
+        env:
+          BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/mongmong-browser-evidence
         run: node tests/page-swipe-browser.mjs "$RUNNER_TEMP/pickle-browser/node_modules/playwright"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-browser-evidence
+          path: ${{ runner.temp }}/mongmong-browser-evidence
+          if-no-files-found: ignore
+          retention-days: 7
+
+  preflight-public-readonly:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'preflight/mongmong-final-20261222'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: node scripts/check-final-public.mjs
+
+  preflight-production-readonly:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 21 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'preflight/mongmong-final-20261222'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: production-readonly
+      deployment: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Verify production bindings, data tables, recovery bookmark and public health
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READONLY_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_BOOKMARK_FILE: ${{ runner.temp }}/mongmong-d1-bookmark.json
+        run: node scripts/check-final-readonly.mjs
+      - name: Encrypt the verified recovery bookmark
+        env:
+          D1_BOOKMARK_PUBLIC_KEY: |
+            -----BEGIN PUBLIC KEY-----
+            MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEApM7nnRL9YZvdOveaWjDZ
+            xpuiV6qgfOoByFw+MTFwy4mh3IIzkebORRCH4Paqdr1x9w+PFx2u+36qL6rZDdWX
+            P/jMJHcUok20GfLoluI5K3Gfj42wNKbd6gRDuThRQEMsTW9znRtAkiPvmk2c9tv4
+            dst9MZ7rOM/NiG5eZV8hOdnRC6NrMDoML88wfXbsmcTZA2l6hYAm6wBpArmeHmxf
+            /uU7sy3S+swn5ApckElfNYZ4vzDOu2+XsOWtcZUTFkzuAnm7s1zQdyWfS27rMrHO
+            WyrIm/uJmFaH/ysHACg9RE4A7TYJVLREB53mYRUia9wSMtfiSmBMK6F5UCvtajIY
+            sQL2dH9klkv0lfkPJWidZ/dzqe3hOemRIFFMPVQwDOyeZIBlHucJVD6lav6ei7kh
+            d1AxdFPjFve3NlD3q2nYmkAXpasWJ5RxKad3Lb+9m1fqoD5K8JNJsBCEacM/3+pU
+            4DSGdZ1ysM9WqMQBapEcWu+Y2yyJjZFSuaKIFCzkMjbABZQumdjeKwpXCcJQh21w
+            nemQNttCUdrKI+g7TydB5d5H56Tu4tQ7C1IbZjXjyWJFc3NzBDLQhzdPbgNqomc2
+            tQmGOc1qkx7L2kdiwJk6BTKO0ksATjInm3S7XhLHrrLk8Fl5/MEEcxMojTqVHup7
+            WYBkmFygNaZXqaoKGx9cmTkCAwEAAQ==
+            -----END PUBLIC KEY-----
+        run: |
+          printf '%s\n' "$D1_BOOKMARK_PUBLIC_KEY" > "$RUNNER_TEMP/mongmong-d1-bookmark-public.pem"
+          openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/mongmong-d1-bookmark-public.pem" \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/mongmong-d1-bookmark.json" -out "$RUNNER_TEMP/mongmong-d1-bookmark.enc"
+          rm -f "$RUNNER_TEMP/mongmong-d1-bookmark.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-d1-recovery-bookmark
+          path: ${{ runner.temp }}/mongmong-d1-bookmark.enc
+          if-no-files-found: error
+          retention-days: 7
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -67,7 +139,14 @@ jobs:
           KAKAO_JAVASCRIPT_KEY: ${{ vars.KAKAO_JAVASCRIPT_KEY }}
           COUPANG_ENABLED: ${{ vars.COUPANG_ENABLED }}
           ADSENSE_DISPLAY_APPROVED: ${{ vars.ADSENSE_DISPLAY_APPROVED }}
+          ADSENSE_CMP_READY: ${{ vars.ADSENSE_CMP_READY }}
           ADSENSE_DISPLAY_SLOT: ${{ vars.ADSENSE_DISPLAY_SLOT }}
+
+      - name: Verify existing production data and recovery point before any deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/check-final-readonly.mjs
 
       - name: Check production branch, Pages settings, and D1 schema
         env:

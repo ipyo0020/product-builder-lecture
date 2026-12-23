@@ -4,6 +4,7 @@ import {cp,mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {featured} from '../editorial/featured-ko.js';
 import {dictionaryEdits} from '../app/locales/dictionary-edits.js';
 
 test('generated public pages expose localized metadata, discoverable content and share controls', async t=>{
@@ -18,7 +19,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.ok(html.split('</head>')[0].includes(verification));
     assert.equal(html.split('name="naver-site-verification"').length,2);
   }
-  const env={...process.env,KAKAO_JAVASCRIPT_KEY:'',CF_PAGES:'',CF_PAGES_BRANCH:''};
+  const env={...process.env,KAKAO_JAVASCRIPT_KEY:'',CF_PAGES:'',CF_PAGES_BRANCH:'',COUPANG_ENABLED:'true'};
   execFileSync(process.execPath,['scripts/build.mjs'],{cwd,stdio:'inherit',env:{...env,KAKAO_JAVASCRIPT_KEY:testKey}});
   const read=path=>readFile(join(cwd,'dist',path),'utf8');
   assert.equal(await read('ads.txt'),'google.com, pub-4765606211957897, DIRECT, f08c47fec0942fa0\n');
@@ -52,10 +53,29 @@ test('generated public pages expose localized metadata, discoverable content and
     titles.add(title);
     if (/\/(ko|en)\/dictionary\/[^/]+\/$/.test(url)){
       dictionaryPages++;
+      const slug=decodeURIComponent(new URL(url).pathname.split('/')[3]);
+      const reviewed=url.includes('/ko/') && Object.hasOwn(featured,slug);
+      assert.doesNotMatch(html,/ads-partners[.]coupang[.]com|adsbygoogle[.]js/,url);
+      assert.match(html,/운영자 검토 전|Awaiting site operator review/,url);
+      assert.ok(html.includes('/'+new URL(url).pathname.split('/')[1]+'/contact/'),url);
+      if(reviewed){
+        const entry=featured[slug];
+        for(const text of [entry.lead,entry.feeling,entry.mind,...entry.scenes.flat()])assert.ok(visible.includes(text),url);
+        for(const target of entry.related)assert.ok(visible.includes('/ko/dictionary/'+encodeURIComponent(target)+'/'),url);
+      }
       const language=new URL(url).pathname.split('/')[1];
       assert.match(visible,/<section><h2>|class="dream-scenarios"/,url);
       assert.ok(visible.includes(`href="/${language}/#home"`),url);
-      assert.match(visible,/https:\/\/www\.mdpi\.com\/2297-7007\/156\/8\/484/,url);
+      const scenarios=visible.match(/<section class="dream-scenarios">([\s\S]*?)<\/section>/)?.[1];
+      assert.ok(scenarios,url);
+      const readings=[...scenarios.matchAll(/<div><h3>([^<]+)<\/h3><p>([^<]+)<\/p><\/div>/g)];
+      assert.ok(readings.length>=4 && readings.length<=6,url);
+      for(const [,heading,body] of readings){
+        const sentences=body.match(/[.!?](?:\s|$)/g)?.length??0;
+        assert.ok(sentences>=2 && sentences<=3,url+' '+heading);
+      }
+      assert.ok(!visible.includes('2297-7007/156/8/484'));
+      if(language==='ko')assert.ok(visible.includes('href="/ko/lab/"'));
       const related=visible.match(/<section class="related-dreams">([\s\S]*?)<\/section>/)?.[1];
       assert.ok(related,url);
       for(const [,href] of related.matchAll(/href="([^"]+)"/g)){
@@ -72,6 +92,21 @@ test('generated public pages expose localized metadata, discoverable content and
     }
   }
   assert.equal(dictionaryPages,370);
+  assert.match(pages.get(origin+'/en/'),/Recommended dream readings/);
+  assert.match(pages.get(origin+'/en/'),/Three details to record about a dream/);
+  assert.match(pages.get(origin+'/ko/'),/꿈을 기억하는 세 가지 단서/);
+  const lab=pages.get(origin+'/ko/lab/');
+  assert.ok(lab && pages.get(origin+'/ko/').includes('추천 꿈 해몽'));
+  const posts=urls.filter(u=>u.includes('/ko/lab/')&&!u.endsWith('/lab/'));
+  assert.equal(posts.length,6);
+  for(const url of posts){
+    const page=pages.get(url);
+    assert.ok(lab.includes(new URL(url).pathname));
+    assert.match(page,/검토 전/);
+    assert.match(page,/<time datetime=/);
+    assert.match(page,/참고 자료/);
+    assert.doesNotMatch(page,/ads-partners|adsbygoogle/);
+  }
   const root=pages.get(origin+'/');
   assert.match(root,/<html lang="ko"/);
   assert.doesNotMatch(root,/location\.replace/);
@@ -92,7 +127,9 @@ test('generated public pages expose localized metadata, discoverable content and
       const path=`/${language}/dictionary/${encodeURIComponent(slug)}/`;
       const article=pages.get(origin+path);
       assert.ok(article.includes('class="symbol-lead"'),path);
-      assert.equal(article.match(/<h3>/g)?.length,entry[language].scenes.length,path);
+      if(language!=='ko' || !Object.hasOwn(featured,slug)){
+        for(const [heading] of entry[language].scenes)assert.ok(article.includes(heading),path);
+      }
       assert.ok(article.includes(`href="/${language}/#home"`),path);
       for(const related of entry.related){
         const link=`/${language}/dictionary/${encodeURIComponent(related)}/`;
@@ -113,6 +150,9 @@ test('generated public pages expose localized metadata, discoverable content and
   for(const [language,heading] of [['ko','서비스'],['en','Service']]){
     const home=await read(language+'/index.html');
     const hub=pages.get(origin+'/'+language+'/dictionary/');
+    assert.equal(Object.keys(featured).length,20);
+    for(const slug of Object.keys(featured))assert.ok(pages.has(origin+'/ko/dictionary/'+encodeURIComponent(slug)+'/'));
+    assert.ok(home.includes('id="readings-title"'));
     const about=await read(language+'/about/index.html');
     assert.doesNotMatch(home,/service-mascot-art|mongmong-sleeping|class="service-cards"/);
     assert.equal(about.match(/class="panel service-card"/g)?.length,4);
@@ -186,32 +226,40 @@ test('generated public pages expose localized metadata, discoverable content and
   const switches=JSON.parse(await readFile(settingsPath,'utf8'));
   const all=Object.fromEntries(Object.keys(switches).map(key=>[key,true]));
   const events=JSON.parse(await readFile(join(cwd,'scripts/coupang-events.json'),'utf8'));
+  const reviewFile=join(cwd,'editorial/ad-reviewed.json');
+  const reviewFixture=['/ko/dictionary/dog/','/en/dictionary/snake/'];
+  await writeFile(reviewFile,JSON.stringify(reviewFixture));
   for(const changes of [{coupang:false},{dynamic:false,left:false},{right:false},{rightTop:false},{rightBottom:false}]){
     const flags={...all,...changes,adsense:false};
     await writeFile(settingsPath,JSON.stringify(flags));
     execFileSync(process.execPath,['scripts/build.mjs'],{cwd,stdio:'inherit',env:{...env,COUPANG_ENABLED:'true',CF_PAGES:'1',CF_PAGES_BRANCH:'main',ADSENSE_DISPLAY_APPROVED:'true',ADSENSE_DISPLAY_SLOT:'0000000000'}});
     const home=await read('ko/index.html');
-    for(const html of [home,await read('ko/dictionary/dog/index.html')]){
-      assert.equal(html.includes('ads-partners.coupang.com/g.js'),flags.coupang && flags.dynamic);
-      assert.doesNotMatch(html,/adsbygoogle[.]js|<aside class="display-ad/);
-      if(!flags.coupang)assert.doesNotMatch(html,/partner-rail|partner-space|class="coupang"/);
-    }
+    assert.doesNotMatch(home,/partner-rail|partner-space|class="coupang"|ads-partners|adsbygoogle[.]js/);
     for(const e of events.events){
-      const shown=flags.coupang && events.enabled && !events.reserveForAdSense && e.enabled && flags[e.side] && flags[e.placement];
-      assert.equal(home.includes(e.image),shown);
-      assert.equal(home.includes(e.url),shown);
+      assert.ok(!home.includes(e.image) && !home.includes(e.url));
+    }
+    const dog=await read('ko/dictionary/dog/index.html');
+    assert.equal(dog.includes('ads-partners.coupang.com/g.js'),flags.coupang && flags.dynamic);
+    assert.doesNotMatch(await read('ko/dictionary/snake/index.html'),/ads-partners[.]coupang[.]com/);
+    assert.doesNotMatch(dog,/adsbygoogle[.]js|<aside class="display-ad/);
+    for(const section of ['ads','privacy']){
+      assert.equal((await read('ko/'+section+'/index.html')).includes('쿠팡 파트너스'),flags.coupang && flags.dynamic);
     }
   }
   await writeFile(settingsPath,JSON.stringify({...all,coupang:false}));
+  execFileSync(process.execPath,['scripts/build.mjs'],{
+    cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'main',
+      ADSENSE_DISPLAY_APPROVED:'true',ADSENSE_CMP_READY:'false',ADSENSE_DISPLAY_SLOT:'0000000000'}
+  });
+  assert.doesNotMatch(await read('ko/dictionary/dog/index.html'),/adsbygoogle[.]js/);
   // Build a fixture without opening a browser or requesting a real ad.
   execFileSync(process.execPath,['scripts/build.mjs'],{
     cwd,stdio:'inherit',env:{...env,CF_PAGES:'1',CF_PAGES_BRANCH:'main',
-      ADSENSE_DISPLAY_APPROVED:'true',ADSENSE_DISPLAY_SLOT:'0000000000'}
+      ADSENSE_DISPLAY_APPROVED:'true',ADSENSE_CMP_READY:'true',ADSENSE_DISPLAY_SLOT:'0000000000'}
   });
   for(const [url] of pages){
     const path=decodeURIComponent(new URL(url).pathname);
-    const slug=path.split('/')[3];
-    const expected=path.includes('/dictionary/') && Object.hasOwn(dictionaryEdits,slug);
+    const expected=reviewFixture.includes(path);
     assert.equal((await read(path.slice(1)+'index.html')).includes('pagead/js/adsbygoogle.js'),expected,url);
   }
 
