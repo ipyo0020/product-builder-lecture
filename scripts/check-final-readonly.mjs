@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile,readdir} from 'node:fs/promises';
+import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {receiver} from '../server/web-push.js';
 
 const {CLOUDFLARE_API_TOKEN:token,CLOUDFLARE_ACCOUNT_ID:account}=process.env;
@@ -11,7 +11,10 @@ assert.equal(database?.database_name,'mongmong-production');
 const apiBase='https://api.cloudflare.com/client/v4/accounts/'+account+'/';
 async function api(path,sql) {
   // All requests are GET except explicitly read-only SELECT statements to D1.
-  if(sql!==undefined)assert.match(sql,/^SELECT\s/i);
+  if(sql!==undefined){
+    assert.match(sql,/^SELECT\s/i);
+    assert.ok(!sql.includes(';'),'Only one SELECT statement allowed');
+  }
   const response=await fetch(apiBase+path,{
     headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     ...(sql?{method:'POST',body:JSON.stringify({sql})}:{}),
@@ -23,10 +26,11 @@ async function api(path,sql) {
   return data.result;
 }
 const dbPath='d1/database/'+database.database_id;
-const [project,worker,schedules]=await Promise.all([
+const [project,worker,schedules,db]=await Promise.all([
   api('pages/projects/'+config.name),
   api('workers/scripts/'+workerConfig.name+'/settings'),
-  api('workers/scripts/'+workerConfig.name+'/schedules')
+  api('workers/scripts/'+workerConfig.name+'/schedules'),
+  api(dbPath+'?fields=uuid,name,version')
 ]);
 const production=project.deployment_configs.production;
 const bindings=Object.fromEntries(worker.bindings.map(binding=>[binding.name,binding]));
@@ -34,29 +38,51 @@ assert.equal(project.production_branch,'main');
 assert.ok(!project.source || project.source.config.production_deployments_enabled===false,'Unexpected native production deployment');
 assert.equal(production.d1_databases.HALL_DB.id,database.database_id);
 assert.equal(bindings.HALL_DB.id,database.database_id);
+assert.equal(db.uuid,database.database_id);
+assert.equal(db.name,database.database_name);
+assert.equal(db.version,'production');
 assert.deepEqual(schedules.schedules.map(s=>s.cron).sort(),workerConfig.triggers.crons.slice().sort());
 const cleanup=bindings.HALL_RETENTION_CLEANUP;
 assert.ok(!cleanup || (cleanup.type==='plain_text' && cleanup.text==='false'),'Unexpected cleanup configuration');
-console.log('PASS: existing Pages and Worker D1 bindings, Worker schedule, native production deployment configuration.');
+console.log('PASS: Pages and Worker use '+db.name+' ('+db.uuid+'); Cron '+schedules.schedules.map(s=>s.cron).join(', ')+'.');
+console.log('PASS: retention cleanup disabled and native Pages production deployment disabled.');
 
 async function query(sql) {
   const result=await api(dbPath+'/query',sql);
   assert.ok(result?.[0]?.success && Array.isArray(result[0].results),'Invalid D1 response');
   return result[0].results;
 }
-const applied=new Set((await query('SELECT name FROM d1_migrations')).map(row=>row.name));
-const migrations=(await readdir('migrations')).filter(name=>name.endsWith('.sql'));
+const history=await query('SELECT name, applied_at FROM d1_migrations ORDER BY id');
+const applied=new Set(history.map(row=>row.name));
+const migrations=(await readdir('migrations')).filter(name=>name.endsWith('.sql')).sort();
 assert.ok(migrations.every(name=>applied.has(name)),'Pending D1 migrations detected');
-const tables=['hall_entries','hall_matches','hall_story_choices','service_hall_us_issuances',
-  'service_reading_totals','service_visit_daily','dream_square_posts','push_devices','push_jobs','push_links'];
-for(const table of tables){
-  const [row]=await query('SELECT COUNT(*) AS total FROM '+table);
-  assert.ok(Number.isSafeInteger(row?.total) && row.total>=0,'Could not read '+table);
+console.log('PASS: all '+migrations.length+' candidate migrations already applied.');
+for(const migration of history)console.log('Applied: '+migration.name+' at '+migration.applied_at);
+
+const expectedTables=new Set(['d1_migrations']);
+for(const migration of migrations){
+  const sql=await readFile('migrations/'+migration,'utf8');
+  for(const match of sql.matchAll(/^CREATE TABLE (?:IF NOT EXISTS )?([a-z_][a-z_0-9]*)\s*\(/gim))expectedTables.add(match[1]);
 }
-console.log('PASS: all '+migrations.length+' migrations already applied; ten existing data tables readable (no row data or counts logged).');
-const bookmark=await api(dbPath+'/time_travel/bookmark');
+const tables=(await query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name")).map(row=>row.name);
+const actualTables=new Set(tables);
+for(const table of expectedTables){
+  assert.ok(actualTables.has(table),'Missing D1 table: '+table);
+  const rows=await query('SELECT 1 AS readable FROM "'+table+'" LIMIT 1');
+  assert.ok(rows.length===0 || rows[0]?.readable===1,'Could not read '+table);
+}
+console.log('PASS: all '+expectedTables.size+' expected tables are present and readable. Existing tables: '+tables.join(', '));
+
+const captureTime=new Date(Date.now()-60000).toISOString();
+const bookmarkPath=dbPath+'/time_travel/bookmark?timestamp='+encodeURIComponent(captureTime);
+const bookmark=await api(bookmarkPath);
 assert.ok(typeof bookmark?.bookmark==='string' && bookmark.bookmark.length>0,'D1 Time Travel bookmark unavailable');
-console.log('PASS: production D1 Time Travel recovery bookmark available.');
+const confirmed=await api(bookmarkPath);
+assert.ok(confirmed?.bookmark===bookmark.bookmark,'D1 Time Travel bookmark could not be confirmed');
+if(process.env.D1_BOOKMARK_FILE){
+  await writeFile(process.env.D1_BOOKMARK_FILE,JSON.stringify({database:db.name,id:db.uuid,timestamp:captureTime,bookmark:bookmark.bookmark}),{mode:0o600,flag:'wx'});
+}
+console.log('PASS: production D1 Time Travel bookmark retrieved and confirmed twice for '+captureTime+'.');
 
 const plain=b=>b?.type==='plain_text'?(b.text??b.value):undefined;
 const workerKey=plain(bindings.VAPID_PUBLIC_KEY);
