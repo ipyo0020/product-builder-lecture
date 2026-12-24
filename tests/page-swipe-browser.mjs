@@ -265,7 +265,7 @@ async function testHallTabs(browser,options) {
   await page.route('**/api/context',route=>route.fulfill({json:{liveLottery:true}}));
   await page.route('**/api/lottery?*',route=>{
     const game=new URL(route.request().url()).searchParams.get('game');
-    return route.fulfill({json:{kind:'official',status:'ok',draws:[
+    return route.fulfill({json:{kind:'official',status:'ok',updatedAt:'2026-12-05T13:00:00Z',draws:[
       {id:game+'-latest',date:'2026-12-05',numbers:[1,2,3,4,5]},
       {id:game+'-older',date:'2026-11-28',numbers:[8,9,10,11,12]}
     ]}});
