@@ -24,7 +24,7 @@ export default {
   hallStoryGrowing:"Lucky numbers matching an official draw will appear here.",
   storyNotice:"When your lucky numbers match an official draw, the match automatically appears in the Hall of Fame.",
   storyHint:"In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.",
-  hallGuideHint:"In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.",
+  hallGuideHint:"Only an anonymized dream story and reading summary may appear when your numbers match.",
   hallGeneral:"General dream symbol guide",
   hallScene:"Illustrative scene",
   hallDictionary:"Explore the dream dictionary",

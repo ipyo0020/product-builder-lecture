@@ -24,7 +24,7 @@ export default {
   hallStoryGrowing:"공식 추첨 결과와 일치한 행운번호가 여기에 쌓여요.",
   storyNotice:"행운번호가 공식 당첨번호와 일치하면, 번호 일치 기록이 명예의 전당에 자동으로 공개됩니다.",
   storyHint:"향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.",
-  hallGuideHint:"향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.",
+  hallGuideHint:"번호가 일치할 때만 익명화된 꿈 이야기와 해몽 요약이 공개될 수 있어요.",
   hallGeneral:"일반 꿈 상징 해설",
   hallScene:"꿈속 장면 예시",
   hallDictionary:"꿈 사전에서 더 보기",
