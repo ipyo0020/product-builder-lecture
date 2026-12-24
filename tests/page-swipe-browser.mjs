@@ -427,6 +427,9 @@ async function testTypography(browser,options,language) {
     assert.equal(await page.locator('input[name="dream-game"]:checked').count(),1);
     assert.equal(await page.locator('[name="hall-public-consent"]').count(),0);
     await page.locator('#hall-registration + button[type="submit"]').waitFor();
+    const buttonBox=await submit.boundingBox();
+    const lotteryBox=await page.locator('.lottery-choice').boundingBox();
+    assert.ok(buttonBox.y+buttonBox.height<=lotteryBox.y);
     const notice=await page.locator('#hall-registration').innerText();
     assert.ok(notice.includes(language==='ko'?'번호 일치 기록':'Number matches are automatically published in the Hall of Fame.'));
     await page.locator('#dream').fill('A dream under a silver moon.');

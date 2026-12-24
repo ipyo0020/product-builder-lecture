@@ -343,7 +343,9 @@ for(const language of ['ko','en']){
     assert.equal(html.match(/class="lottery-choice-content"><svg aria-hidden="true"/g)?.length,3);
     assert.equal(html.match(/class="lottery-choice-balls"/g)?.length,3);
     assert.equal(html.match(/<i>\d+<\/i>/g)?.length,9);
-    assert.ok(html.indexOf('class="lottery-choice"')<html.indexOf('id="hall-registration"'));
+    const submit=html.indexOf('type="submit"');
+    assert.ok(html.indexOf('id="hall-registration"')<submit);
+    assert.ok(submit<html.indexOf('class="lottery-choice"'));
     const summary=html.split('id="hall-registration">')[1].split('<details>')[0];
     assert.match(summary,language==='ko'?/자동 공개.*꿈 이야기와 해몽 요약/:/automatically published.*dream story and reading summary/);
     const field={id:'dream',value:'dream '.repeat(100),scrollHeight:350};
