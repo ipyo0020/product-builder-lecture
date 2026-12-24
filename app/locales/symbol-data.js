@@ -338,6 +338,7 @@ const symbols=[...baseSymbols.map(symbol=>({...symbol,category:baseCategories[sy
 const categories=["전체","동물","자연·날씨","사람·관계","장소","행동·사건","물건·기호","몸·감각","음식","탈것"];
 const moods=[["😌","평온함"],["😊","기쁨"],["😟","불안함"],["😨","두려움"],["😢","슬픔"],["😮","놀라움"]];
 const englishSymbols = [
+ ["거미","동물","Spider","spider,spiders,spider web,spiderweb,cobweb,tarantula,arachnid","Did you watch a spider weave a web or feel caught in it? Consider where you feel creative or tangled up in a relationship.","I saw a spider weaving a web."],
  ["바다","자연·날씨","Ocean","ocean,sea,wave,waves,beach","Think about whether the water felt calm or overwhelming. That contrast can help you name how you felt in the dream.","I walked by the ocean in the moonlight. The sound of the waves felt peaceful.","≈"],
  ["뱀","동물","Snake","snake,snakes,serpent","Notice whether you watched the snake, moved away, or approached it. That response may bring a recent change or concern to mind.","I saw a small snake on a forest path and watched it from a distance.","♧"],
  ["하늘을 나는 꿈","행동·사건","Flying","fly,flying,flew,in flight","Flying can bring up feelings of freedom or a wish to get away. Think about whether you could choose where to go.","I flew above the clouds. Looking down felt exciting and a little scary.","✦"],

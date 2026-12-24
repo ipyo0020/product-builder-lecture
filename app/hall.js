@@ -67,7 +67,7 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
       <label>${copy('tier')} <select id="hall-tier">${tiers}</select></label>
       <label>${copy('hallSort')} <select id="hall-sort">${sorts}</select></label>
     </div>
-    <div aria-live="polite">${data?.error ? `<p>${copy('unavailable')}</p>${button('retry','hall-retry')}` :
+    <div aria-live="polite">${data?.error ? `<p>${copy('unavailable')}</p>${data.checked?`<p>${copy('updated')} · ${esc(new Date(data.checked).toLocaleString(language))}</p>`:''}${button('retry','hall-retry')}` :
       !data ? `<p>${copy('loading')}</p>` :
       records.length ? `<div class="hall-cards">${records.map(card).join('')}</div>` : (hasMatches ? `<p>${copy('noMatch')}</p>` : '')}</div>
     <div class="actions">${filters.page ? button('hallPrevious','hall-previous'):''}${data?.hasMore?button('hallNext','hall-next'):''}</div>

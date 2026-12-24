@@ -107,18 +107,19 @@ export function pushControls(root,getLanguage,getReceipt) {
     const complete=t('알림 신청이 완료되었어요!','You’re signed up for notifications!');
     const auto=t('번호 일치 알림을 켜면 이 브라우저에서 이후 발급받는 번호도 자동 등록돼요.',
       'Match alerts automatically include future numbers issued in this browser.');
+    const message=busy?t('알림 신청 중…','Enabling notifications…'):blocked?'':note;
     return `<p>${auto}</p>${!card||blocked?'<p>'+t('알림 권한 · ','Permission · ')+status+'</p>':''}
       ${!key?'<p>'+t('현재 새 알림을 신청할 수 없어요.','New subscriptions are currently unavailable.')+'</p>':''}
       <div class="chips">${card?(active?.matches && permission==='granted' ? '<strong>'+complete+'</strong>':
         button('join',t('🔔 무료 알림 받기','🔔 Get free alerts'),!ready)):
         toggle('matches',t('번호 일치 알림','Number matches'))+toggle('morning',t('매일 현지 오전 8시 꿈 해몽 알림','Daily dream reminder at 8 AM local time'))+
         (active?button('test',t('테스트 알림 받기','Send test'),!ready)+button('remove',t('알림 구독 취소','Unsubscribe')):'')}
-      </div><p role="status">${note}</p>`;
+      </div><p role="status">${message}</p>`;
   }
   function draw() {
     root.querySelectorAll?.('[data-push-box]').forEach(box=>{
       const wrapper=box.closest('[data-push-section]');
-      if(wrapper) wrapper.hidden=!key && !active;
+      if(wrapper) wrapper.hidden=false;
       box.innerHTML=content(box.dataset.pushBox==='card');
     });
   }
@@ -152,10 +153,11 @@ export function pushControls(root,getLanguage,getReceipt) {
   }
   root.addEventListener?.('click',async event=>{
     const action=event.target.closest('[data-push]')?.dataset.push;
-    if (!action || busy) return;
+    if (!action || busy || (action==='join' && active?.matches)) return;
     if (action==='guide') return document.querySelector('[data-install="iphone"]')?.click();
     busy=true;
     note='';
+    draw();
     try {
       if (action==='remove') {
         await post({action});
@@ -169,7 +171,10 @@ export function pushControls(root,getLanguage,getReceipt) {
         const matches=action==='join'||(action==='matches'?!active?.matches:!!active?.matches);
         const morning=action==='morning'?!active?.morning:!!active?.morning;
         const receipt=action==='join'?getReceipt():undefined;
-        if (Notification.permission==='default' && await Notification.requestPermission()!=='granted') return;
+        if (Notification.permission==='default' && await Notification.requestPermission()!=='granted') {
+          note=t('알림 권한을 허용해 주세요.','Allow notifications to continue.');
+          return;
+        }
         if (Notification.permission!=='granted') return;
         let sub=await registration.pushManager.getSubscription();
         if (!sub) {
@@ -178,15 +183,15 @@ export function pushControls(root,getLanguage,getReceipt) {
         }
         await save(sub,matches,morning,receipt);
         if (action==='join') measure('push_subscribe');
-        if (action!=='join') note=t('알림 설정을 저장했어요.','Notification settings saved.');
+        if (action!=='join') note=matches||morning?t('알림이 활성화되었어요.','Notifications enabled.'):t('알림 설정을 저장했어요.','Notification settings saved.');
       }
     } catch {
       note=t('저장하지 못했어요. 연결과 알림 권한을 확인해 주세요.','Check your connection and notification permission and try again.');
     } finally { busy=false; draw(); }
   });
   document.addEventListener?.('visibilitychange',()=>{if (document.visibilityState==='visible') void refresh();});
-  return {refresh,card:()=>`<aside class="push-card" data-push-section ${key||active?'':'hidden'}><h3>${t('행운이 찾아오면 알려드릴게요!','We’ll let you know when luck finds you!')}</h3>
+  return {refresh,card:()=>`<aside class="push-card" data-push-section><h3>${t('행운이 찾아오면 알려드릴게요!','We’ll let you know when luck finds you!')}</h3>
     <p>${t('내 행운번호가 공식 추첨 번호와 일치하면 몽몽이가 알려드려요.','Mongmong will notify you when your lucky numbers match an official draw.')}</p>
     <div data-push-box="card">${content(true)}</div></aside>`,
-    settings:panel=>panel(t('알림 설정','Notification settings'),'<div data-push-box="settings">'+content(false)+'</div>').replace('<section ', '<section data-push-section '+(key||active?'':'hidden ') )};
+    settings:panel=>panel(t('알림 설정','Notification settings'),'<div data-push-box="settings">'+content(false)+'</div>').replace('<section ', '<section data-push-section ')};
 }

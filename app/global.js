@@ -1,5 +1,6 @@
 import {measure} from './measurement.js';
 import {pushControls} from './push.js';
+import {saveReading,removeReading} from './dream-history.js';
 import {lotteryChoice} from './lottery-choice.js';
 import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
 import {analytics,revokeAnalytics} from './analytics.js';
@@ -134,6 +135,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   if (location.hash==='#hall' && enabled(notificationGame)) filters.game=notificationGame;
   const manual = read('lottery');
   if (enabled(manual)) lotteryId=manual;
+  if (!enabled(notificationGame) && enabled(manual)) filters.game=manual;
 
   context().then(info => {
     void push.refresh();
@@ -161,31 +163,30 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const loadingDraws = new Set();
   window.setInterval?.(()=>{
     if (live && document.visibilityState==='visible' && root.querySelector('#global-lottery')) {
-      void load(undefined,true);
+      void load();
     }
     if (document.visibilityState==='visible' && ['#hall','#lottery'].includes(location.hash)) {
       void loadHall(true);
     }
   },300_000);
 
-  async function load(before,quiet=false) {
+  async function load(before) {
     const id = lotteryId;
     if (!enabled(id)) return;
     const view = draws.get(id);
     if (loadingDraws.has(id)) return;
     loadingDraws.add(id);
-    let changed=true;
-    if (!quiet && !before) draws.set(id,{...view,status:'loading'});
+    if (!before) draws.set(id,{...view,status:'loading'});
     const redraw = () => {
       const box = root.querySelector('#global-lottery');
       if (box) box.innerHTML = lotteryBody();
     };
-    if (!quiet) redraw();
+    if (!before) redraw();
     try {
       if (!live) throw Error('Live API disabled');
       const params = new URLSearchParams({game:id});
       if (before) params.set('before',before);
-      const response = await fetch('/api/lottery?'+params,{signal:AbortSignal.timeout(8500)});
+      const response = await fetch('/api/lottery?'+params,{cache:'no-store',signal:AbortSignal.timeout(8500)});
       const data = await response.json();
       if (data.kind!=='official' || (data.game && data.game!==id)) throw Error('Unknown feed');
       if (before) {
@@ -194,8 +195,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         drawHistory.set(id,{draws:[...new Map([...earlier,...data.draws].map(draw=>[draw.id,draw])).values()],before:data.before});
         return;
       }
-      if (quiet && data.draws && data.updatedAt===view?.updatedAt && data.status===view?.status) {changed=false;return;}
-      if (!data.draws && view?.draws?.length) {
+      if (!response.ok || !data.draws?.length || !Number.isFinite(Date.parse(data.updatedAt))) throw Error('Unavailable feed');
+      if (view?.draws?.[0]?.date>data.draws[0].date) {
         draws.set(id,{...view,status:'stale'});
       } else {
         draws.set(id,data);
@@ -205,7 +206,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       else draws.set(id,{...view,status:view?.draws?.length?'stale':'unavailable'});
     } finally {
       loadingDraws.delete(id);
-      if (lotteryId===id && changed) redraw();
+      if (lotteryId===id) redraw();
     }
   }
 
@@ -220,6 +221,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     } : null;
     const lastVerified = confirmedDraw && (!archived || confirmedDraw.draw.date>=archived.draw.date) ? confirmedDraw : archived;
     const latest = view?.draws?.[0];
+    const current=view?.status==='ok' && latest?.date===scheduledDraw(game,new Date(),true).date;
+    const status=view?.status==='ok' && !current?'delayed':view?.status;
     const verified = lastVerified && (!latest || latest.date<lastVerified.draw.date) ? lastVerified : null;
     const snapshot = verified ? `<h3>${copy('verifiedDraw')}</h3><p>${copy('date')} · ${verified.draw.date}${verified.draw.id===verified.draw.date?'':' · '+verified.draw.id}</p>${balls(verified.draw)}<p>${specialLabel(game)} · ${verified.draw.special}</p>
       <p><a href="${verified.source}">${copy('source')}</a> · ${copy('verifiedOn')} ${verified.verifiedOn}</p>` : '';
@@ -232,11 +235,12 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const canShow=previous.length || view?.before || expanded;
     return (next ? `<p>${copy('next')} · <time>${next.date} ${next.time}</time> (${next.zone})</p>` : '')+
       (snapshot + (view ? `
-      <div aria-live="polite">${['loading','unavailable','delayed','stale'].includes(view.status)?`<p>${copy(view.status)}</p>`:''}</div>
-       ${latest ? `<h3>${copy(verified?'official':'latestWinningNumbers')}</h3>
+      <div aria-live="polite">${['loading','unavailable','delayed','stale'].includes(status)?`<p>${copy(status)}</p>`:''}</div>
+       ${latest ? `<h3>${copy(current&&!verified?'latestWinningNumbers':'verifiedDraw')}</h3>
         <p>${copy('date')} · <time>${esc(latest.date)}</time>${latest.id===latest.date?'':' · '+esc(latest.id)}</p>
         ${balls(latest)}<p>${specialLabel(game)} · ${latest.special}</p>` : ''}
-      ${view.source ? `<p><a href="${esc(view.source)}">${copy('source')}</a> ${view.updatedAt?'· '+copy('updated')+' '+localTime(view.updatedAt):''}</p>`:''}
+      ${view.source ? `<p><a href="${esc(view.source)}">${copy('source')}</a></p>`:''}
+      ${view.updatedAt?`<p>${copy('updated')} · ${localTime(view.updatedAt)}</p>`:''}
       ${canShow ? button(expanded?'closeOlder':'older','toggle-history',`aria-controls="draw-history" aria-expanded="${expanded}"`) : ''}
       <div id="draw-history" ${expanded?'':'hidden'}>
         ${[...new Map(previous.map(draw=>[draw.id,draw])).values()].map(drawDetails).join('')}
@@ -244,7 +248,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         ${(history ? history.before : view.before) ? button(history?.error?'retry':'loadOlder','older',loadingDraws.has(lotteryId)?'disabled':'') : ''}
       </div>
       ${view.status==='unavailable'||view.status==='stale' ? button('retry','reload') : ''}` :
-      !live ? `<p role="status">${copy('unavailable')}</p>` : ''));
+      live ? `<p role="status">${copy('loading')}</p>` : `<p role="status">${copy('unavailable')}</p>`));
   }
   function lottery() {
     if (flags.lottery && live && enabled(lotteryId) && !draws.has(lotteryId)) queueMicrotask(()=>load());
@@ -270,19 +274,22 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if ((!refresh && hallCache.has(key)) || hallLoading.has(key)) return;
     const token=Symbol();
     hallLoading.set(key,token);
-    if (!hallCache.has(key)) hallCache.set(key,null);
+    const previous=hallCache.get(key);
+    hallCache.set(key,null);
+    if (previous && hallKey()===key && ['#hall','#lottery'].includes(location.hash)) render();
     let result;
     try {
       const response=await fetch('/api/hall?'+key,{cache:'no-store',signal:AbortSignal.timeout(8500)});
-      if (!response.ok && response.status!==404) throw Error('unavailable');
+      if (!response.ok && (!development || response.status!==404)) throw Error('unavailable');
       result=response.status===404?{stats:{},records:[]}:await response.json();
       if (result.game && result.game!==new URLSearchParams(key).get('game')) throw Error('Unexpected Hall game');
     } catch {
-      result=development ? {stats:{},records:[]} : {error:true};
+      result=development ? {stats:{},records:[]} : {error:true,latest:previous?.latest,checked:previous?.checked};
     }
     if (hallLoading.get(key)!==token) return;
     hallLoading.delete(key);
     if (result.stats?.matches>0 || result.records?.length) hiddenExamples.add(new URLSearchParams(key).get('game'));
+    if (!result.error) result.checked=Date.now();
     hallCache.set(key,result);
     if (hallKey()===key && ['#hall','#lottery'].includes(location.hash)) {
       const focusedTab=document.activeElement?.id===('hall-tab-'+filters.game);
@@ -293,6 +300,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   function selectHallGame(game) {
     Object.assign(filters,{game,tier:'',page:0});
     lotteryId=game;
+    selectedReadingGame=game;
+    write('lottery',game);
     render();
     root.querySelector('#hall-tab-'+game)?.focus({preventScroll:true});
   }
@@ -422,6 +431,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         Object.assign(session,normalized,{management:data.record?.management,round:data.record?.round});
         measure('lucky_number_issued');
         rememberReveal(session.hallReceipt);
+        saveReading(session);
         if (session.management) write('hallManagement',session.management);
       }
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -442,6 +452,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
 
   function lucky(session) {
+    if (session.input?.readingOnly) return '';
     if (session.source==='live' || previewLucky(session)) {
       if (session.source==='live' && session.report.status!=='ok') return '';
       return `<section class="panel result-panel lucky-panel">${luckyContent(session)}</section>`;
@@ -575,6 +586,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     const {id,value,checked} = event.target;
     if (event.target.name==='dream-game' && checked && enabled(value)) {
       selectedReadingGame=value;
+      Object.assign(filters,{game:value,tier:'',page:0});
       write('lottery',value);
     }
     if (id==='demo-game' && enabled(value)) {demoGame=value;render();}
@@ -583,6 +595,12 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       filters.page=0;
       render();
       root.querySelector('#'+id)?.focus();
+    }
+    if (id==='reading-only') {
+      const field=root.querySelector('.lottery-choice');
+      if (!field) return;
+      field.disabled=checked;
+      field.hidden=checked;
     }
     if (id==='dream-consent' && state.active) state.active.consent=checked;
   });
@@ -663,7 +681,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       dialog.close();
     }
     if (action==='hall-game' && enabled(target.dataset.game)) return selectHallGame(target.dataset.game);
-    if (action==='hall-retry') {hallCache.delete(hallKey());return render();}
+    if (action==='hall-retry') {void loadHall(true);return render();}
     if (action==='hall-next' || action==='hall-previous') {
       filters.page=Math.max(0,filters.page+(action==='hall-next'?1:-1));
       return render();
@@ -744,6 +762,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
     if (action==='delete') {
       if (dialog.open) dialog.close();
       recoveredEntry=undefined;
+      if (session) removeReading(session.createdAt);
       Object.assign(state,{active:null,answers:[],dream:'',moods:[],selectedWord:''});
       navigate('home');
       notice(copy('deleted'));
@@ -787,10 +806,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   queueMicrotask(privacyFromLink);
   return {storyChoices:()=>storyChoices,dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
     initial: async (input,onRequest=()=>{})=>{
-      const game=flags.lucky ? (enabled(input.game)?input.game:readingGame()) : null;
+      const game=flags.lucky && !input.readingOnly ? (enabled(input.game)?input.game:readingGame()) : null;
       if (liveReports) {
         const {report,hall,record}=await requestDream({
-          request_type:'initial',story_notice:storyChoices?'text-v1':undefined,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
+          request_type:'initial',reading_only:input.readingOnly||undefined,story_notice:storyChoices&&!input.readingOnly?'text-v1':undefined,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
         },()=>{measure('dream_start');onRequest();});
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,
@@ -807,8 +826,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         const hallReceipt=hall?.receipt;
         if (normalized && hallReceipt) rememberReveal(hallReceipt);
         if (normalized && record?.management) write('hallManagement',record.management);
-        return {source:'live',input,result,report,game:game??'lotto645',entry:null,...normalized,hallReceipt,
-          luckyError:report.status==='ok' && !normalized && !hallReceipt,
+        return {source:'live',input,result,report,game:input.readingOnly?null:game??'lotto645',entry:null,...normalized,hallReceipt,
+          luckyError:!input.readingOnly && report.status==='ok' && !normalized && !hallReceipt,
           management:record?.management,round:record?.round};
       }
       onRequest();

@@ -55,6 +55,7 @@ themes.push(['불안','anxiety'],['기대','anticipation'],['관계','relationsh
 // Sensitive or identifying signals still veto the complete input, even in a discarded clause.
 const unsafe=/(?:[\p{N}@#_:/\p{Cf}\p{Co}]|실명|이름|연락|전화|카톡|이메일|인스타|대학교|대표님|부장님|진료|수술|치료|장례|이혼|소송|대출|부채|선거|고향|우리 집|아파트|주소|학교|병원|진단|질병|성폭|자살|임신|종교|정치|사건|사망|사고|사생활|불륜|학대|폭력|중독|\b(?:name|address|phone|email|surgery|funeral|divorce|debt|election|apartment|employer|university|school|hospital|diagnosis|cancer|suicide|pregnant|abuse|addiction|violence)\b)/iu;
 // General roles are allowed, private relationship events still veto publication.
+const sensitive=/주민등록|여권|계좌|카드번호|비밀번호|직장명|회사명|생년월일|우편번호|정신과|우울증|공황장애|불임|유산|낙태|성적\s*지향|성정체성|성희롱|가정폭력|자해|범죄|\b(?:passport|ssn|social security|bank account|credit card|password|birthdate|date of birth|postal code|zip code|medical|psychiat(?:ry|rist)|depression|bipolar|ptsd|hiv|miscarriage|abortion|infertility|sexual orientation|gender identity|sexual assault|rape|self[- ]harm|domestic violence|criminal record)\b/iu;
 const privateEvent=/가정불화|가족사(?:\s|$|를|가)|절교|결별|이별|사별|별거|약혼|파혼|양육권|전 연인|\b(?:custody|breakup|affair|estranged)\b/iu;
 const negative=/아니|아닌|아닐|아닙|않|없|말고|대신|부정|못했|못하|못한|못 봤|아님|가정하면|만약|(?:^|\s)(?:안|못)\s|\b(?:never|not|without|no|instead|neither|nor|unless|if)\b|n['’]t\b/iu;
 const normalize=text=>text.normalize('NFKC').toLowerCase().replace(/’/gu,"'").replace(/[“”‘「」]/gu,' ');
@@ -62,7 +63,7 @@ const normalize=text=>text.normalize('NFKC').toLowerCase().replace(/’/gu,"'").
 // Only strip bounded identifiers from private evidence. Never relax checks on
 // proposed public fields or suppress a sensitive signal inside a redacted span.
 function evidence(text) {
-  if (privateEvent.test(text) || /[\p{Cf}\p{Co}]/u.test(text)) return null;
+  if (sensitive.test(text) || privateEvent.test(text) || /[\p{Cf}\p{Co}]/u.test(text)) return null;
   const clean=text.replace(/(?:연락처|전화번호|phone)?\s*(?:\+82[- ]?10|010)[- ]?\d{4}[- ]?\d{4}(?!\d)/gu,' ')
     .replace(/(?:이메일|email)?\s*[a-z0-9.+_-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gu,' ')
     .replace(/(?:주소\s*)?(?:[가-힣]+시\s+)?(?:[가-힣]+구\s+)?[가-힣]+(?:로|길)\s+\d+(?:-\d+)?(?=\s|에서|에|[.,]|$)/gu,
@@ -107,7 +108,7 @@ export function evaluateCard(dream,report,proposal) {
   const reading=evidence(normalize([report.summary,report.traditional_interpretation,report.interpretation,report.psychological_interpretation].filter(Boolean).join('\n')));
   const scene=normalize([fields[0],...keys,fields[1]].join('\n'));
   const meaning=normalize(fields[2]);
-  if (!source || !reading || [scene,meaning].some(s=>unsafe.test(s) || privateEvent.test(s))) return skip('safety_filter');
+  if (!source || !reading || [scene,meaning].some(s=>sensitive.test(s) || unsafe.test(s) || privateEvent.test(s))) return skip('safety_filter');
   const scenes=affirmed(source),proposed=affirmed(scene);
   if (!scenes.length) return skip('no_affirmed_scene');
   const supported=t=>proposed.some(p=>contains(p,t));

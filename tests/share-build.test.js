@@ -91,7 +91,7 @@ test('generated public pages expose localized metadata, discoverable content and
       }
     }
   }
-  assert.equal(dictionaryPages,370);
+  assert.equal(dictionaryPages,371);
   assert.match(pages.get(origin+'/en/'),/Recommended dream readings/);
   assert.match(pages.get(origin+'/en/'),/Three details to record about a dream/);
   assert.match(pages.get(origin+'/ko/'),/꿈을 기억하는 세 가지 단서/);

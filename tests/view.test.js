@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-async function setupView(fetcher,language='en',preview=false){
+async function setupView(fetcher,language='en',preview=false,storage){
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   let code=html.split('<script type="module">')[1].split('</script>')[0];
   code=(await readFile(new URL("../word-index.js",import.meta.url),"utf8"))+"\n"+code;
@@ -24,7 +24,8 @@ async function setupView(fetcher,language='en',preview=false){
   globalThis.document={querySelector:node,querySelectorAll:()=>[],documentElement:{lang:language,hasAttribute:name=>preview && name==='data-preview'},head:{append(){}},createElement:()=>({}),
     addEventListener:(event,fn)=>handlers.set(event,[...(handlers.get(event)??[]),fn])};
   globalThis.fetch=fetcher;
-  globalThis.localStorage={getItem:()=>null};
+  globalThis.localStorage=storage?.local??{getItem:()=>null};
+  globalThis.sessionStorage=storage?.session;
   const dispatch=async (event,target,fields={})=>{
     if(target?.id==="dream") Object.assign(target,{style:{},scrollHeight:target.scrollHeight??128});
     for(const listener of handlers.get(event)??[]) await listener({target,preventDefault(){},...fields});
@@ -315,7 +316,9 @@ for (const language of ['ko','en']) test(language+' automatic publication notice
   assert.match(html(),language==='ko'?/번호 일치 기록이 명예의 전당에 자동으로 공개됩니다/:/the match automatically appears in the Hall of Fame/);
   assert.ok(html().includes(language==='ko'?'향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.' : 'In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.'));
   assert.ok(html().includes(`href="/${language}/privacy/"`));
-  assert.doesNotMatch(html(),/accept-story|type="checkbox"/);
+  assert.doesNotMatch(html(),/accept-story/);
+  assert.match(html(),/id="reading-only"/);
+  assert.match(html(),/id="keep-reading"/);
   await dispatch('input',{id:'dream',value:'A walk by the quiet ocean'});
   await dispatch('submit',{id:'dream-form',querySelector:node});
   assert.equal(version,'text-v1');
@@ -382,4 +385,54 @@ test('static preview reveals each sample game and shares the same numbers withou
       [...lucky.numbers,...(lucky.special===null?[]:[lucky.special])]);
     assert.deepEqual(requests.filter(([path,method])=>method==='POST'||/context|dream|hall/.test(path)),[]);
   }
+});
+
+test('refresh restores numbers without another reading, with optional local deletion',async()=>{
+  const store=()=>{
+    const data=new Map();
+    return {getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
+  };
+  const storage={local:store(),session:store()};
+  let calls=0;
+  const fetcher=async path=>{
+    if(path==='/api/context')return Response.json({dreamReports:true,dreamLucky:true});
+    assert.equal(path,'/api/dream');
+    calls++;
+    return Response.json({report:{status:'ok',title:'Spider',locale:'en',summary:'A web',symbols:[],life_areas:[],
+      scenario_interpretations:[],lucky_numbers:{status:'complete',game:'powerball',main_numbers:[1,2,3,4,5],special_numbers:[6]}},
+      hall:{receipt:'private-token'}});
+  };
+  const start=()=>setupView(fetcher,'en',false,storage);
+  const first=await start();
+  first.node('#keep-reading').checked=true;
+  await first.dispatch('input',{id:'dream',value:'Spider'});
+  await first.dispatch('submit',{id:'dream-form',querySelector:first.node});
+  const second=await start();
+  assert.match(second.node('#content').innerHTML,/Recent dreams/);
+  location.hash='#result';
+  await second.dispatch('window:hashchange',second.node('#content'));
+  assert.deepEqual(second.cardResult().lucky.numbers,[1,2,3,4,5]);
+  assert.equal(calls,1);
+  const key='mongmongi.readings.v1';
+  assert.doesNotMatch(storage.local.getItem(key),/private-token/);
+  const id=JSON.parse(storage.local.getItem(key))[0].createdAt;
+  await second.dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'remove-reading',id}}:null});
+  assert.equal(storage.local.getItem(key),undefined);
+  assert.equal(storage.session.getItem(key),undefined);
+});
+
+test('English dictionary searches aliases and prefills a missing term without submitting',async()=>{
+  const {node,dispatch}=await setupView(async path=>{
+    assert.equal(path,'/api/context');
+    return Response.json({dreamReports:true,dreamLucky:true});
+  });
+  location.hash='#dictionary';
+  await dispatch('window:hashchange',node('#content'));
+  assert.doesNotMatch(node('#content').innerHTML,/data-action="word-mode"/);
+  await dispatch('input',{id:'symbol-search',value:'tarantula'});
+  assert.match(node('#dictionary-list').innerHTML,/Spider/);
+  await dispatch('input',{id:'symbol-search',value:'violet lighthouse'});
+  assert.match(node('#dictionary-more').innerHTML,/custom-dream/);
+  await dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'custom-dream'}}:null});
+  assert.match(node('#content').innerHTML,/>violet lighthouse<\/textarea>/);
 });
