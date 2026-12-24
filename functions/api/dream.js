@@ -66,7 +66,6 @@ export async function dreamResponse({request,env,waitUntil},fetcher=fetch,turnst
   const locale=input?.locale ?? input?.language;
   const moods=input?.moods ?? [];
   const previous=input?.previous_interpretation;
-  const readingOnly=input?.reading_only===true;
   const requestedGame=input?.game ?? 'lotto645';
   if (!dream || dream.length>2000 || !['initial','lucky_numbers'].includes(type) ||
       (locale!=null && !['ko','en','ja','zh','es','fr','de','pt'].includes(locale)) ||
@@ -109,7 +108,7 @@ export async function dreamResponse({request,env,waitUntil},fetcher=fetch,turnst
 
     // Never use client-supplied consent flags from obsolete forms to publish new readings.
     const notice=input?.story_notice==='text-v1'?'current':input?.story_notice==null?'missing':'unsupported';
-    const blocked=readingOnly?'reading_only':pickle?'private_session':!choicesEnabled(env)?'disabled':
+    const blocked=pickle?'private_session':!choicesEnabled(env)?'disabled':
       notice==='current'?null:'notice_'+notice;
     const proposal=blocked?null:{};
     // Log only server-generated trace IDs and closed reason codes. Never include the
@@ -182,11 +181,6 @@ export async function dreamResponse({request,env,waitUntil},fetcher=fetch,turnst
       return json({report});
     }
 
-    if (readingOnly) {
-      completed=true;
-      countReading=new URL(request.url).origin===siteOrigin;
-      return json({report:{...report,lucky_numbers:{...report.lucky_numbers,status:'disabled'}}});
-    }
     const {card:choice,reason}=blocked?{card:null,reason:blocked}:evaluateCard(dream,report,proposal);
     if (!choice) diagnose('excluded',reason);
     const onSummaryWrite=changed=>diagnose(changed?'stored':'not_stored',changed?'inserted':'no_row');

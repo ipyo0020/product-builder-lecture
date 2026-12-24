@@ -882,15 +882,3 @@ for (const [label,dream,scene,keys,expected='inserted'] of [
   const override=expected==='no_supported_theme'?{summary:'휴식을 뜻해요.'}:{};
   assert.equal(await isolatedSummary(t,[dream,scene,keys,'변화'],{roles:true,exact:true,override}),expected);
 });
-
-test('reading only skips issuance and public proposals even with a current notice',async t=>{
-  t.mock.method(console,'log',()=>{});
-  const result=await dreamResponse(context({...input,dream:'A spider weaving a web',reading_only:true,story_notice:'text-v1'}),async(url,{body})=>{
-    assert.ok(!JSON.parse(body).text.format.schema.required.includes('public_safety'));
-    return Response.json(envelope(sample));
-  });
-  assert.equal(result.status,200);
-  const data=await result.json();
-  assert.deepEqual(Object.keys(data),['report']);
-  assert.equal(data.report.lucky_numbers.status,'disabled');
-});

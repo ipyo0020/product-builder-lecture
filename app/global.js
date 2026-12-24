@@ -1,6 +1,6 @@
 import {measure} from './measurement.js';
 import {pushControls} from './push.js';
-import {saveReading,removeReading} from './dream-history.js';
+import {saveReading,removeReading,lastReading} from './dream-history.js';
 import {lotteryChoice} from './lottery-choice.js';
 import {siteOrigin,socialCaption,socialPreviewAlt} from './site.js';
 import {analytics,revokeAnalytics} from './analytics.js';
@@ -452,7 +452,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
 
   function lucky(session) {
-    if (session.input?.readingOnly) return '';
+    if (session.source==='live' && !session.game && !session.entry) return '';
     if (session.source==='live' || previewLucky(session)) {
       if (session.source==='live' && session.report.status!=='ok') return '';
       return `<section class="panel result-panel lucky-panel">${luckyContent(session)}</section>`;
@@ -596,12 +596,6 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       render();
       root.querySelector('#'+id)?.focus();
     }
-    if (id==='reading-only') {
-      const field=root.querySelector('.lottery-choice');
-      if (!field) return;
-      field.disabled=checked;
-      field.hidden=checked;
-    }
     if (id==='dream-consent' && state.active) state.active.consent=checked;
   });
   document.addEventListener('input',event=>{
@@ -716,6 +710,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
           rememberReveal(null);
         }
         if (action==='hall-delete' && session?.management===code) {
+          removeReading(session.createdAt);
           session.management=null;
           Object.assign(state,{active:null,dream:'',moods:[],answers:[],selectedWord:''});
           recoveredEntry=undefined;
@@ -730,6 +725,12 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
       return;
     }
     if (action==='previous-lucky') {
+      const previous=lastReading();
+      if (previous?.entry) {
+        recoveredEntry=previous.entry;
+        modal(copy('lucky'),`<p>${esc(games[previous.game]?.name)}</p>${balls(recoveredEntry,[],false,games[previous.game])}<p>${copy('odds')}</p>${button('copy','copy-recovered')}`);
+        return;
+      }
       const receipt=revealReceipt();
       if (!receipt) return;
       target.disabled=true;
@@ -806,10 +807,10 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   queueMicrotask(privacyFromLink);
   return {storyChoices:()=>storyChoices,dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
     initial: async (input,onRequest=()=>{})=>{
-      const game=flags.lucky && !input.readingOnly ? (enabled(input.game)?input.game:readingGame()) : null;
+      const game=flags.lucky ? (enabled(input.game)?input.game:readingGame()) : null;
       if (liveReports) {
         const {report,hall,record}=await requestDream({
-          request_type:'initial',reading_only:input.readingOnly||undefined,story_notice:storyChoices&&!input.readingOnly?'text-v1':undefined,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
+          request_type:'initial',story_notice:storyChoices?'text-v1':undefined,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
         },()=>{measure('dream_start');onRequest();});
         const result={
           title:report.title || copy('articleTitle'),summary:report.summary,
@@ -826,8 +827,8 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         const hallReceipt=hall?.receipt;
         if (normalized && hallReceipt) rememberReveal(hallReceipt);
         if (normalized && record?.management) write('hallManagement',record.management);
-        return {source:'live',input,result,report,game:input.readingOnly?null:game??'lotto645',entry:null,...normalized,hallReceipt,
-          luckyError:!input.readingOnly && report.status==='ok' && !normalized && !hallReceipt,
+        return {source:'live',input,result,report,game:game??'lotto645',entry:null,...normalized,hallReceipt,
+          luckyError:report.status==='ok' && !normalized && !hallReceipt,
           management:record?.management,round:record?.round};
       }
       onRequest();

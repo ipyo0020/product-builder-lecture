@@ -46,7 +46,7 @@ export function siteFooter(language, {interactive=false, languages=true, develop
           ${page('privacy')}
           <li>${interactive?`<button type="button" data-global="legal" data-key="cookies">${locale.cookies}</button>`:
             `<a href="/${code}/#privacy-choices">${locale.cookies}</a>`}</li>
-          ${interactive?`<li><button type="button" data-action="clear-legacy">${t('이전 저장 기록 삭제','Clear previously saved records')}</button></li>`:''}
+          ${interactive?`<li><button type="button" data-action="clear-legacy">${t('꿈 기록 전체 삭제','Delete all dream records')}</button></li>`:''}
         </ul>
       </nav>
     </div>

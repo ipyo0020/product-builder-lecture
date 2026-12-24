@@ -317,8 +317,8 @@ for (const language of ['ko','en']) test(language+' automatic publication notice
   assert.ok(html().includes(language==='ko'?'향후 행운번호 일치 시 개인정보를 제거한 꿈 이야기와 해몽 요약이 명예의 전당에 공개될 수 있어요.' : 'In the future, if your lucky numbers match, summaries of your dream story and interpretation may appear in the Hall of Fame with personal information removed.'));
   assert.ok(html().includes(`href="/${language}/privacy/"`));
   assert.doesNotMatch(html(),/accept-story/);
-  assert.match(html(),/id="reading-only"/);
-  assert.match(html(),/id="keep-reading"/);
+  assert.doesNotMatch(html(),/id="reading-only"|id="keep-reading"/);
+  assert.match(html(),language==='ko'?/최근 10건까지 자동 저장/:/automatically saves your last 10/);
   await dispatch('input',{id:'dream',value:'A walk by the quiet ocean'});
   await dispatch('submit',{id:'dream-form',querySelector:node});
   assert.equal(version,'text-v1');
@@ -387,7 +387,7 @@ test('static preview reveals each sample game and shares the same numbers withou
   }
 });
 
-test('refresh restores numbers without another reading, with optional local deletion',async()=>{
+test('automatic history restores numbers without another reading and supports deletion',async()=>{
   const store=()=>{
     const data=new Map();
     return {getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
@@ -404,7 +404,6 @@ test('refresh restores numbers without another reading, with optional local dele
   };
   const start=()=>setupView(fetcher,'en',false,storage);
   const first=await start();
-  first.node('#keep-reading').checked=true;
   await first.dispatch('input',{id:'dream',value:'Spider'});
   await first.dispatch('submit',{id:'dream-form',querySelector:first.node});
   const second=await start();
@@ -415,8 +414,21 @@ test('refresh restores numbers without another reading, with optional local dele
   assert.equal(calls,1);
   const key='mongmongi.readings.v1';
   assert.doesNotMatch(storage.local.getItem(key),/private-token/);
-  const id=JSON.parse(storage.local.getItem(key))[0].createdAt;
+  const [saved]=JSON.parse(storage.local.getItem(key));
+  assert.equal(saved.input.text,'Spider');
+  assert.equal(saved.result.summary,'A web');
+  const id=saved.createdAt;
   await second.dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'remove-reading',id}}:null});
+  assert.equal(storage.local.getItem(key),undefined);
+  assert.equal(storage.session.getItem(key),undefined);
+  const {saveReading}=await import('../app/dream-history.js');
+  for(let n=1;n<=11;n++)saveReading({...saved,createdAt:n});
+  assert.deepEqual(JSON.parse(storage.local.getItem(key)).map(record=>record.createdAt),[11,10,9,8,7,6,5,4,3,2]);
+  const click=action=>second.dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action,id:2}}:null});
+  await click('restore-reading');
+  assert.deepEqual(second.cardResult().lucky.numbers,[1,2,3,4,5]);
+  assert.equal(calls,1);
+  await click('confirm-clear');
   assert.equal(storage.local.getItem(key),undefined);
   assert.equal(storage.session.getItem(key),undefined);
 });
