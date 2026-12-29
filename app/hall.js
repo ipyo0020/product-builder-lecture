@@ -11,6 +11,22 @@ const examples = {
   mega:{round:20261211,date:'2026-12-11',numbers:[4,11,18,26,42],winning:[4,11,18,26,41],special:7,bonus:7,matched:[4,11,18,26],bonus_matched:true}
 };
 
+// Shared markup for the owner's saved preview and the officially matched card.
+export function hallSummaryView(summary,{copy,esc,reference}) {
+  if (!summary) return '';
+  const secondary=(label,text)=>`<p><strong>${label}</strong> ${esc(text)}</p>`;
+  const tags=(summary.keywords??[]).map(word=>`<span>${esc(word)}</span>`).join('');
+  return `<section class="hall-dream-card">
+    ${summary.guide ? `<div class="hall-guide-type">☾ ${copy('hallApproved')}</div>` : ''}
+    <h4>${summary.guide?'':'🌙 '}${esc(summary.title)}</h4>
+    <div class="hall-keywords">${tags}</div>
+    ${secondary(copy('hallDream'),summary.content)}
+    ${secondary(copy('hallReading'),summary.interpretation)}
+    ${summary.guide ? `<div class="hall-general" data-guide="matched">${secondary(copy('hallGeneral'),summary.guide)}</div>` : ''}
+    ${reference && summary.guide ? `<small>${copy('hallPublicationReference')} · ${esc(reference)}</small>` : ''}
+  </section>`;
+}
+
 export function hallView({copy,esc,panel,balls,games,game,filters,data,button,official,hideExamples,statistics,language,enabled=()=>true}) {
   const records = data?.records ?? [];
   const tierText = tier => copy('hallTier').replace('{tier}',tier);
@@ -28,20 +44,11 @@ export function hallView({copy,esc,panel,balls,games,game,filters,data,button,of
     <p>${copy('official')} · ${game==='lotto645'?copy('bonus'):game==='powerball'?'Powerball':'Mega Ball'} ${esc(item.bonus)}</p>${balls({numbers:item.winning,special:item.bonus},item.matched,Boolean(item.bonus_matched),games[game])}
     <p class="hall-match-summary"><span class="hall-match-count">${copy('hallMatchCount').replace('{count}',item.matched.length)}</span>${item.bonus_matched?' · '+copy('hallBonusMatch'):''}</p>`;
   const drawLabel=item=>`<p>${esc(lotteryLabel(game,language))} · ${copy('hallRound')} ${esc(item.round)}${item.date?` · <time datetime="${esc(item.date)}">${esc(item.date)}</time>`:''}</p>`;
-  const tags=keywords=>`<div class="hall-keywords">${keywords.map(word=>`<span>${esc(word)}</span>`).join('')}</div>`;
   const card = (item)=>`<article class="global-example hall-card hall-celebration lottery-match-emphasis">
     <div class="hall-celebrate-heading"><span aria-hidden="true">🏆</span>
       <h3>${copy('hallCongratulations')} · ${tierText(item.tier)}</h3></div>
     ${drawLabel(item)}${numbers(item)}
-    ${item.summary ? `<section class="hall-dream-card">
-      ${item.summary.guide ? `<div class="hall-guide-type">☾ ${copy('hallApproved')}</div>` : ''}
-      <h4>${item.summary.guide?'':'🌙 '}${esc(item.summary.title)}</h4>
-      ${tags(item.summary.keywords??[])}
-      ${secondary(copy('hallDream'),item.summary.content)}
-      ${secondary(copy('hallReading'),item.summary.interpretation)}
-      ${item.summary.guide ? `<div class="hall-general" data-guide="matched">${secondary(copy('hallGeneral'),item.summary.guide)}</div>` : ''}
-      ${item.reference && item.summary.guide ? `<small>${copy('hallPublicationReference')} · ${esc(item.reference)}</small>` : ''}
-    </section>` : ''}
+    ${hallSummaryView(item.summary,{copy,esc,reference:item.reference})}
     </article>`;
   const hasMatches=records.length>0 || data?.stats?.matches>0 || data?.hasPublishedStories;
   const showEmpty=Boolean(data && !data.error && !hasMatches && !hideExamples);

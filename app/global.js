@@ -12,7 +12,7 @@ import {context, development, flags, read, settings, write} from './config.js';
 import {compare, games, ruleFor, scheduledDraw, validNumbers} from './lottery.js';
 import {turnstileToken} from './turnstile.js';
 import {securityAdmin,updateSecurityAdmin} from './security-admin.js';
-import {hallView} from './hall.js';
+import {hallView,hallSummaryView} from './hall.js';
 import {hallStats} from './service-stats.js';
 import {clearStatsVisitor} from './stats-visitor.js';
 import {mockDream, testAd} from './mock.js';
@@ -805,11 +805,19 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   }
   window.addEventListener('hashchange',privacyFromLink);
   queueMicrotask(privacyFromLink);
-  return {storyChoices:()=>storyChoices,dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
+  function savedHallPreview(session) {
+    const status=session.hallSummary?.status;
+    if (!status) return '';
+    const saved=status==='saved' && session.hallSummary.summary;
+    return panel(copy('hallPreviewTitle'),saved
+      ? `<p class="hall-summary-status" role="status">${copy('hallPreviewSaved')}</p>${hallSummaryView(saved,{copy,esc})}`
+      : `<p class="hall-summary-status" role="status">${copy(status==='withheld'?'hallPreviewWithheld':'hallPreviewUnavailable')}</p>`);
+  }
+  return {savedHallPreview,storyChoices:()=>storyChoices,dreamError,previousLucky,shareLucky,liveReports:()=>liveReports, otherLanguage:()=>Object.keys(locales).find(code=>code!==getLanguage()&&supported(code)), copy, flags, settings, navigation, info, demo, articleLinks, admin, hall, lottery, lucky, readingGameField, question, ads, development,
     initial: async (input,onRequest=()=>{})=>{
       const game=flags.lucky ? (enabled(input.game)?input.game:readingGame()) : null;
       if (liveReports) {
-        const {report,hall,record}=await requestDream({
+        const {report,hall,record,hallSummary}=await requestDream({
           request_type:'initial',story_notice:storyChoices?'text-v1':undefined,dream_text:input.text,moods:input.moods,locale:getLanguage(),game:game??'lotto645'
         },()=>{measure('dream_start');onRequest();});
         const result={
@@ -829,7 +837,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
         if (normalized && record?.management) write('hallManagement',record.management);
         return {source:'live',input,result,report,game:game??'lotto645',entry:null,...normalized,hallReceipt,
           luckyError:report.status==='ok' && !normalized && !hallReceipt,
-          management:record?.management,round:record?.round};
+          management:record?.management,round:record?.round,hallSummary};
       }
       onRequest();
       const session=await mockDream.initial({input,interpret,game});

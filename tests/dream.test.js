@@ -435,8 +435,14 @@ for (const enabled of [false,true]) test('single match text publication '+enable
         return Response.json(envelope(sample));
       });
     assert.equal(issued.status,200);
-    const {report,record,generalGuide}=await issued.json();
+    const {report,record,generalGuide,hallSummary}=await issued.json();
     codes[game]=record.management;
+    if (enabled) {
+      assert.equal(hallSummary.status,'saved');
+      const saved=sqlite.prepare('SELECT summary_en FROM hall_story_choices WHERE game=?').get(game);
+      assert.deepEqual(hallSummary.summary,JSON.parse(saved.summary_en));
+      assert.deepEqual(Object.keys(hallSummary.summary),['title','keywords','content','interpretation']);
+    } else assert.equal(hallSummary,undefined);
     assert.equal(record.story,undefined);
     assert.equal(generalGuide,undefined);
     assert.ok(record.management && record.round>0);
@@ -783,12 +789,14 @@ async function isolatedSummary(t,fixture,options={}) {
   assert.equal(response.status,200);
   assert.equal(rows.length,1);
   const [row]=rows;
-  const {record,report}=await response.json();
+  const {record,report,hallSummary}=await response.json();
   assert.equal(row.round,record.round);
   assert.deepEqual(JSON.parse(row.numbers),report.lucky_numbers.main_numbers);
   assert.equal(row.published,null);
   if (row.entry_id) {
     assert.equal(diagnostic.event,'stored');
+    assert.equal(hallSummary.status,'saved');
+    assert.deepEqual(hallSummary.summary,JSON.parse(row['summary_'+locale]));
     assert.equal(row.notice,'text-v1');
     for (const value of [row.summary_ko,row.summary_en]) {
       const summary=JSON.parse(value);
@@ -803,6 +811,8 @@ async function isolatedSummary(t,fixture,options={}) {
     assert.ok(local.keywords.every(k=>keywords.includes(k)));
   } else {
     assert.equal(diagnostic.event,'excluded');
+    if(notice==='text-v1') assert.deepEqual(hallSummary,{status:'withheld'});
+    else assert.equal(hallSummary,undefined);
     assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_story_choices').get().n,0);
   }
   return diagnostic.reason;
