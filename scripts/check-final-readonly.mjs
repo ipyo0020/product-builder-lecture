@@ -85,6 +85,21 @@ if(process.env.D1_BOOKMARK_FILE){
 console.log('PASS: production D1 Time Travel bookmark retrieved and confirmed twice for '+captureTime+'.');
 
 const plain=b=>b?.type==='plain_text'?(b.text??b.value):undefined;
+// Aggregate-only diagnosis: distinguish missing candidates from unprocessed
+// matches. Never read or log private dreams, owner keys or summary text.
+const hallFlags=vars=>Object.fromEntries(['HALL_STORY_APPROVAL','HALL_ANONYMOUS_PUBLICATION'].map(key=>[
+  key,['text-v1','true','false'].includes(plain(vars[key]))?plain(vars[key]):vars[key]?'other':'absent'
+]));
+const summaryCoverage=await query(`SELECT e.round,COUNT(*) AS matches,
+  COUNT(c.entry_id) AS stored,COUNT(c.published) AS published,
+  COUNT(CASE WHEN c.published IS NULL AND c.expires>unixepoch()*1000 THEN 1 END) AS pending_valid_time,
+  COUNT(CASE WHEN c.expires<=unixepoch()*1000 THEN 1 END) AS expired,
+  COUNT(p.id) AS private_archive_present
+  FROM hall_entries e JOIN hall_matches m ON m.entry_id=e.id
+  LEFT JOIN hall_story_choices c ON c.entry_id=e.id AND c.game=e.game
+  LEFT JOIN hall_private_payloads p ON p.id=e.id
+  WHERE e.game='lotto645' AND m.tier>0 GROUP BY e.round ORDER BY e.round DESC LIMIT 8`);
+console.log('HALL_SUMMARY_COVERAGE '+JSON.stringify({pages:hallFlags(production.env_vars),worker:hallFlags(bindings),rounds:summaryCoverage}));
 const workerKey=plain(bindings.VAPID_PUBLIC_KEY);
 const pagesKey=plain(production.env_vars.VAPID_PUBLIC_KEY);
 assert.ok(workerKey && workerKey===pagesKey,'Public VAPID keys differ');

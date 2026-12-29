@@ -239,6 +239,18 @@ jobs:
           }
           worker.main=resolve('workers',worker.main);
           worker.d1_databases=[{...binding,migrations_dir:resolve(binding.migrations_dir)}];
+          // Keep the scheduler in sync with the existing, explicitly enabled
+          // Pages policy. Never override an explicit Worker disable or kill switch.
+          const project=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/mongmong-pages-project.json','utf8')).result;
+          const settings=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/worker-settings.json','utf8')).result;
+          const vars=project.deployment_configs.production.env_vars??{};
+          const workerBindings=Object.fromEntries(settings.bindings.map(b=>[b.name,b]));
+          if (vars.HALL_STORY_APPROVAL?.type==='plain_text' && vars.HALL_STORY_APPROVAL.value==='text-v1' &&
+              vars.HALL_ANONYMOUS_PUBLICATION?.value!=='false' && !workerBindings.HALL_STORY_APPROVAL &&
+              workerBindings.HALL_ANONYMOUS_PUBLICATION?.text!=='false') {
+            worker.vars={...worker.vars,HALL_STORY_APPROVAL:'text-v1'};
+            console.log('Aligned missing Worker Hall summary setting with enabled Pages policy.');
+          }
           writeFileSync(process.env.RUNNER_TEMP+'/mongmong-worker.json',JSON.stringify(worker));
           JS
           npx --no-install wrangler deploy --config "$RUNNER_TEMP/mongmong-worker.json" --keep-vars

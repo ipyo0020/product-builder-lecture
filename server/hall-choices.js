@@ -38,8 +38,12 @@ export async function addStories(db,rows,game,language,cards) {
   if (!rows.length) return;
   const now=Date.now();
   const column=language==='ko'?'summary_ko':'summary_en';
+  // A verified official match is the publication condition, not the time the
+  // scheduled Worker last reconciled it. Pending candidates were already
+  // privacy-validated and saved with the current notice at issuance.
+  // Keep the same match, expiration and exact-projection checks below.
   const {results}=await db.prepare(`SELECT entry_id,public_id,evidence,${column} AS summary
-    FROM hall_story_choices c WHERE game=? AND notice='text-v1' AND published IS NOT NULL
+    FROM hall_story_choices c WHERE game=? AND notice='text-v1'
     AND expires>? AND entry_id IN (${rows.map(()=>'?').join(',')}) AND ${matched}`)
     .bind(game,now,...rows.map(r=>r.id)).all();
   for (const row of results) {
