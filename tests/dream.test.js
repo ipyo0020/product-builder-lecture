@@ -488,9 +488,22 @@ for (const enabled of [false,true]) test('single match text publication '+enable
     assert.equal(page.stats.matches,1);
     assert.equal(page.records[0].tier,1);
     assert.deepEqual(page.records[0].numbers,combinations[game].numbers);
-    assert.equal(page.records[0].summary,null);
+    // The official match alone makes an already validated, unexpired candidate
+    // visible, even if reconciliation has not run or the Worker has restarted.
+    if (enabled) {
+      assert.deepEqual(page.records[0].summary.keywords,['ocean','quiet','walk']);
+      assert.equal(page.hasPublishedStories,true);
+      assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM hall_story_choices WHERE published IS NOT NULL').get().n,0);
+      const expires=sqlite.prepare('SELECT expires FROM hall_story_choices WHERE game=?').get(game).expires;
+      sqlite.prepare('UPDATE hall_story_choices SET expires=? WHERE game=?').run(Date.now()-1,game);
+      const expired=await (await viewHall({env,request:new Request(host+'/api/hall?game='+game+'&lang=en')})).json();
+      assert.equal(expired.records[0].summary,null);
+      sqlite.prepare('UPDATE hall_story_choices SET expires=? WHERE game=?').run(expires,game);
+    } else {
+      assert.equal(page.records[0].summary,null);
+      assert.equal(page.hasPublishedStories,false);
+    }
     assert.equal(page.records[0].generalGuide,undefined);
-    assert.equal(page.hasPublishedStories,false);
     assert.doesNotMatch(JSON.stringify(page),/The quiet shore|I walked by the quiet ocean|free-reading:/);
     for (const key of ['dream','report','reasons','owner_key','revealed_at']) assert.ok(!(key in page.records[0]));
   }
