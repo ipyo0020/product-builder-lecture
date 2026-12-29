@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {receiver} from '../server/web-push.js';
+import {koreaTarget} from '../server/hall.js';
+import {renderSummary} from '../server/hall-card.js';
 
 const {CLOUDFLARE_API_TOKEN:token,CLOUDFLARE_ACCOUNT_ID:account}=process.env;
 assert.ok(token && /^[0-9a-f]{32}$/i.test(account??''),'Production account credentials unavailable');
@@ -100,6 +102,31 @@ const summaryCoverage=await query(`SELECT e.round,COUNT(*) AS matches,
   LEFT JOIN hall_private_payloads p ON p.id=e.id
   WHERE e.game='lotto645' AND m.tier>0 GROUP BY e.round ORDER BY e.round DESC LIMIT 8`);
 console.log('HALL_SUMMARY_COVERAGE '+JSON.stringify({pages:hallFlags(production.env_vars),worker:hallFlags(bindings),rounds:summaryCoverage}));
+// Inspect only the stored anonymous projection for the actual upcoming round.
+// The audit never reads original text, user identifiers or reveal credentials.
+const now=new Date();
+const {round,cutoff}=koreaTarget(now);
+assert.ok(Number.isSafeInteger(round) && round>0 && /^\d{4}-\d{2}-\d{2}T11:00:00\.000Z$/.test(cutoff));
+const current=await query(`SELECT c.evidence,c.summary_ko,c.summary_en,c.expires,c.published,
+  c.entry_id IS NOT NULL AS stored FROM hall_entries e
+  LEFT JOIN hall_story_choices c ON c.entry_id=e.id AND c.game=e.game AND c.notice='text-v1'
+  WHERE e.game='lotto645' AND e.round=${round} AND e.cutoff='${cutoff}' LIMIT 10001`);
+assert.ok(current.length<=10000,'Current round audit exceeded its safety bound');
+const stored=current.filter(row=>row.stored===1);
+const complete=stored.filter(row=>{
+  try {
+    const code=JSON.parse(row.evidence);
+    const ko=renderSummary(code,'ko'),en=renderSummary(code,'en');
+    return ko && en && row.summary_ko===JSON.stringify(ko) && row.summary_en===JSON.stringify(en);
+  } catch { return false; }
+});
+const ready=complete.filter(row=>row.expires>now.getTime());
+console.log('HALL_CURRENT_ROUND '+JSON.stringify({round,cutoff,issued:current.length,stored:stored.length,
+  exact_bilingual:complete.length,ready:ready.length,pending:ready.filter(row=>row.published==null).length,
+  missing:current.length-stored.length}));
+// No synthetic production records; zero candidates can mean no eligible readings.
+assert.equal(complete.length,stored.length,'Invalid stored bilingual summary projection');
+
 const workerKey=plain(bindings.VAPID_PUBLIC_KEY);
 const pagesKey=plain(production.env_vars.VAPID_PUBLIC_KEY);
 assert.ok(workerKey && workerKey===pagesKey,'Public VAPID keys differ');

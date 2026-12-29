@@ -800,7 +800,7 @@ async function isolatedSummary(t,fixture,options={}) {
     assert.equal(row.notice,'text-v1');
     for (const value of [row.summary_ko,row.summary_en]) {
       const summary=JSON.parse(value);
-      assert.ok(summary.title && summary.content && summary.interpretation && summary.keywords.length>=2);
+      assert.ok(summary.title && summary.content && summary.interpretation && summary.keywords.length>=1);
       assert.doesNotMatch(value,/김예시|예시전자|가상로|010|@|example|Private reading|management/i);
       if (!options.roles) assert.doesNotMatch(value,/친구|가족|엄마|아빠|friend|family/i);
     }
@@ -904,4 +904,73 @@ for (const [label,dream,scene,keys,expected='inserted'] of [
 ]) test('projection '+label,async t=>{
   const override=expected==='no_supported_theme'?{summary:'휴식을 뜻해요.'}:{};
   assert.equal(await isolatedSummary(t,[dream,scene,keys,'변화'],{roles:true,exact:true,override}),expected);
+});
+
+// The user's own result and public Hall must use identical stored text for
+// short, otherwise valid dreams. No fixture is ever written to production.
+for (const fixture of [
+  ['뱀꿈을 꿨어요.','뱀 꿈',['뱀'],'기회'],
+  ['Dream about a spider.','A spider dream',['spider'],'change'],
+  ['큰 금빛 뱀을 만났어요.','커다란 황금빛 뱀을 만났어요.',['뱀','커다란','황금빛','만남'],'풍요'],
+  ['흰 토끼를 봤어요.','하얀 토끼를 보았어요.',['토끼','하얀','관찰'],'희망'],
+  ['거미가 나타났어요.','거미의 등장',['거미','등장'],'변화']
+]) test('realistic Hall projection '+fixture[0],async t=>{
+  assert.equal(await isolatedSummary(t,fixture,{exact:true}),'inserted');
+});
+
+test('short Hall summary survives real comparison code and never invents a scene',async t=>{
+  const {sqlite,env}=hallEnvironment();
+  t.after(()=>sqlite.close());
+  t.mock.method(console,'log',()=>{});
+  t.mock.method(console,'info',()=>{});
+  for(const migration of ['0005_service_readings','0006_service_hall','0007_lottery_sync','0008_hall_retention',
+    '0009_hall_anonymous_publication','0011_hall_story_choices']) {
+    sqlite.exec(readFileSync(new URL('../migrations/'+migration+'.sql',import.meta.url),'utf8'));
+  }
+  Object.assign(env,{HALL_STORY_APPROVAL:'text-v1',HALL_ANONYMOUS_PUBLICATION:'true'});
+  const {cookie}=await browser(env);
+  const {onRequestGet:viewHall}=await import('../functions/api/hall.js');
+  const {syncKorea}=await import('../server/hall.js');
+  const {reconcileChoices}=await import('../server/hall-choices.js');
+  const {hallSummaryView}=await import('../app/hall.js');
+  const {evaluateCard}=await import('../server/hall-card.js');
+  const proposal={public_safety:'safe',public_dream_title:'뱀 꿈',public_dream_keywords:['뱀'],
+    public_dream_summary:'뱀 꿈을 꾸었어요.',public_interpretation_summary:'기회의 가능성을 풀이했어요.'};
+  const reading={...sample,locale:'ko',summary:'기회와 기대감의 의미를 살펴봐요.',interpretation:'',
+    traditional_interpretation:'',psychological_interpretation:''};
+  for (const dream of ['뱀이 없었어요.','만약 뱀 꿈을 꾼다면','병원에서 뱀을 봤어요.','뱀과 호랑이가 나타났어요.']) {
+    assert.equal(evaluateCard(dream,reading,proposal).card,null);
+  }
+  assert.equal(evaluateCard('뱀꿈을 꿨어요.',reading,{...proposal,public_safety:'withhold'}).card,null);
+  assert.equal(evaluateCard('뱀꿈을 꿨어요.',reading,{...proposal,public_dream_keywords:['뱀','산길'],public_dream_summary:'산길에서 뱀을 만났어요.'}).card,null);
+  const issued=await dreamResponse(context({request_type:'initial',locale:'ko',dream_text:'뱀꿈을 꿨어요.',game:'lotto645',story_notice:'text-v1'},host,env,cookie),
+    async()=>Response.json(envelope({...reading,...proposal})));
+  assert.equal(issued.status,200);
+  const {report,hallSummary}=await issued.json();
+  assert.equal(hallSummary.status,'saved');
+  assert.deepEqual(hallSummary.summary.keywords,['뱀']);
+  assert.doesNotMatch(hallSummary.summary.content,/만나|산길|등장|관찰/);
+  const row=sqlite.prepare('SELECT round,cutoff FROM hall_entries').get();
+  const stored=sqlite.prepare('SELECT summary_ko,summary_en,published FROM hall_story_choices').get();
+  assert.equal(stored.published,null);
+  assert.deepEqual(JSON.parse(stored.summary_ko),hallSummary.summary);
+  const view=lang=>viewHall({env,request:new Request(host+'/api/hall?game=lotto645&lang='+lang)}).then(r=>r.json());
+  assert.equal((await view('ko')).records.length,0);
+  const numbers=report.lucky_numbers.main_numbers;
+  const unused=Array.from({length:45},(_,i)=>i+1).filter(n=>!numbers.includes(n));
+  // Isolated artificial official-feed fixture: exactly three matched numbers.
+  const winning=[...numbers.slice(0,3),...unused.slice(0,3)].sort((a,b)=>a-b);
+  const official={ltEpsd:row.round,ltRflYmd:row.cutoff.slice(0,10).replaceAll('-',''),bnsWnNo:unused[3],
+    ...Object.fromEntries(winning.map((n,i)=>['tm'+(i+1)+'WnNo',n]))};
+  await syncKorea(env.HALL_DB,new Date(Date.now()+8*86400000),async()=>Response.json({data:{list:[official]}}));
+  for(const lang of ['ko','en']){
+    const page=await view(lang);
+    assert.equal(page.records[0].tier,5);
+    assert.deepEqual(page.records[0].summary,JSON.parse(stored['summary_'+lang]));
+    const rendered=hallSummaryView(page.records[0].summary,{copy:k=>k,esc:s=>String(s)});
+    for(const field of ['title','content','interpretation'])assert.ok(rendered.includes(page.records[0].summary[field]));
+  }
+  await reconcileChoices(env);
+  assert.ok(sqlite.prepare('SELECT published FROM hall_story_choices').get().published);
+  assert.deepEqual((await view('ko')).records[0].summary,hallSummary.summary);
 });
