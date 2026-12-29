@@ -1,6 +1,6 @@
 import {autoLink} from '../../server/push.js';
 import {siteOrigin} from '../../app/site.js';
-import {choicesEnabled} from '../../server/hall-choices.js';
+import {choicesEnabled,readStoredSummary} from '../../server/hall-choices.js';
 import {cardInstructions,evaluateCard} from '../../server/hall-card.js';
 import {cardReportSchema,instructions, parseReport, reportSchema} from '../../server/dream/report.js';
 import {freeNumbersConfigured,freeReadingReceipt,koreaTarget,ownedReceipt,recordEntry,recordOtherGame,savedReveal,signHall} from '../../server/hall.js';
@@ -199,13 +199,26 @@ export async function dreamResponse({request,env,waitUntil},fetcher=fetch,turnst
       return json({error:'unavailable'},503);
     }
     if (choice && issued.reused) diagnose('reused','existing_issuance');
+    // This is the owner's own response. Only return a preview after reading
+    // the exact stored, privacy-validated bilingual card back from D1.
+    let hallSummary;
+    if (!blocked) {
+      try {
+        const summary=await readStoredSummary(db,issued.hall.id,requestedGame,report.locale);
+        hallSummary=summary ? {status:'saved',summary} : {status:choice?'unavailable':'withheld'};
+        if (choice) diagnose(summary?'verified':'not_stored',summary?'readback_verified':'readback_missing');
+      } catch {
+        hallSummary={status:'unavailable'};
+        diagnose('failed','readback_failed');
+      }
+    }
     if (!pickle && waitUntil && issued.hall?.receipt) {
       try { waitUntil(autoLink(env,request,session,issued.hall.receipt).catch(()=>{})); }
       catch { /* Push scheduling must never invalidate an issued reading. */ }
     }
     completed=true;
     countReading=new URL(request.url).origin===siteOrigin;
-    return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record});
+    return json({report:{...report,lucky_numbers:issued.lucky},hall:issued.hall,record:issued.record,...(hallSummary?{hallSummary}:{})});
   } catch {
     return json({error:'unavailable'},503);
   } finally {

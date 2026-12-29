@@ -37,8 +37,8 @@ export function selectReading(record) {
 
 export function saveReading(session) {
   if (!session || (session.source==='live' && session.report.status!=='ok')) return;
-  const {createdAt,input,result,report,source,game,entry,round,luckyError}=session;
-  const record={createdAt,input,result,report,source,game,entry,round,luckyError,
+  const {createdAt,input,result,report,source,game,entry,round,luckyError,hallSummary}=session;
+  const record={createdAt,input,result,report,source,game,entry,round,luckyError,hallSummary,
     revealedCount:entry ? entry.numbers.length+Number(entry.special!=null) : 0};
   const saved=write('localStorage',[record,...recent().filter(item=>item.createdAt!==createdAt)].slice(0,10));
   if (saved) selectReading(record);

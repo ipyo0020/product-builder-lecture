@@ -17,6 +17,22 @@ export async function stageChoice(db,id,game,receipt,card) {
       JSON.stringify(ko),JSON.stringify(en),now,now+14*day,id,game);
 }
 
+// Read back the exact committed candidate for this signed reading. Never use
+// the in-memory proposal as proof of persistence or return private evidence.
+export async function readStoredSummary(db,receiptId,game,language) {
+  if (!['ko','en'].includes(language)) return null;
+  const row=await db.prepare(`SELECT evidence,summary_ko,summary_en FROM hall_story_choices
+    WHERE owner_key=? AND game=? AND notice='text-v1' AND expires>?`)
+    .bind(await ownerKey(receiptId),game,Date.now()).first();
+  if (!row) return null;
+  try {
+    const code=JSON.parse(row.evidence);
+    const ko=renderSummary(code,'ko'),en=renderSummary(code,'en');
+    if (!ko || !en || row.summary_ko!==JSON.stringify(ko) || row.summary_en!==JSON.stringify(en)) return null;
+    return language==='ko'?ko:en;
+  } catch { return null; }
+}
+
 const matched=`((c.game='lotto645' AND EXISTS(SELECT 1 FROM hall_matches m WHERE m.entry_id=c.entry_id AND m.tier>0))
   OR EXISTS(SELECT 1 FROM hall_retention_us_outcomes o JOIN service_hall_us_issuances i ON i.id=o.entry_id
     JOIN hall_retention_us_draws d ON d.game=i.game AND d.round=i.round AND d.cutoff=i.cutoff

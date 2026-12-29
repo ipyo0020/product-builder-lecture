@@ -276,7 +276,8 @@ async function testHallTabs(browser,options) {
     const matched=korea?[1,2,3,4,5]:[1,2,3,4];
     const record={round:korea?1254:20261212,tier:3,date:'2026-12-12',matched,
       numbers:[...matched,8],winning:[...matched,6],special:korea?null:7,bonus:7,bonus_matched:!korea};
-    return route.fulfill({json:{game,stats:{matches:1},records:[record],hasPublishedStories:game==='mega'}});
+    if (game==='lotto645') record.summary={title:'Dreaming of a golden snake',keywords:['snake','golden','encounter'],content:'The dream featured a golden snake.',interpretation:'The reading explored opportunity.'};
+    return route.fulfill({json:{game,stats:{matches:1},records:[record],hasPublishedStories:game==='lotto645'}});
   });
   try {
     await page.goto(origin+'/en/#hall');
@@ -284,6 +285,10 @@ async function testHallTabs(browser,options) {
     await page.getByText('lotto645-latest',{exact:false}).waitFor();
     await verifyMatchAura(page.locator('.hall-celebration'));
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
+    const storedCard=page.locator('.hall-cards .hall-dream-card');
+    await storedCard.waitFor();
+    const text=await storedCard.innerText();
+    for (const expected of ['Dreaming of a golden snake','The dream featured a golden snake.','The reading explored opportunity.']) assert.ok(text.includes(expected));
     assert.equal(await page.locator('.hall-empty-story,.hall-fiction-label').count(),0);
     assert.equal(await page.locator('.hall-cards [data-guide],.hall-guide-note').count(),0);
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -341,7 +346,8 @@ async function testTypography(browser,options,language) {
       scenario_interpretations:[],lucky_numbers:{
         status:'complete',game,main_numbers:numbers,special_numbers:game==='lotto645'?[]:[8]
       }
-    },record:{management:'fixture-management-code',round:game==='lotto645'?1250:20261209},hall:{receipt:'test-receipt'}}});
+    },record:{management:'fixture-management-code',round:game==='lotto645'?1250:20261209},hall:{receipt:'test-receipt'},
+      hallSummary:{status:'saved',summary:language==='ko'?{title:'달 꿈',keywords:['달','관찰'],content:'달이 등장했어요.',interpretation:'평온을 상징하는 것으로 풀이했어요.'}:{title:'Dreaming of the moon',keywords:['moon','watching'],content:'The dream featured the moon.',interpretation:'The reading explored calm.'}}}});
   });
   try {
     await page.goto(origin+'/'+language+'/#home');
@@ -444,6 +450,10 @@ async function testTypography(browser,options,language) {
     }
     const lucky=page.locator('.lucky-panel');
     await lucky.waitFor();
+    const summary=page.locator('.result-next .hall-dream-card');
+    await summary.waitFor();
+    assert.ok((await summary.innerText()).includes(language==='ko'?'달이 등장했어요.':'The dream featured the moon.'));
+    assert.match(await page.locator('.hall-summary-status').innerText(),language==='ko'?/저장 확인/:/saved at issuance/i);
     const tiles=lucky.locator('.lotto-numbers li');
     assert.deepEqual(await tiles.allTextContents(),Array(6).fill('?'));
     await page.evaluate(()=>{
