@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cp,mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises';
+import {cp,mkdtemp,readFile,readdir,rm,stat,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -27,16 +27,25 @@ test('generated public pages expose localized metadata, discoverable content and
   const origin='https://mongmongai.com';
   const sitemap=await read('sitemap.xml');
   const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
-  assert.ok(urls.length>300);
+  assert.ok(urls.length>50 && urls.length<300,'Sitemap should contain substantive entry points rather than all supplementary readings');
   assert.equal(new Set(urls).size,urls.length);
   assert.ok(urls.includes(origin+'/'));
   assert.ok(!urls.some(url=>/\/api\//.test(url)));
-  const pages=new Map(await Promise.all(urls.map(async url=>{
-    const parsed=new URL(url);
+  // Keep the old full-catalog quality/link checks for every published page,
+  // including supplementary noindex content. Test inclusion in the sitemap separately.
+  const publicFiles=(await readdir(join(cwd,'dist'),{recursive:true})).filter(path=>path==='index.html' || /^(ko|en)\/.*index\.html$/.test(path));
+  const pages=new Map(await Promise.all(publicFiles.map(async file=>{
+    const parsed=new URL('/'+file.replace(/index\.html$/,''),origin);
     assert.equal(parsed.origin,origin);
     assert.equal(parsed.search+parsed.hash,'');
-    return [url,await read(decodeURIComponent(parsed.pathname).slice(1)+'index.html')];
+    return [parsed.href,await read(file)];
   })));
+  assert.ok(urls.every(url=>pages.has(url)));
+  assert.ok(pages.size>300);
+  assert.ok(urls.includes(origin+'/ko/guide/') && urls.includes(origin+'/en/guide/'));
+  const supplementary=origin+'/ko/dictionary/'+encodeURIComponent('편의점-영수증')+'/';
+  assert.ok(pages.has(supplementary) && !urls.includes(supplementary));
+  assert.ok(urls.includes(origin+'/ko/dictionary/snake/'));
   const titles=new Set();
   let dictionaryPages=0;
   for(const [url,html] of pages){
@@ -44,7 +53,8 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.equal(html.split('</head>')[0].split(adsenseTag).length-1,1,url);
     assert.doesNotMatch(html,/adsbygoogle\.js/);
     assert.match(html,/<meta name="description" content="[^"]+"/);
-    assert.doesNotMatch(html,/<meta name="robots" content="noindex"/);
+    assert.equal(/<meta name="robots" content="noindex"/.test(html),!urls.includes(url),url);
+    if(!urls.includes(url))assert.ok(url.startsWith(origin+'/ko/dictionary/'),url);
     const visible=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
     assert.equal([...visible.matchAll(/<h1\b/g)].length,1,url);
     const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
@@ -169,7 +179,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.ok(home.includes(`href="/${language}/dictionary/"`));
     assert.match(hub,/<nav class="page-breadcrumbs"/);
     const prefix=origin+'/'+language+'/dictionary/';
-    for(const url of urls.filter(url=>url.startsWith(prefix)&&url!==prefix)){
+    for(const url of [...pages.keys()].filter(url=>url.startsWith(prefix)&&url!==prefix)){
       assert.ok(hub.includes(`href="${new URL(url).pathname}"`),'Unlinked article: '+url);
     }
     const article=await read(language+'/dictionary/dog/index.html');

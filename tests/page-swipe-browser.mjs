@@ -263,8 +263,13 @@ async function testHallTabs(browser,options) {
   const page=await browser.newPage(options);
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/') ? route.continue() : route.abort());
   await page.route('**/api/context',route=>route.fulfill({json:{liveLottery:true}}));
-  await page.route('**/api/lottery?*',route=>{
+  let finishFirstDraw, firstDrawPending;
+  const firstDrawGate=new Promise(resolve=>{finishFirstDraw=resolve;});
+  const firstDrawRequested=new Promise(resolve=>{firstDrawPending=resolve;});
+  let firstDraw=true;
+  await page.route('**/api/lottery?*',async route=>{
     const game=new URL(route.request().url()).searchParams.get('game');
+    if(firstDraw){firstDraw=false;firstDrawPending();await firstDrawGate;}
     return route.fulfill({json:{kind:'official',status:'ok',updatedAt:'2026-12-05T13:00:00Z',draws:[
       {id:game+'-latest',date:'2026-12-05',numbers:[1,2,3,4,5]},
       {id:game+'-older',date:'2026-11-28',numbers:[8,9,10,11,12]}
@@ -282,6 +287,11 @@ async function testHallTabs(browser,options) {
   try {
     await page.goto(origin+'/en/#hall');
     await page.locator('#hall-tab-lotto645[aria-selected="true"]').waitFor();
+    await firstDrawRequested;
+    assert.equal(await page.locator('#global-lottery .lotto-numbers').count(),0,
+      'Do not show archived draw numbers during the initial live request');
+    await page.locator('#global-lottery [role="status"]').waitFor();
+    finishFirstDraw();
     await page.getByText('lotto645-latest',{exact:false}).waitFor();
     await verifyMatchAura(page.locator('.hall-celebration'));
     await verifyMatchAura(page.locator('.hall-cards .hall-card'));
@@ -317,7 +327,7 @@ async function testHallTabs(browser,options) {
     const nav=await page.locator('.navigation-primary').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
     if (options.isMobile) {assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.height)<=1);}
     else assert.notEqual(nav.position,'fixed');
-  } finally {await page.close();}
+  } finally {finishFirstDraw();await page.close();}
 }
 
 async function testTypography(browser,options,language) {
@@ -649,6 +659,17 @@ async function testReadings(browser){
       await page.screenshot({path:resolve(process.env.BROWSER_EVIDENCE_DIR,`${browser.browserType().name()}-${language}-${width}-home.png`),fullPage:true});
     }
     await page.locator('.home-reading-guide').waitFor();
+    await page.locator('.home-reading-guide a[href="/'+language+'/guide/"]').click();
+    await page.locator('#worksheet-copy').waitFor();
+    assert.equal(await page.locator('.worksheet-step textarea').count(),4);
+    const count=await page.evaluate(()=>localStorage.length);
+    await page.locator('#dream-note-0').fill('Private dream memo - test only');
+    assert.equal(await page.locator('.worksheet-print-note').first().textContent(),'Private dream memo - test only');
+    assert.equal(await page.evaluate(()=>localStorage.length),count);
+    assert.equal(await page.locator('meta[name="robots"][content="noindex"]').count(),0);
+    assert.equal(await page.locator('script[src*="analytics"],#optional-analytics,.display-ad').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.goto(origin+'/'+language+'/#home');
     if (language==='ko') {
       await page.locator('.home-lab header a').click();
       await page.locator('.lab-grid a').first().click();
@@ -728,6 +749,15 @@ async function testAnalyticsConsent(browser) {
 
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
+  const sitemap=await readFile(resolve(dist,'sitemap.xml'),'utf8');
+  assert.ok(sitemap.includes('/ko/guide/') && sitemap.includes('/en/guide/'));
+  const core=await readFile(resolve(dist,'ko/dictionary/snake/index.html'),'utf8');
+  const draft=await readFile(resolve(dist,'ko/dictionary/편의점-영수증/index.html'),'utf8');
+  assert.doesNotMatch(core,/<meta name="robots" content="noindex">/);
+  assert.match(draft,/<meta name="robots" content="noindex">/);
+  assert.ok(sitemap.includes('/ko/dictionary/snake/'));
+  assert.ok(!sitemap.includes(encodeURIComponent('편의점-영수증')));
+  console.log('Search publishing scope verified: primary, supplementary and bilingual worksheet.');
   for(const browser of browsers)await testReadings(browser);
   await testAnalyticsConsent(browsers[0]);
   await testRelease(browsers[0],devices['Pixel 7']);

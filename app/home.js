@@ -40,6 +40,7 @@ export function popularReadings(language) {
   <section class="panel home-reading-guide">
     <h2>${korean?'꿈을 기억하는 세 가지 단서':'Three details to record about a dream'}</h2>
     <p>${korean?'가장 선명했던 장소나 상징, 꿈에서 한 행동, 깬 뒤 남은 감정을 각각 짧게 적어 보세요. 뱀을 보고 놀란 꿈과 가까이서 편안하게 지켜본 꿈은 같은 상징이어도 다른 풀이를 살펴볼 수 있어요.':'Write down the place or symbol you remember, what you did, and how you felt on waking. A frightening encounter with a snake and calmly watching one can lead to different readings.'}</p>
+    <p><a href="/${language}/guide/">${korean?'꿈 기록 워크시트 열기 →':'Open the dream journal worksheet →'}</a></p>
     <p>${korean?'꿈 사전은 민속 기록과 현대의 가능한 해석을 함께 소개하는 AI 활용 참고 자료예요.':'The dictionary is an AI-assisted reference combining documented folklore with possible modern interpretations.'} <a href="/${language}/about/">${korean?'해몽 기준 및 서비스 소개':'How our dream readings work'}</a></p>
   </section>`;
 }

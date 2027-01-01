@@ -72,7 +72,13 @@ node scripts/build-word-index.mjs urimalsaem.txt wiktionary.txt animals.txt
 2. **네이버 서치어드바이저** — `https://mongmongai.com`을 사이트로 등록합니다. 운영 빌드에는 네이버에서 발급한 소유 확인 메타태그가 루트와 한국어·영어 홈페이지의 `<head>`에 포함됩니다. 인증값을 갱신할 때는 `scripts/build.mjs`의 `naverMeta`를 수정해 다시 배포합니다. 배포 후 소유 확인을 완료하고 **요청 → 사이트맵 제출**에 `https://mongmongai.com/sitemap.xml`을 등록합니다. `robots.txt`의 접근 허용과 Yeti 수집 결과도 확인합니다. [네이버 SEO 가이드](https://searchadvisor.naver.com/guide/seo-basic-intro)
 3. **배포 후 확인** — 루트와 주요 사전 문서는 HTTPS 200으로, 존재하지 않는 일반 페이지는 404로 응답하는지 확인합니다. Preview는 검색 색인 대상에서 제외합니다. 공식 주소가 공개되면 PageSpeed Insights의 모바일 결과와 Search Console의 실제 사용자 지표를 확인합니다. [Cloudflare Pages 페이지 제공 규칙](https://developers.cloudflare.com/pages/configuration/serving-pages/)
 
-사전은 주제별 참고 콘텐츠입니다. 최신글 발행 날짜가 관리되는 별도 피드를 만들기 전에는 RSS를 제출하지 않습니다. 문의 페이지에는 아직 실제 문의처가 없어 방문 링크를 유지하고 사이트맵과 색인에서는 제외합니다.
+사전은 주제별 참고 콘텐츠입니다. 최신글 발행 날짜가 관리되는 별도 피드를 만들기 전에는 RSS를 제출하지 않습니다. 문의 페이지는 실제 지원 이메일을 안내합니다.
+
+### 사전 공개·검색 및 광고 검토 기준
+
+- 대표 원고(개별 상세 편집을 진행한 원고, 주요 상징 및 제한된 영어 사전)는 검색 가능한 상태로 유지합니다. 대량 추가된 한국어 참고 원고는 개별 검토와 보완을 진행할 때까지 `noindex`로 제공하고 사이트맵에서는 제외합니다. 원문과 기존 URL은 보존하며 사전과 검색에서 그대로 열 수 있습니다. 이는 검색 품질 관리이며 AdSense 승인 또는 사람의 편집 검토를 대체하지 않습니다.
+- 광고 허용 목록 `editorial/ad-reviewed.json`은 실제 운영자의 수동 검토를 마친 원고만 업데이트합니다. 승인 상태·동의 설정·광고 위치 조건은 별도로 유지합니다.
+- 한·영 `/guide/` 꿈 기록 워크시트는 AI 호출 없이 사용하며, 입력 내용은 서버/저장소/분석에 보내지 않습니다.
 
 ## SNS 공유 설정 및 검증
 

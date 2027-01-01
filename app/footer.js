@@ -25,6 +25,7 @@ export function siteFooter(language, {interactive=false, languages=true, develop
         <ul>
           <li><a href="#home">${t('몽몽이 꿈 해몽','Dream readings with Mongmong')}</a></li>
           <li><a href="/${code}/dictionary/">${locale.dictionary}</a></li>
+          <li><a href="/${code}/guide/">${t('꿈 기록 워크시트','Dream journal worksheet')}</a></li>
           <li data-footer-install><a href="#app-install">${t('홈 화면에 설치','Install on your home screen')}</a></li>
           ${development?'<li><a href="#admin">'+locale.admin+'</a></li>':''}
         </ul>
