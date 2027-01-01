@@ -649,6 +649,17 @@ async function testReadings(browser){
       await page.screenshot({path:resolve(process.env.BROWSER_EVIDENCE_DIR,`${browser.browserType().name()}-${language}-${width}-home.png`),fullPage:true});
     }
     await page.locator('.home-reading-guide').waitFor();
+    await page.locator('.home-reading-guide a[href="/'+language+'/guide/"]').click();
+    await page.locator('#worksheet-copy').waitFor();
+    assert.equal(await page.locator('.worksheet-step textarea').count(),4);
+    const count=await page.evaluate(()=>localStorage.length);
+    await page.locator('#dream-note-0').fill('Private dream memo - test only');
+    assert.equal(await page.locator('.worksheet-print-note').first().textContent(),'Private dream memo - test only');
+    assert.equal(await page.evaluate(()=>localStorage.length),count);
+    assert.equal(await page.locator('meta[name="robots"][content="noindex"]').count(),0);
+    assert.equal(await page.locator('script[src*="analytics"],#optional-analytics,.display-ad').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.goto(origin+'/'+language+'/#home');
     if (language==='ko') {
       await page.locator('.home-lab header a').click();
       await page.locator('.lab-grid a').first().click();
@@ -728,6 +739,15 @@ async function testAnalyticsConsent(browser) {
 
 try {
   browsers.push(await chromium.launch(),await webkit.launch());
+  const sitemap=await readFile(resolve(dist,'sitemap.xml'),'utf8');
+  assert.ok(sitemap.includes('/ko/guide/') && sitemap.includes('/en/guide/'));
+  const core=await readFile(resolve(dist,'ko/dictionary/snake/index.html'),'utf8');
+  const draft=await readFile(resolve(dist,'ko/dictionary/편의점-영수증/index.html'),'utf8');
+  assert.doesNotMatch(core,/<meta name="robots" content="noindex">/);
+  assert.match(draft,/<meta name="robots" content="noindex">/);
+  assert.ok(sitemap.includes('/ko/dictionary/snake/'));
+  assert.ok(!sitemap.includes(encodeURIComponent('편의점-영수증')));
+  console.log('Search publishing scope verified: primary, supplementary and bilingual worksheet.');
   for(const browser of browsers)await testReadings(browser);
   await testAnalyticsConsent(browsers[0]);
   await testRelease(browsers[0],devices['Pixel 7']);
