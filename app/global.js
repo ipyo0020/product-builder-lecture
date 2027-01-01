@@ -112,6 +112,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   const shareLucky=session=>(session?.source==='live' || previewLucky(session)) && state.active===session && session.entry
     ? {game:session.game,numbers:[...session.entry.numbers],special:session.entry.special} : undefined;
   let turnstileSiteKey;
+  let contextSettled=false;
   const button = (label, action, data='') => `<button type="button" class="secondary" data-global="${action}" ${data}>${copy(label)}</button>`;
   const enabled = id => Object.hasOwn(games,id) && settings.enabledGames[id];
   const options = (selected, placeholder='select') => `<option value="">${copy(placeholder)}</option>`+
@@ -138,6 +139,7 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   if (!enabled(notificationGame) && enabled(manual)) filters.game=manual;
 
   context().then(info => {
+    contextSettled=true;
     void push.refresh();
     country = info.country;
     turnstileSiteKey=info.turnstileSiteKey;
@@ -213,6 +215,13 @@ export function installGlobal({getLanguage, changeLanguage, root, renderChrome, 
   function lotteryBody() {
     const game = games[lotteryId];
     const view = draws.get(lotteryId);
+    // Do not flash a bundled archival draw while current official data is being requested.
+    // A last-verified draw is useful only after the current request settles.
+    if (!contextSettled || (live && (!view || view.status==='loading'))) {
+      const pendingNext=game && scheduledDraw(game);
+      return (pendingNext ? `<p>${copy('next')} · <time>${pendingNext.date} ${pendingNext.time}</time> (${pendingNext.zone})</p>` : '')+
+        `<p role="status" aria-live="polite">${copy('loading')}</p>`;
+    }
     const archived = lotterySnapshots[lotteryId];
     const confirmed = hallCache.get(hallKey())?.latest;
     const confirmedDraw = confirmed?.game===lotteryId ? {
