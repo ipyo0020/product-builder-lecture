@@ -88,3 +88,25 @@ main > .share-block {
 .editorial-note { color:#c7c4da; border-top:1px solid #393854; padding-top:1rem; }
 .editorial-links { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin-block:1rem; }
 .editorial-links a { display:inline-flex; align-items:center; min-height:44px; }
+
+/* Public reading navigation and private, printable worksheet. */
+.reading-nav { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin-bottom:1.25rem; padding-bottom:.85rem; border-bottom:1px solid #373151; }
+.reading-nav a { font-size:.92rem; padding:.2rem 0; }
+.supplementary-dictionary { margin-top:.75rem; }
+.supplementary-dictionary summary { cursor:pointer; color:#c8b6ff; }
+.supplementary-dictionary p { color:#d6d4e8; font-size:.92rem; }
+.worksheet-step { margin:1.5rem 0; }
+.worksheet-step h2 { font-size:1.18rem; margin:0; color:#ecd29d; }
+.worksheet-example { color:#bfb5d8; font-size:.92rem; }
+.worksheet-step textarea { display:block; box-sizing:border-box; width:100%; min-height:5.5rem; resize:vertical; padding:.8rem; border:1px solid #6b608b; border-radius:.6rem; color:inherit; background:#101225; font:inherit; }
+.dream-worksheet button { padding:.65rem 1rem; margin:.3rem .4rem .3rem 0; border:1px solid #c8b6ff; border-radius:.65rem; background:#c8b6ff; color:#170c32; font:inherit; font-weight:600; cursor:pointer; }
+.worksheet-print-note { display:none; }
+@media print {
+  :root,body { background:white; color:#111; color-scheme:light; }
+  main { width:100%; padding:0; }
+  .dream-worksheet { padding:0; border:0; background:white; }
+  .dream-worksheet h2, .worksheet-example { color:#333; }
+  .reading-nav,.page-breadcrumbs,.editorial-links,.dream-worksheet button,.dream-worksheet textarea:has(+ .worksheet-print-note),#worksheet-status { display:none!important; }
+  .worksheet-print-note { display:block; white-space:pre-wrap; overflow-wrap:anywhere; min-height:3rem; border-bottom:1px solid #999; }
+  .worksheet-step { break-inside:avoid; }
+}
