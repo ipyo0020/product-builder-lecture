@@ -20,6 +20,7 @@ import {symbolSlug} from '../app/dictionary-links.js';
 import {siteFooter} from '../app/footer.js';
 import {shareControls} from '../app/share.js';
 import {homeStats} from '../app/service-stats.js';
+import {dreamGuide} from '../app/dream-guide.js';
 const languages={ko,en};
 const dictionaries={ko:symbols,en:englishSymbols};
 const localLivePreview=process.argv.includes('--live-preview');
@@ -125,6 +126,12 @@ const entryMaps=Object.fromEntries(Object.entries(dictionaries).map(([code,items
   [code,new Map(items.map(item=>[symbolSlug(item),item]))]));
 const articleSlugs=Object.fromEntries(Object.entries(entryMaps).map(([code,entries])=>
   [code,new Set([...Object.keys(articles),...entries.keys()])]));
+// Supplementary generated readings remain usable, but are not promoted as search
+// landing pages until individually developed or reviewed. This is independent of ad approval.
+const editorialCore=(code,slug)=>code==='en' || articleSlugs.en.has(slug) || Object.hasOwn(articles,slug) ||
+  Object.hasOwn(featured,slug) || Boolean(dictionaryEdits[slug]?.[code]) ||
+  Boolean(interpretations[slug]?.[code]) || Boolean(symbolGuides[slug]?.[code]) ||
+  reviewedForAds.has('/'+code+'/dictionary/'+slug+'/');
 for(const path of reviewedForAds){
   const match=typeof path==='string' && path.match(/^\/(ko|en)\/dictionary\/([^/]+)\/$/);
   if(!match || !articleSlugs[match[1]].has(match[2]))throw Error('Unknown reviewed dictionary path: '+path);
@@ -141,7 +148,7 @@ ${code==='ko'?'<link rel="preconnect" href="https://hangeul.pstatic.net" crossor
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
 <link rel="stylesheet" href="/app/typography.css">`;
 
-const head=(code,path,title,description,{translated=true,root=false}={})=>{
+const head=(code,path,title,description,{translated=true,root=false,draft=false}={})=>{
   const url=officialUrl(root?'/':`/${code}/${path}`);
   const locale=code==='ko'?'ko_KR':'en_US';
   const otherLocale=code==='ko'?'en_US':'ko_KR';
@@ -150,7 +157,7 @@ const head=(code,path,title,description,{translated=true,root=false}={})=>{
   const previewImage=officialUrl('/pwa/social-preview.png');
   return `<title>${escape(title)}</title>
 <meta name="description" content="${escape(description)}">
-${noindex?'<meta name="robots" content="noindex">':''}
+${noindex || draft?'<meta name="robots" content="noindex">':''}
 ${adsenseMeta}
 ${fontLinks(code)}
 <link rel="canonical" href="${url}">
@@ -327,8 +334,22 @@ for(const [code,locale] of Object.entries(languages)){
     categories.get(category).push(slug);
   }
   const categoryLabel=category=>category?(code==='ko'?category:categoryNames[category]??category):t('기타 상징','Other symbols');
-  const groupedLinks=[...categories].map(([category,slugs])=>`<section class="dictionary-category"><h2>${escape(categoryLabel(category))}</h2><ul class="dictionary-links">${slugs.map(articleLink).join('')}</ul></section>`).join('\n');
-  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}${optionalAnalytics}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p><section><h2>${t('사전의 해석 기준','How to read the dictionary')}</h2><p>${t('출처를 확인한 전통 해몽은 한국 민속의 사례로 소개합니다. 심리적 관점과 상황별 질문은 꿈의 감정과 일상 경험을 비교하는 데 쓰세요. 꿈으로 미래나 건강 상태를 판단할 수 없어요.','Sourced traditional readings describe examples from Korean folklore. Use psychological perspectives and scenario questions to compare dream emotions with waking experiences. Dreams cannot establish future events or health conditions.')}</p><ul><li>${sourceLink('folklore',code)}</li><li>${sourceLink('research',code)}</li></ul><p><a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a></p></section>${code==='ko'?labLink:''}${groupedLinks}${editorialLinks}</main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
+  const groupedLinks=[...categories].map(([category,slugs])=>{
+    const primary=slugs.filter(slug=>editorialCore(code,slug));
+    const extra=slugs.filter(slug=>!editorialCore(code,slug));
+    return `<section class="dictionary-category"><h2>${escape(categoryLabel(category))}</h2>
+      ${primary.length?`<ul class="dictionary-links">${primary.map(articleLink).join('')}</ul>`:''}
+      ${extra.length?`<details class="supplementary-dictionary"><summary>${t('추가 참고 상징','More reference symbols')} (${extra.length})</summary><p>${t('개별 검토와 보완을 진행 중인 참고 풀이입니다.','Additional reference readings awaiting individual review and further development.')}</p><ul class="dictionary-links">${extra.map(articleLink).join('')}</ul></details>`:''}</section>`;
+  }).join('\n');
+  const guide=dreamGuide(code);
+  const guideLink=`<a class="lab-link" href="/${code}/guide/">${t('꿈 기록 워크시트','Dream journal worksheet')} →</a>`;
+  const staticNav=`<nav class="reading-nav" aria-label="${t('몽몽이 주요 콘텐츠','Mongmong main content')}"><a href="/${code}/">${t('몽몽이 홈','Mongmong home')}</a><a href="${hubPath}">${escape(locale.dictionary)}</a><a href="/${code}/guide/">${t('꿈 기록 워크시트','Dream journal worksheet')}</a><a href="/${code}/about/">${t('서비스 소개','About')}</a></nav>`;
+  const guidePath='guide/';
+  const guideTrail=[['MONGMONG AI',`/${code}/`],[t('꿈 기록 워크시트','Dream journal worksheet'),`/${code}/guide/`]];
+  await mkdir(`${output}/${code}/guide`,{recursive:true});
+  await writeFile(`${output}/${code}/guide/index.html`,versionAssets(`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,guidePath,guide.title,guide.description)}${breadcrumbData(guideTrail)}<link rel="stylesheet" href="/app/article.css"></head><body><main>${staticNav}${breadcrumbs(guideTrail,navLabel)}${guide.html}<p><a lang="${other}" hreflang="${other}" href="/${other}/guide/">${other==='ko'?'한국어':'English'}</a></p>${editorialLinks}</main>${guide.script}</body></html>`));
+  urls.push(`/${code}/guide/`);
+  await writeFile(`${output}${hubPath}index.html`,`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,'dictionary/',hubTitle,hubDescription)}${breadcrumbData(hubTrail)}${optionalAnalytics}<link rel="stylesheet" href="/app/article.css"></head><body><main class="dictionary-hub">${staticNav}${breadcrumbs(hubTrail,navLabel)}<h1>${escape(locale.dictionary)}</h1><p>${escape(hubDescription)}</p><p><a class="article-cta" href="/${code}/#dictionary">${searchLink}</a></p><p><a lang="${other}" hreflang="${other}" href="/${other}/dictionary/">${other==='ko'?'한국어':'English'}</a></p><section><h2>${t('사전의 해석 기준','How to read the dictionary')}</h2><p>${t('출처를 확인한 전통 해몽은 한국 민속의 사례로 소개합니다. 심리적 관점과 상황별 질문은 꿈의 감정과 일상 경험을 비교하는 데 쓰세요. 꿈으로 미래나 건강 상태를 판단할 수 없어요.','Sourced traditional readings describe examples from Korean folklore. Use psychological perspectives and scenario questions to compare dream emotions with waking experiences. Dreams cannot establish future events or health conditions.')}</p><ul><li>${sourceLink('folklore',code)}</li><li>${sourceLink('research',code)}</li></ul><p><a href="/${code}/faq/">${t('자주 묻는 질문','Frequently asked questions')}</a></p></section>${guideLink}${code==='ko'?labLink:''}${groupedLinks}${editorialLinks}</main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
   urls.push(hubPath);
 
   for(const slug of articleSlugs[code]){
@@ -359,15 +380,17 @@ for(const [code,locale] of Object.entries(languages)){
     const approvedArticle=reviewedForAds.has('/'+code+'/'+path);
     const editorialNotice=t('AI를 활용해 작성한 꿈 해몽 참고 자료입니다. 개인의 꿈과 경험을 바탕으로 읽어 주세요.','This dream reference was prepared with AI assistance. Read the interpretations in the context of your own experiences.');
     const reviewNotice=approvedArticle?t('운영자 검토 완료','Reviewed by the site operator'):t('운영자 검토 전','Awaiting site operator review');
-    const detailHead=head(code,path,title,description,{translated});
+    const indexable=editorialCore(code,slug);
+    const detailHead=head(code,path,title,description,{translated,draft:!indexable});
     const page=`<!doctype html><html lang="${code}"${preview?' data-preview':''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${detailHead}${breadcrumbData(trail)}${kakaoMeta}
 <link rel="stylesheet" href="/app/article.css">
 <link rel="stylesheet" href="/app/share.css">
 ${optionalAnalytics}</head>
-<body><main>${breadcrumbs(trail,navLabel)}
+<body><main>${staticNav}${breadcrumbs(trail,navLabel)}
 <article class="symbol-article"><header><span aria-hidden="true">${escape(item?.mark??'☾')}</span>${category?`<p>${escape(category)}</p>`:''}<h1>${escape(title)}</h1></header>
 ${editedBody}<p class="editorial-note"><small>${editorialNotice} · ${reviewNotice}</small></p><a class="article-cta" href="/${code}/#home">${reading}</a></article>
 ${relatedLinks}
+${guideLink}
 ${code==='ko'?labLink:''}
 ${code==='ko' && review && approvedArticle && !displayApproved ? coupangBanner() : ''}
 ${displayAd(code,path)}
@@ -383,8 +406,9 @@ analytics();
 </script></body></html>`;
     await mkdir(`${output}/${code}/${path}`,{recursive:true});
     await writeFile(`${output}/${code}/${path}index.html`,page);
-    urls.push(`/${code}/${path}`);
+    if(indexable) urls.push(`/${code}/${path}`);
   }
+  console.log(`${code}: ${[...articleSlugs[code]].filter(slug=>editorialCore(code,slug)).length} primary dictionary pages; ${[...articleSlugs[code]].filter(slug=>!editorialCore(code,slug)).length} supplementary noindex pages`);
 }
 function hallGuideSection(code){
   const ko=code==='ko';
@@ -431,7 +455,7 @@ async function writeLab(post) {
     ${head('ko',path,title+' | 몽몽이',description,{translated:false})}${breadcrumbData(trail)}${optionalAnalytics}
     <link rel="stylesheet" href="/app/article.css"></head><body><main class="lab">
     ${breadcrumbs(trail,'현재 위치')}${content}<div class="lab-grid">${links}</div>
-    <a class="lab-link" href="/ko/dictionary/">꿈 해몽 사전 →</a> · <a href="/ko/contact/">문의 및 정정 요청</a>
+    <a class="lab-link" href="/ko/guide/">꿈 기록 워크시트 →</a> · <a href="/ko/dictionary/">꿈 해몽 사전 →</a> · <a href="/ko/contact/">문의 및 정정 요청</a>
     </main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
   urls.push('/ko/'+path);
 }
