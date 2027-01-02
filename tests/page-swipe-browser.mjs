@@ -679,11 +679,40 @@ async function testReadings(browser){
       await page.locator('#saju-date').fill('20240210');
       await page.locator('#saju-time').fill('09:00');
       await page.locator('input[name="direction"][value="male"]').check();
+      // Observe the actual on-screen transition before submission. Playwright's
+      // click can resolve after navigation on slower CI machines, so polling
+      // for a two-second loader after click is inherently racy.
+      await page.evaluate(()=>{
+        const loader=document.getElementById('saju-loader');
+        const key='__saju-test-intro-evidence';
+        sessionStorage.removeItem(key);
+        let seenAt=null, evidence=null;
+        const observer=new MutationObserver(()=>{
+          if(seenAt!==null || loader.hidden)return;
+          const box=loader.getBoundingClientRect();
+          const visible=box.width>0&&box.height>0&&getComputedStyle(loader).display!=='none';
+          if(!visible)return;
+          seenAt=performance.now();
+          evidence={visible,text:loader.textContent,formHidden:document.getElementById('saju-form').getClientRects().length===0};
+        });
+        observer.observe(loader,{attributes:true,attributeFilter:['hidden']});
+        window.addEventListener('pagehide',()=>{
+          if(evidence)sessionStorage.setItem(key,JSON.stringify({...evidence,elapsed:performance.now()-seenAt}));
+          observer.disconnect();
+        },{once:true});
+      });
       await page.locator('#saju-form button[type="submit"]').click();
-      await page.locator('#saju-loader').waitFor();
-      assert.equal(await page.locator('#saju-form').isVisible(),false);
-      assert.match(await page.locator('#saju-loader').textContent(),/몽몽이가 사주를 살펴보고 있어요/);
       await page.locator('.saju-chart').waitFor();
+      const introEvidence=await page.evaluate(()=>{
+        const key='__saju-test-intro-evidence';
+        const evidence=JSON.parse(sessionStorage.getItem(key)??'null');
+        sessionStorage.removeItem(key);
+        return evidence;
+      });
+      assert.ok(introEvidence?.visible,'Mascot loader must visibly render before results');
+      assert.equal(introEvidence.formHidden,true);
+      assert.match(introEvidence.text,/몽몽이가 사주를 살펴보고 있어요/);
+      assert.ok(introEvidence.elapsed>=1800,'Mascot loader must remain visible for the presentation interval');
       assert.equal(await page.locator('#saju-loader').isVisible(),false);
       assert.equal(await page.locator('#saju-result').getAttribute('aria-busy'),'false');
       assert.ok(page.url().endsWith('/ko/saju/result/'));
