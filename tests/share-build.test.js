@@ -11,7 +11,8 @@ test('generated public pages expose localized metadata, discoverable content and
   const cwd=await mkdtemp(join(tmpdir(),'mongmong-social-build-'));
   t.after(()=>rm(cwd,{recursive:true,force:true}));
   const sources=['app','editorial','pwa','scripts','words','word-index.js','index.html','package.json',
-    'dream-sky.webp','mongmongi-mascot.webp','ads.txt'];
+    'dream-sky.webp','mongmongi-mascot.webp','ads.txt',
+    'node_modules/astronomy-engine','node_modules/korean-lunar-calendar'];
   await Promise.all(sources.map(file=>cp(file,join(cwd,file),{recursive:true})));
   const testKey='0'.repeat(32);
   const verification='<meta name="naver-site-verification" content="0425330e3c5b379f4ce9b7815bf184bff7c3c645" />';
