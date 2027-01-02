@@ -332,7 +332,7 @@ async function testHallTabs(browser,options) {
     assert.equal(await page.locator('.hall-cards [data-guide],.hall-guide-note').count(),0);
     const nav=await page.locator('.navigation-primary').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
     if (options.isMobile) {assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.height)<=1);}
-    else assert.notEqual(nav.position,'fixed');
+    else {assert.equal(nav.position,'fixed');assert.ok(nav.bottom<nav.height-100,'Desktop rail must not sit at the bottom');}
   } finally {finishFirstDraw();await page.close();}
 }
 
@@ -660,6 +660,12 @@ async function testReadings(browser){
     await page.locator('.home-readings').waitFor();
     await page.locator('.mm-hero-action').waitFor();
     assert.equal(await page.locator('#dream-form').count(),0);
+    if(width>=1056){
+      const boxes=await page.locator('#navigation .navigation-primary a').evaluateAll(links=>links.map(link=>{
+        const b=link.getBoundingClientRect();return [b.x,b.y,b.width,b.height];
+      }));
+      assert.ok(boxes.every((b,i)=>b[2]>=160&&(!i||b[1]>=boxes[i-1][1]+boxes[i-1][3])));
+    }
     await page.locator('.mm-hero-action').click();
     await page.locator('#dream-form').waitFor();
     await clickNav(page,'records');
