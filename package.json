@@ -10,5 +10,9 @@
   },
   "devDependencies": {
     "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "astronomy-engine": "2.1.19",
+    "korean-lunar-calendar": "0.4.0"
   }
 }

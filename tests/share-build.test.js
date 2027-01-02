@@ -11,7 +11,8 @@ test('generated public pages expose localized metadata, discoverable content and
   const cwd=await mkdtemp(join(tmpdir(),'mongmong-social-build-'));
   t.after(()=>rm(cwd,{recursive:true,force:true}));
   const sources=['app','editorial','pwa','scripts','words','word-index.js','index.html','package.json',
-    'dream-sky.webp','mongmongi-mascot.webp','ads.txt'];
+    'dream-sky.webp','mongmongi-mascot.webp','ads.txt',
+    'node_modules/astronomy-engine','node_modules/korean-lunar-calendar'];
   await Promise.all(sources.map(file=>cp(file,join(cwd,file),{recursive:true})));
   const testKey='0'.repeat(32);
   const verification='<meta name="naver-site-verification" content="0425330e3c5b379f4ce9b7815bf184bff7c3c645" />';
@@ -43,6 +44,14 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.ok(urls.every(url=>pages.has(url)));
   assert.ok(pages.size>300);
   assert.ok(urls.includes(origin+'/ko/guide/') && urls.includes(origin+'/en/guide/'));
+  assert.ok(urls.includes(origin+'/ko/saju/'));
+  assert.ok(!urls.includes(origin+'/ko/saju/result/'));
+  assert.match(pages.get(origin+'/ko/'),/href="\/ko\/saju\/"/);
+  for(const path of ['saju/','saju/result/']){
+    const html=pages.get(origin+'/ko/'+path);
+    assert.doesNotMatch(html,/optional-analytics|adsbygoogle|analytics\.js/);
+    assert.match(html,/saju-ui\.js/);
+  }
   const supplementary=origin+'/ko/dictionary/'+encodeURIComponent('편의점-영수증')+'/';
   assert.ok(pages.has(supplementary) && !urls.includes(supplementary));
   assert.ok(urls.includes(origin+'/ko/dictionary/snake/'));
@@ -54,7 +63,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.doesNotMatch(html,/adsbygoogle\.js/);
     assert.match(html,/<meta name="description" content="[^"]+"/);
     assert.equal(/<meta name="robots" content="noindex"/.test(html),!urls.includes(url),url);
-    if(!urls.includes(url))assert.ok(url.startsWith(origin+'/ko/dictionary/'),url);
+    if(!urls.includes(url))assert.ok(url.startsWith(origin+'/ko/dictionary/') || url===origin+'/ko/saju/result/',url);
     const visible=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
     assert.equal([...visible.matchAll(/<h1\b/g)].length,1,url);
     const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
