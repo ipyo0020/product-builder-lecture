@@ -31,6 +31,11 @@ export function popularReadings(language) {
       <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${art}</svg>
       <h3>${title} <span aria-hidden="true">›</span></h3><p>${intro}</p></a>`).join('')}</div>
   </section>
+  ${korean?`<section class="panel home-saju" aria-labelledby="saju-home-title">
+    <h2 id="saju-home-title">몽몽이 무료 사주 · 올해 운세</h2>
+    <p>생년월일과 태어난 시간으로 만세력을 확인하고, 나의 오행과 올해의 운세를 살펴보세요. 회원가입 없이 이용할 수 있어요.</p>
+    <p><a href="/ko/saju/">내 사주 풀이 보기 →</a></p>
+  </section>`:''}
   ${korean?`<section class="home-lab" aria-labelledby="lab-title">
     <header><h2 id="lab-title">몽몽이 꿈 연구소</h2><a href="/ko/lab/">전체 6편 →</a></header>
     <a href="/ko/lab/dream-recall/"><small>기억과 수면</small>분명 꿈을 꿨는데 왜 기억이 나지 않을까요?</a>

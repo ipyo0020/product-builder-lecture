@@ -21,6 +21,7 @@ import {siteFooter} from '../app/footer.js';
 import {shareControls} from '../app/share.js';
 import {homeStats} from '../app/service-stats.js';
 import {dreamGuide} from '../app/dream-guide.js';
+import {sajuPage,sajuResultPage} from '../app/saju-page.js';
 const languages={ko,en};
 const dictionaries={ko:symbols,en:englishSymbols};
 const localLivePreview=process.argv.includes('--live-preview');
@@ -214,6 +215,11 @@ const sourceLink=(key,code)=>`<a href="${references[key].url}">${escape(referenc
 await rm(output,{force:true,recursive:true});
 await mkdir(output);
 for(const relative of ['dream-sky.webp','mongmongi-mascot.webp','app','words','word-index.js']) await cp(relative,output+'/'+relative,{recursive:true});
+// Copy pinned MIT-licensed ESM dependencies to our origin for local-only saju calculations.
+await mkdir(output+'/app/saju-vendor',{recursive:true});
+await cp('node_modules/astronomy-engine/esm/astronomy.js',output+'/app/saju-vendor/astronomy.js');
+await cp('node_modules/korean-lunar-calendar/dist/korean-lunar-calendar.mjs',output+'/app/saju-vendor/korean-lunar-calendar.js');
+await cp('node_modules/korean-lunar-calendar/LICENSE',output+'/app/saju-vendor/korean-lunar-calendar-LICENSE.txt');
 // Include the entire module graph, including dynamic imports such as the card editor.
 for (const file of await readdir(output+'/app',{recursive:true})) {
   if (!file.endsWith('.js')) continue;
@@ -458,6 +464,13 @@ async function writeLab(post) {
     <a class="lab-link" href="/ko/guide/">꿈 기록 워크시트 →</a> · <a href="/ko/dictionary/">꿈 해몽 사전 →</a> · <a href="/ko/contact/">문의 및 정정 요청</a>
     </main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
   urls.push('/ko/'+path);
+}
+for(const [path,page,draft] of [['saju/',sajuPage,false],['saju/result/',sajuResultPage,true]]){
+  const trail=[['몽몽이','/ko/'],['무료 사주','/ko/saju/']];
+  if(draft)trail.push(['사주 결과','/ko/saju/result/']);
+  await mkdir(output+'/ko/'+path,{recursive:true});
+  await writeFile(output+'/ko/'+path+'index.html',versionAssets(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head('ko',path,page.title,page.description,{translated:false,draft})}${breadcrumbData(trail)}<link rel="stylesheet" href="/app/article.css"><link rel="stylesheet" href="/app/saju.css"></head><body><main class="saju-main"><nav class="reading-nav" aria-label="몽몽이 주요 콘텐츠"><a href="/ko/">몽몽이 홈</a><a href="/ko/saju/">무료 사주</a><a href="/ko/dictionary/">꿈 해몽 사전</a></nav>${page.html}<footer class="saju-footer"><a href="/ko/about/">서비스 소개</a> · <a href="/ko/privacy/">개인정보 처리방침</a> · <a href="/ko/contact/">문의 및 정정</a></footer></main><script type="module" src="/app/saju-ui.js"></script></body></html>`));
+  if(!draft)urls.push('/ko/'+path);
 }
 await writeLab();
 for(const post of lab)await writeLab(post);

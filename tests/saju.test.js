@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SearchSunLongitude} from 'astronomy-engine';
+import KoreanLunarCalendar from 'korean-lunar-calendar';
+import {createSajuEngine,dayPillar,tenGod,kstParts} from '../app/saju-engine.js';
+const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
+const now=new Date('2027-01-02T06:00:00Z');
+const base={year:2024,month:2,day:10,calendar:'solar',hour:9,minute:0,direction:'male'};
+const read=input=>engine.reading({...base,...input},now);
+test('Gregorian and Korean lunar dates agree with KASI 2024 and 2025 calendars',()=>{
+  const a=read({});
+  assert.equal(a.lunarDate,'2024-01-01');
+  assert.deepEqual(a.chart.map(x=>x?.han),['甲辰','丙寅','甲辰','己巳']);
+  const b=read({year:2025,month:6,day:1,calendar:'lunar',leap:true,hour:null});
+  assert.equal(b.date,'2025-07-25');
+  assert.equal(b.lunar.intercalation,true);
+  assert.equal(b.chart[2].han,'乙未');
+  assert.equal(b.chart[3],null);
+  assert.equal(b.counts.reduce((x,y)=>x+y),6);
+  assert.equal(dayPillar(2000,1,1).han,'戊午');
+});
+test('solar term crossings within two minutes of published KASI values',()=>{
+  // KASI 2024: Feb 4 17:27 KST; 2027: Feb 4 10:46 KST.
+  for(const [year,expected] of [[2024,'2024-02-04T08:27:00Z'],[2027,'2027-02-04T01:46:00Z']]){
+    assert.ok(Math.abs(engine.terms(year)[1].time-Date.parse(expected))<120000);
+  }
+  assert.equal(read({day:4,hour:17,minute:20}).chart[0].han,'癸卯');
+  assert.equal(read({day:4,hour:17,minute:35}).chart[0].han,'甲辰');
+  const unknown=read({day:4,hour:null,minute:null});
+  assert.equal(unknown.alternatives.before.month.han,'乙丑');
+  assert.equal(unknown.alternatives.after.month.han,'丙寅');
+  assert.equal(unknown.counts.reduce((x,y)=>x+y),2);
+  assert.equal(unknown.luck,null);
+});
+test('validate real Gregorian dates, lunar leap month, and future birth dates',()=>{
+  assert.throws(()=>read({day:30}),/양력/);
+  assert.throws(()=>read({year:2024,month:2,day:1,calendar:'lunar',leap:true}),/음력|윤달/);
+  assert.throws(()=>read({year:2027,month:1,day:3}),/미래/);
+  assert.throws(()=>read({hour:24}),/시간/);
+});
+test('civil-midnight hour rule and ten gods',()=>{
+  const late=read({hour:23}), early=read({day:11,hour:0});
+  assert.equal(late.chart[3].han,'甲子');
+  assert.equal(early.chart[3].han,'丙子');
+  assert.equal(tenGod(0,0),'비견');
+  assert.equal(tenGod(0,1),'겁재');
+  assert.equal(tenGod(0,2),'식신');
+  assert.equal(tenGod(0,5),'정재');
+  assert.equal(tenGod(0,7),'정관');
+  assert.equal(tenGod(0,9),'정인');
+});
+test('annual/monthly year boundaries and optional luck direction',()=>{
+  const r=read({});
+  assert.equal(r.annual.han,'丁未');
+  assert.equal(r.months.length,12);
+  assert.equal(r.months[0].pillar.han,'辛丑');
+  assert.equal(r.months[1].pillar.han,'壬寅');
+  assert.equal(r.luck.forward,true);
+  assert.equal(r.luck.periods[0].pillar.han,'丁卯');
+  const reverse=read({direction:'female'});
+  assert.equal(reverse.luck.forward,false);
+  assert.equal(reverse.luck.periods[0].pillar.han,'乙丑');
+  assert.equal(read({direction:''}).luck,null);
+  assert.equal(read({hour:null}).luck,null);
+});
+test('birth decade sample: library day Ganji agrees with independently calculated Gregorian day pillar',()=>{
+  for(let year=1900;year<=2026;year+=7){
+    for(const [month,day] of [[1,1],[2,28],[7,15],[12,31]]){
+      const c=new KoreanLunarCalendar();
+      assert.equal(c.setSolarDate(year,month,day),true);
+      const actual=c.getGapJaIndex();
+      const p=dayPillar(year,month,day);
+      assert.equal(p.stem,actual.cheongan.day);
+      assert.equal(p.branch,actual.ganji.day);
+    }
+  }
+});

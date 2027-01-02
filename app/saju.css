@@ -1,0 +1,60 @@
+.saju-main { width:min(50rem,calc(100% - 28px)); padding:1.4rem 0 3rem; }
+.saju-main *, .saju-main *::before, .saju-main *::after { box-sizing:border-box; }
+.saju-main [hidden] { display:none !important; }
+.saju-main .reading-nav { display:flex; gap:1rem; flex-wrap:wrap; font-size:.87rem; margin-bottom:1.6rem; }
+.saju-hero { position:relative; text-align:center; padding:1.3rem 0; }
+.saju-hero img { display:block; width:84px; height:auto; margin:0 auto .5rem; }
+.saju-hero > span { color:#e8c78b; font-size:.92rem; font-weight:600; }
+.saju-hero h1 { font-size:clamp(1.9rem,6vw,3.1rem); margin:.4rem 0 .5rem; color:#fff2da; overflow-wrap:anywhere; }
+.saju-hero p { color:#d1cbe8; margin:0; }
+.saju-main article { padding:clamp(1rem,4vw,2rem); }
+.saju-form-card h2 { margin-top:0; font-size:1.25rem; }
+.saju-main small { color:#c1b6d6; font-size:.78rem; }
+#saju-form { display:grid; gap:1rem; }
+#saju-form fieldset { min-width:0; border:0; padding:0; margin:0; display:grid; gap:.45rem; }
+#saju-form legend { padding:0 0 .45rem; font-weight:650; }
+#saju-form > label { font-weight:650; margin-bottom:-.6rem; }
+#saju-form input[type=text],#saju-form input:not([type]),#saju-form input[type=time] { display:block; width:100%; min-width:0; color:#f8f5ff; background:#121527; border:1px solid #55506c; border-radius:.65rem; padding:.75rem .85rem; font:inherit; }
+.saju-options { display:flex; gap:.5rem; flex-wrap:wrap; }
+.saju-options label,.saju-check { display:flex; align-items:center; gap:.35rem; cursor:pointer; }
+.saju-options label { border:1px solid #4e4967; padding:.5rem .75rem; border-radius:.6rem; flex:1 1 auto; font-size:.92rem; }
+.saju-options label:has(input:checked) { border-color:#e6c480; background:#3c3150; }
+.saju-main input[type=radio],.saju-main input[type=checkbox] { accent-color:#e2bd75; width:1.1rem; height:1.1rem; }
+.saju-time { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.7rem; align-items:center; }
+.saju-primary { display:block; width:100%; padding:.9rem .8rem; background:linear-gradient(110deg,#e7c681,#c8a5ed); color:#201827; border:0; border-radius:.75rem; font:inherit; font-size:1rem; font-weight:700; text-align:center; text-decoration:none; cursor:pointer; }
+.saju-main button:focus-visible,.saju-main input:focus-visible,.saju-main summary:focus-visible { outline:2px solid #f3cc7c; outline-offset:3px; }
+.saju-note,.saju-state { color:#c7c0d9; font-size:.86rem; margin:0; }
+.saju-state { text-align:center; }
+.saju-error,.saju-warning { color:#ffd4b2; border:1px solid #925e52; border-radius:.65rem; background:#422a32; padding:.65rem; }
+.saju-editorial h2,.saju-section h2 { color:#f3d69d; font-size:1.25rem; margin:0 0 .9rem; }
+.saju-editorial h3,.saju-section h3 { margin:.9rem 0 .5rem; font-size:1.05rem; }
+.saju-editorial p,.saju-section p { color:#e2ddef; margin:.6rem 0; overflow-wrap:anywhere; }
+.saju-section { background:#171a2d; border:1px solid #3d3656; border-radius:1rem; padding:clamp(.75rem,3vw,1.4rem); margin:1rem 0; }
+.saju-chart { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; margin:.9rem 0; }
+.saju-pillar { display:flex; flex-direction:column; align-items:center; text-align:center; background:#101321; border:1px solid #393951; border-radius:.65rem; padding:.55rem .2rem; min-width:0; }
+.saju-pillar.day-master { border-color:#d9b878; background:#231e31; }
+.saju-pillar > span { font-weight:650; font-size:.85rem; margin-bottom:.4rem; }
+.saju-pillar > strong { display:block; font-size:clamp(1.25rem,5vw,2.25rem); line-height:1.3; margin:.15rem 0; }
+.saju-pillar p { font-size:.68rem; color:#cfc4e2; line-height:1.5; }
+.saju-pillar small { font-size:.7rem; }
+.element-0 { color:#8ad6ac; }.element-1 { color:#f8a3a0; }.element-2 { color:#edc77d; }.element-3 { color:#dfddf0; }.element-4 { color:#99c6ff; }
+.element-bg-0 { background:#69b98e; }.element-bg-1 { background:#e58484; }.element-bg-2 { background:#d8ad63; }.element-bg-3 { background:#c9c6d8; }.element-bg-4 { background:#7ca6ee; }
+.element-row { display:grid; grid-template-columns:2.1rem minmax(0,1fr) 3rem; gap:.65rem; align-items:center; margin:.6rem 0; }
+.element-track { height:.65rem; background:#35334a; border-radius:99px; overflow:hidden; }.element-fill { height:100%; border-radius:99px; }
+.saju-highlight { background:linear-gradient(140deg,#342648,#1d223a); padding:1rem; border:1px solid #655277; border-radius:.8rem; }
+.saju-highlight h3 { margin:.35rem 0; font-size:1.35rem; color:#f6d99d; }
+.saju-insights { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+.saju-insights > div { border:1px solid #393951; border-radius:.75rem; padding:.75rem; }
+.saju-insights h3 { margin:0; color:#ead5f8; }
+.saju-month { border-bottom:1px solid #3a3850; padding:.65rem .25rem; }
+.saju-month summary { display:flex; justify-content:space-between; align-items:center; gap:.5rem; cursor:pointer; list-style:none; }
+.saju-month summary::after { content:'＋'; color:#e4c27b; }.saju-month[open] summary::after { content:'−'; }
+.saju-month summary span { flex:1; }.saju-month summary strong { font-size:.87rem; }
+.saju-month small { display:block; }.saju-month p { font-size:.9rem; }
+.saju-luck { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; }
+.saju-luck > div { display:grid; text-align:center; gap:.1rem; background:#101321; border:1px solid #45405a; border-radius:.6rem; padding:.6rem .2rem; }
+.saju-luck strong { font-size:1.35rem; color:#efcc88; }.saju-luck span { font-size:.72rem; }
+.saju-actions { display:grid; gap:.7rem; margin:1.2rem 0; }.saju-actions button { padding:.65rem; background:transparent; color:#dbcaed; border:1px solid #5c506b; border-radius:.6rem; font:inherit; cursor:pointer; }
+.saju-footer { margin:2rem 0 0; font-size:.8rem; color:#bdb4d0; text-align:center; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+@media(max-width:400px){.saju-chart { gap:.25rem; }.saju-pillar small { font-size:.63rem; }.saju-insights { grid-template-columns:1fr; }}

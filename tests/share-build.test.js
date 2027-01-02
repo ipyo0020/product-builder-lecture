@@ -43,6 +43,14 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.ok(urls.every(url=>pages.has(url)));
   assert.ok(pages.size>300);
   assert.ok(urls.includes(origin+'/ko/guide/') && urls.includes(origin+'/en/guide/'));
+  assert.ok(urls.includes(origin+'/ko/saju/'));
+  assert.ok(!urls.includes(origin+'/ko/saju/result/'));
+  assert.match(pages.get(origin+'/ko/'),/href="\/ko\/saju\/"/);
+  for(const path of ['saju/','saju/result/']){
+    const html=pages.get(origin+'/ko/'+path);
+    assert.doesNotMatch(html,/optional-analytics|adsbygoogle|analytics\.js/);
+    assert.match(html,/saju-ui\.js/);
+  }
   const supplementary=origin+'/ko/dictionary/'+encodeURIComponent('편의점-영수증')+'/';
   assert.ok(pages.has(supplementary) && !urls.includes(supplementary));
   assert.ok(urls.includes(origin+'/ko/dictionary/snake/'));
@@ -54,7 +62,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.doesNotMatch(html,/adsbygoogle\.js/);
     assert.match(html,/<meta name="description" content="[^"]+"/);
     assert.equal(/<meta name="robots" content="noindex"/.test(html),!urls.includes(url),url);
-    if(!urls.includes(url))assert.ok(url.startsWith(origin+'/ko/dictionary/'),url);
+    if(!urls.includes(url))assert.ok(url.startsWith(origin+'/ko/dictionary/') || url===origin+'/ko/saju/result/',url);
     const visible=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
     assert.equal([...visible.matchAll(/<h1\b/g)].length,1,url);
     const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
