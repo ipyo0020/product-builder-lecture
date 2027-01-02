@@ -89,6 +89,7 @@ export function createSajuEngine({SearchSunLongitude,KoreanLunarCalendar}) {
     const alternatives=uncertain?{before,after}:null;
     for(const [i,p] of chart.entries())if(p&&!(uncertain&&i<2)){counts[p.stemElement]++;counts[p.branchElement]++;}
     const currentYear=today.year;
+    const ageYears=today.year-year-(today.month<month||(today.month===month&&today.day<day)?1:0);
     const months=terms(currentYear).map(t=>({...t,pillar:solarPillars(t.time+60000).month}));
     const annual=cyclePillar(currentYear-4);
     let luck=null;
@@ -99,7 +100,7 @@ export function createSajuEngine({SearchSunLongitude,KoreanLunarCalendar}) {
       const age=Math.abs(adjacent.time-time)/DAY/3;
       luck={forward,age,periods:Array.from({length:9},(_,i)=>({age:age+i*10,pillar:pillar(mod(monthP.stem+(forward?1:-1)*(i+1),10),mod(monthP.branch+(forward?1:-1)*(i+1),12))}))};
     }
-    return {solar,lunar,date:fmt(solar),lunarDate:fmt(lunar),known,chart,counts,alternatives,nearby,term,annual,currentYear,months,luck,dayStem:dayP.stem};
+    return {solar,lunar,date:fmt(solar),lunarDate:fmt(lunar),known,chart,counts,alternatives,nearby,term,annual,currentYear,months,luck,dayStem:dayP.stem,ageYears};
   }
   return {reading,terms,convert,solarPillars};
 }
