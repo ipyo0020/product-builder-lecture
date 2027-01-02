@@ -9,7 +9,7 @@ const loaderMarkup=`<div id="saju-loader" class="saju-loader" role="status" aria
 export const sajuPage={
   title:'무료 사주팔자 · 만세력과 올해 운세 | 몽몽이',
   description:'회원가입 없이 양력·음력 생년월일과 태어난 시간으로 사주팔자, 오행, 십성, 평생 사주, 대운과 월별 운세를 살펴보세요.',
-  html:`<header class="saju-hero"><img src="/mongmongi-mascot.webp" width="100" height="115" alt=""><span>몽몽이 사주</span><h1>나의 사주팔자</h1><p>태어난 날에 담긴 여덟 글자를 읽고<br>나의 성향과 평생의 흐름, 올해의 운세를 살펴보세요.</p></header>
+  html:`<header class="saju-hero"><img src="/mongmongi-mascot.webp" width="100" height="115" alt=""><span>몽몽이 사주</span><h1>나의 사주팔자</h1><p>태어난 날에 담긴 여덟 글자를 읽고<br>나의 성격과 취향의 이야기, 평생의 흐름과 올해 운세를 살펴보세요.</p></header>
   ${loaderMarkup}
   <article class="saju-form-card"><h2>태어난 정보를 알려 주세요</h2>
   <form id="saju-form" autocomplete="off">
@@ -34,7 +34,7 @@ export const sajuPage={
 };
 export const sajuResultPage={
   title:'나의 사주 결과 | 몽몽이',
-  description:'입력한 생년월일과 출생 시각으로 계산한 개인 만세력과 전통 사주 풀이.',
+  description:'입력한 생년월일과 출생 시각으로 계산한 개인 만세력과 성향·취향·성장기의 이야기 및 전통 사주 풀이.',
   html:`<header class="saju-hero result-hero"><span>몽몽이 사주</span><h1 id="saju-result-title">나의 사주 결과</h1><p id="saju-result-subtitle">만세력을 계산하고 있어요.</p></header>
   ${loaderMarkup}
   <div id="saju-result" aria-live="polite" aria-busy="false"></div>
