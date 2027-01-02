@@ -223,6 +223,23 @@ const SEASON_SCENE=[
   '겨울이 시작될 때의 물처럼, 겉으로 조용해도 속으로 재미있는 생각과 질문을 많이 키울 수 있어요.'
 ];
 
+// A branch can contain the same principal hidden stem as another branch.
+// Preserve meaningful differences by reading its own traditional image and
+// the additional hidden stems, rather than randomizing wording by birth date.
+const BRANCH_SCENE=[
+  {growing:'조용한 밤에 흐르는 물처럼, 혼자 놀면서도 주변에서 일어나는 일을 궁금해했을 수 있어요.',quiet:'조용한 곳에서 혼자 생각하는 시간이 필요할 수 있어요. 마음에 남은 이야기를 글로 적는 것도 잘 어울려요.'},
+  {growing:'겨울 땅이 봄을 준비하듯, 조금씩 쌓거나 모아서 나중에 살펴보는 놀이가 마음에 들었을 수 있어요.',quiet:'집처럼 익숙한 곳에서 작은 일을 마치고 여유를 찾는 편안한 시간도 좋을 수 있어요.'},
+  {growing:'봄날의 힘찬 나무처럼, 처음 해 보는 놀이를 만나면 직접 움직여 보고 싶었을 수 있어요.',quiet:'일상에서 늘 하던 일을 벗어나 작고 새로운 도전을 해 보고 싶은 마음이 남을 수 있어요.'},
+  {growing:'봄의 부드러운 나뭇가지처럼, 친구와 천천히 친해지거나 작은 것을 정성껏 꾸미는 일이 재미있었을 수 있어요.',quiet:'내가 좋아하는 공간에서 작은 취미를 오래 즐기는 시간이 마음을 편하게 해 줄 수 있어요.'},
+  {growing:'봄과 여름 사이의 땅처럼, 여러 놀이를 조금씩 엮어 나만의 놀이를 만들어 보려 했을 수 있어요.',quiet:'배웠던 것들을 모아 지금 할 수 있는 새로운 일을 떠올리는 시간이 즐거울 수 있어요.'},
+  {growing:'여름이 시작될 때의 불처럼, 좋아하는 이야기나 놀이의 재미를 주변에 보여 주고 싶었을 수 있어요.',quiet:'누구에게 보여 주기 전에 관심 있는 일을 내 방식으로 깊이 연습해 보고 싶을 수 있어요.'},
+  {growing:'한여름의 밝은 햇빛처럼, 마음에 드는 놀이가 생기면 친구와 힘껏 뛰어놀고 싶었을 수 있어요.',quiet:'흥겨운 대화나 재미있는 경험을 누군가와 나누고 나면 기분이 밝아질 수 있어요.'},
+  {growing:'여름을 보내는 따뜻한 땅처럼, 아끼는 물건을 꾸미거나 좋아하는 놀이를 계속 가꾸고 싶었을 수 있어요.',quiet:'작은 공간을 편안하게 꾸미거나 소중한 사람이 좋아하는 것을 챙기는 데서 기쁨을 느낄 수 있어요.'},
+  {growing:'가을이 시작되는 단단한 쇠처럼, 놀이 방법을 빨리 익히거나 복잡한 장난감을 쪼개 살피는 일에 관심이 갔을 수 있어요.',quiet:'궁금한 물건이나 도구가 어떻게 움직이는지 직접 알아보는 시간이 재미있을 수 있어요.'},
+  {growing:'가을의 고운 금빛처럼, 같은 물건이라도 색이나 모양을 유심히 보고 마음에 드는 것을 골랐을 수 있어요.',quiet:'내 마음에 꼭 드는 작은 물건이나 그림을 고르며 보내는 시간이 편할 수 있어요.'},
+  {growing:'가을을 마치는 땅처럼, 함께 만든 놀이를 끝까지 완성하거나 소중한 것을 잘 보관하는 데 마음이 갔을 수 있어요.',quiet:'한 번 시작했던 일을 조용히 마무리하고 이전에 해낸 것을 돌아보는 시간이 소중할 수 있어요.'},
+  {growing:'겨울을 여는 물처럼, 새로운 이야기의 다음 내용이 무엇일지 상상하며 혼자 생각하는 놀이가 좋았을 수 있어요.',quiet:'아직 가 보지 않은 곳이나 모르는 이야기를 떠올리며 마음속에서 새로운 세계를 그려 볼 수 있어요.'}
+];
 function natalGod(dayStem,p,branch=false){return tenGod(dayStem,branch?p.hidden[0]:p.stem);}
 export function sajuStory(r){
   const [year,month,day,hour]=r.chart;
@@ -241,6 +258,8 @@ export function sajuStory(r){
   const schoolText=mo?(child
     ? `앞으로 학교나 놀이에서 무엇이 재미있는지 찾아볼 때예요. ${outside.study}`
     : outside.school):'태어난 달의 사주 글자를 하나로 정하기 어려워 학창 시절의 이야기는 자세히 읽지 않아요.';
+  const secondary=hour?.hidden.slice(1).map(h=>tenGod(day.stem,h)).find(g=>g!==hg&&g!==hbg&&g!==dg);
+  const extraInterest=hour&&hg!==mbg&&hg!==dg;
   const likes=[...new Set([stem.like,...interests.likes,...(outside&&mg!==mbg?[outside.likes[1]]:[])])].slice(0,4);
   return {
     title:stem.title,
@@ -248,11 +267,11 @@ export function sajuStory(r){
     intro:`${stem.intro} ${inner.innerIntro}`,
     chapters:[
       {id:'temperament',title:'겉으로 보이는 나와 진짜 내 마음',paragraphs:[outside?.outer??'태어난 달의 글자를 정확하게 알기 어려워 기본 성격과 마음에 대한 이야기만 준비했어요.',inner.inner,stem.watch],basis:mg?`일간 ${STEMS[day.stem]} · 월주 ${mg} · 일지 ${dg}`:`일간 · 일지 ${dg} (월주 미확정)`},
-      {id:'childhood',title:child?'어린 시절, 어떤 모습으로 자랄까?':'어린 시절, 어떤 아이였을까?',paragraphs:[childText,yr?ROLES[ybg].home+(child?'':' '+DETAIL[yg].child):'실제로 가족과 어떻게 지냈는지는 사주만으로 알 수 없어요. 기본 성격 이야기를 참고해 주세요.'],basis:yr?`연주 ${yg} · 연지 ${ybg}`:'연주 미확정'},
+      {id:'childhood',title:child?'어린 시절, 어떤 모습으로 자랄까?':'어린 시절, 어떤 아이였을까?',paragraphs:[childText,yr?ROLES[ybg].home+(child?'':' '+DETAIL[yg].child+' '+BRANCH_SCENE[yr.branch].growing):'실제로 가족과 어떻게 지냈는지는 사주만으로 알 수 없어요. 기본 성격 이야기를 참고해 주세요.'],basis:yr?`연주 ${yg} · 연지 ${ybg}`:'연주 미확정'},
       {id:'school',title:child?'앞으로 어떤 배움을 좋아할까?':'자라면서 무엇에 마음이 갔을까?',paragraphs:[schoolText,mo?(child&&mg===mbg?ROLES[mbg].home:interests.study)+(child?'':' '+DETAIL[mbg].school)+' '+SEASON_SCENE[mo.branch]:'어떤 공부나 놀이를 좋아했는지 직접 기억을 떠올려 보면 더 재미있어요.'],basis:mo?`월주 ${mg} · 월지 ${mbg}`:'월주 미확정'},
-      {id:'preferences',title:'무엇을 할 때 나다운 기분이 들까?',paragraphs:[interests.moment,interests.dislike],likes,hobbies:child?interests.hobbies.map(x=>x==='동호회'?'친구와 놀이하기':x==='모임'?'친구와 어울리기':x):interests.hobbies,basis:mbg?`일간 · 월지 ${mbg} · 월주 ${mg}`:`일간 · 일지 ${dg}`},
+      {id:'preferences',title:'무엇을 할 때 나다운 기분이 들까?',paragraphs:[interests.moment,interests.dislike,...(extraInterest?[ROLES[hg].moment]:[])],likes,hobbies:child?interests.hobbies.map(x=>x==='동호회'?'친구와 놀이하기':x==='모임'?'친구와 어울리기':x):interests.hobbies,basis:(mbg?`일간 · 월지 ${mbg} · 월주 ${mg}`:`일간 · 일지 ${dg}`)+(extraInterest?` · 시주 ${hg}`:'')},
       {id:'relationship',title:teen?'가족이나 친구 앞에서의 나':'가까운 사람과 연애할 때의 나',paragraphs:[inner.bond,inner.bondDetail,DETAIL[dg].want],basis:`일지 ${dg}`},
-      {id:'hidden',title:'남들이 잘 모르는 나의 속마음',paragraphs:[hour?ROLES[hg].secret:`태어난 시간을 모르니 속마음에 관한 자세한 풀이는 생략했어요. 나의 기본 성격과 마음에 관한 이야기를 참고해 주세요.`,`${hour&&hg!==hbg&&hbg!==dg?ROLES[hbg].innerIntro+' ':''}${stem.rest}`],basis:hour?`시주 ${hg} · 시지 ${hbg}`:'시주 미확정 · 일간 참고'},
+      {id:'hidden',title:'남들이 잘 모르는 나의 속마음',paragraphs:[hour?ROLES[hg].secret:`태어난 시간을 모르니 속마음에 관한 자세한 풀이는 생략했어요. 나의 기본 성격과 마음에 관한 이야기를 참고해 주세요.`,`${hour&&hg!==hbg&&hbg!==dg?ROLES[hbg].innerIntro+' ':''}${stem.rest}`,...(hour?[BRANCH_SCENE[hour.branch].quiet+(secondary?' '+ROLES[secondary].secret:'')]:[])],basis:hour?`시주 ${hg} · 시지 ${hbg}${secondary?' · 시지 지장간 '+secondary:''}`:'시주 미확정 · 일간 참고'},
       {id:'strength',title:'나도 몰랐을 수 있는 나의 재능',paragraphs:[`${stem.gift}도 눈여겨볼 만해요. ${(outside??inner).talent}`,interests.example+' '+DETAIL[mbg??dg].gift],basis:mg?`월주 ${mg} · 월지 ${mbg}`:`일지 ${dg} (월주 미확정)`}
     ]
   };

@@ -217,13 +217,16 @@ test('plain-language story stays varied across 120 different adult birthdays',()
   }
   assert.equal(new Set(rows.map(r=>r.prose)).size,120);
   assert.ok(new Set(rows.map(r=>r.intro)).size>=40);
-  let pairs=0,overlap=0;
+  let pairs=0,overlap=0,maxOverlap=0;
   for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
     const a=rows[i].sentences,b=rows[j].sentences;
-    overlap += [...a].filter(x=>b.has(x)).length/Math.min(a.size,b.size);
+    const same=[...a].filter(x=>b.has(x)).length/Math.min(a.size,b.size);
+    overlap += same;
+    maxOverlap=Math.max(maxOverlap,same);
     pairs++;
   }
   assert.ok(overlap/pairs<0.15,'average exact sentence overlap under 15%');
+  assert.ok(maxOverlap<0.9,'even closest sampled pair has distinct phrases');
   // Similar chart combinations can still share a reading. Names and the
   // direction choice must not randomly change personality text.
   const input={year:1992,month:5,day:14,hour:10,minute:30};
