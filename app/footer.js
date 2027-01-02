@@ -24,7 +24,7 @@ export function siteFooter(language, {interactive=false, languages=true, develop
         <h2 id="footer-service">${t('서비스','Service')}</h2>
         <ul>
           <li><a href="#home">${t('몽몽이 꿈 해몽','Dream readings with Mongmong')}</a></li>
-          ${korean?'<li><a href="/ko/saju/">무료 사주 · 운세</a></li>':''}
+          ${korean?'<li><a href="/ko/saju/">무료 사주 · 운세</a></li><li><a href="/ko/saju/compatibility/">궁합 보기</a></li>':'<li><a href="/en/saju/">Free Four Pillars</a></li><li><a href="/en/saju/compatibility/">Compatibility</a></li>'}
           <li><a href="/${code}/dictionary/">${locale.dictionary}</a></li>
           <li><a href="/${code}/guide/">${t('꿈 기록 워크시트','Dream journal worksheet')}</a></li>
           <li data-footer-install><a href="#app-install">${t('홈 화면에 설치','Install on your home screen')}</a></li>

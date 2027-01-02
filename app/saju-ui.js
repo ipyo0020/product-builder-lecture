@@ -10,28 +10,17 @@ const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
 import {SAJU_SESSION_KEY as KEY,recentSaju,saveSajuRecord,removeSajuRecord} from './saju-history.js';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
-// The form and result are separate documents, but keep the same navigation
-// as the dashboard. No analytics, client data transfer, or storage changes.
-const menu=document.querySelector('.navigation-more');
-if(menu){
-  const desktop=window.matchMedia('(min-width:1056px)');
-  const syncMenu=()=>{menu.open=desktop.matches;};
-  syncMenu();
-  desktop.addEventListener('change',syncMenu);
-  document.addEventListener('click',event=>{
-    if(!desktop.matches&&!menu.contains(event.target))menu.open=false;
-  });
-  document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!desktop.matches&&menu.open){
-      menu.open=false;menu.querySelector('summary')?.focus();
-    }
-  });
-}
+import './saju-navigation.js';
+import {setLocalZone} from './saju-timezones.js';
+import {localizedError} from './saju-common.js';
+import {renderEnglishSaju} from './saju-en-render.js';
+const lang=document.documentElement.lang==='en'?'en':'ko',en=lang==='en',t=(a,b)=>en?b:a,base='/'+lang+'/saju/';
 const form=$('saju-form');
 if(form){
   const date=$('saju-date'), time=$('saju-time'), unknown=$('saju-unknown'), leap=$('saju-leap');
   const intro=$('saju-loader');
-  const layout=[document.querySelector('.saju-hero'),form.closest('article'),document.querySelector('.saju-editorial')].filter(Boolean);
+  const layout=[document.querySelector('.reading-tabs'),document.querySelector('.saju-hero'),form.closest('article'),document.querySelector('.saju-editorial')].filter(Boolean);
+  if(en)setLocalZone($('saju-zone'));
   let introTimer=null, submitting=false;
   const resetIntro=()=>{
     if(introTimer!==null)clearTimeout(introTimer);
@@ -64,7 +53,7 @@ if(form){
       if(!match)throw Error('생년월일을 8자리로 입력해 주세요.');
       const [year,month,day]=match.slice(1).map(Number);
       const [hour,minute]=unknown.checked?[null,null]:time.value.split(':').map(Number);
-      const input={name:$('saju-name').value.trim().slice(0,24),year,month,day,hour,minute,calendar:selected('calendar'),leap:leap.checked,direction:selected('direction')};
+      const input={name:$('saju-name').value.trim().slice(0,24),year,month,day,hour,minute,calendar:selected('calendar'),leap:leap.checked,direction:selected('direction'),zone:$('saju-zone')?.value??'Asia/Seoul'};
       engine.reading(input);
       const createdAt=Date.now();
       const stored={input,createdAt,expires:createdAt+3600000};
@@ -77,9 +66,9 @@ if(form){
       introTimer=setTimeout(()=>{
         // The presentation has already played on the form route.
         try{sessionStorage.setItem(KEY,JSON.stringify({...stored,introSeen:true}));}catch{}
-        location.assign('/ko/saju/result/');
+        location.assign(base+'result/');
       },2200);
-    }catch(e){error.textContent=e.message;error.hidden=false;}
+    }catch(e){error.textContent=localizedError(e,lang);error.hidden=false;}
   });
   // Keep submission disabled until all input and submit handlers are installed.
   form.dataset.ready='true';
@@ -148,8 +137,8 @@ function render(input,r){
   const currentMonth=personalPeriodProfile(r,activeSolar.month,{kind:'monthly'});
   const beforeSpring=activeSolar.zodiacYear!==r.currentYear;
   $('saju-result-title').textContent=(input.name?input.name+'님의':'나의')+' 사주 결과';
-  $('saju-result-subtitle').textContent=`양력 ${r.date} · 음력 ${r.lunarDate}${r.lunar.intercalation?' (윤달)':''} · ${r.known?String(input.hour).padStart(2,'0')+':'+String(input.minute).padStart(2,'0'):'출생시각 모름'} · 만 ${r.ageYears}세`;
-  const warning=r.alternatives?'출생일에 절입이 있어 연주·월주가 달라질 수 있습니다. 오행 분포에서는 두 기둥을 제외했어요. 시간을 알게 되면 다시 계산해 주세요.':r.nearby.length?'입력한 시간이 계절이 바뀌는 시각과 2분 이내로 가까워요. 아주 작은 시간 차이로 태어난 해·달의 글자가 달라질 수 있어 그 부분의 풀이와 오행 개수는 제외했어요.':'';
+  $('saju-result-subtitle').textContent=`양력 ${r.date} · 음력 ${r.lunarDate}${r.lunar.intercalation?' (윤달)':''} · ${r.known?String(input.hour).padStart(2,'0')+':'+String(input.minute).padStart(2,'0'):'출생시각 모름'} · ${r.zone==='Asia/Seoul'?'한국 표준시':r.zone} · 만 ${r.ageYears}세`;
+  const warning=r.ambiguousTime&&!r.alternatives?'시간대 변경으로 같은 현지 시각이 두 번 존재하여 더 이른 시각으로 계산했어요.':r.alternatives?'출생일에 절입이 있어 연주·월주가 달라질 수 있습니다. 오행 분포에서는 두 기둥을 제외했어요. 시간을 알게 되면 다시 계산해 주세요.':r.nearby.length?'입력한 시간이 계절이 바뀌는 시각과 2분 이내로 가까워요. 아주 작은 시간 차이로 태어난 해·달의 글자가 달라질 수 있어 그 부분의 풀이와 오행 개수는 제외했어요.':'';
   const countList=r.counts.map((n,i)=>`<div class="element-row"><span class="element-${i}">${ELEMENTS[i]}</span><div class="element-track"><div class="element-fill element-bg-${i}" style="width:${total?100*n/total:0}%"></div></div><strong>${n}<small>/${total}</small></strong></div>`).join('');
   const months=r.months.map(t=>{const v=personalPeriodProfile(r,t.pillar,{kind:'monthly'});const active=t.time===activeSolar.term.time;return `<details class="saju-month"${active?' open':''}><summary><span>${t.month}월 <small>${t.name} ${period(t)}부터${active?' · 현재':''}</small></span><strong>${v.title}</strong></summary><p class="life-source">${safePillar(t.pillar)} · ${v.god} / ${v.branchGod}</p><p>${v.description}</p>${personalNote(v,'나에게 맞춰 읽는 이번 달')}${fields(v)}</details>`;}).join('');
   const luck=r.luck?`<p>${r.luck.forward?'순행':'역행'} · 첫 10년 운세는 약 만 ${r.luck.age.toFixed(1)}세에 시작해요. 나이와 달은 대략적인 계산이에요.</p><div class="saju-luck">${r.luck.periods.map(p=>{const active=p.age<=r.ageExact&&r.ageExact<p.age+10;return `<div class="${active?'luck-active':''}"><small>약 ${p.age.toFixed(1)}세${active?' · 현재':''}</small><strong>${p.pillar.han}</strong><span>${p.pillar.label} · ${tenGod(day.stem,p.pillar.stem)}</span></div>`;}).join('')}</div>`:'<p>출생시각과 전통 대운 방향 선택이 있어야 대운을 계산합니다. 절기 경계에서는 정확한 출생시각 확인 후 다시 계산해 주세요.</p>';
@@ -160,10 +149,10 @@ function render(input,r){
     section('평생운 · 지금부터의 인생 흐름',`<div id="saju-life">${renderLife(r)}</div>`)+
     section(r.currentYear+'년 올해의 운세',`<div id="saju-annual"><div class="saju-highlight"><small>${r.annual.han} · ${r.annual.label}년 · ${annual.god} / ${annual.branchGod}</small><h3>${annual.keywords}</h3><p>${annual.description}</p></div>${personalNote(annual,'올해 내 사주와 연결되는 이야기')}${fields(annual)}${beforeSpring?`<div class="saju-current-period"><strong>사주에서는 아직 ${activeSolar.zodiacYear}년 운세</strong><p>${currentAnnual.keywords}. ${currentAnnual.action}</p><p>올해 사주 운세는 봄의 시작인 입춘(${period(r.months[1])})부터 읽어요.</p></div>`:'<p class="saju-note">사주에서는 봄의 시작인 입춘부터 다음 해 입춘까지를 한 해로 읽어요.</p>'}</div>`)+
     section(r.currentYear+'년 월별 운세',`<div id="saju-monthly"><div class="saju-current-period"><strong>지금 읽는 달의 운세 · ${safePillar(activeSolar.month)}</strong><p>${activeSolar.term.name}부터 이어지는 ${currentMonth.keywords}. ${currentMonth.action}</p></div><p>사주의 한 달은 달력의 1일이 아니라 표시된 계절 날짜부터 시작해요. 각 달을 눌러 자세한 이야기를 읽어 보세요.</p>${months}</div>`)+
-    section('나의 만세력',`<div id="saju-chart"><p class="saju-result-caption">태어난 날의 위쪽 글자(일간)가 나를 나타내요. 자세한 글자는 아래에서 확인할 수 있어요.</p><div class="saju-chart">${r.chart.map((p,i)=>cell(p,day.stem,i,r)).join('')}</div>${warning?`<p class="saju-warning">${warning}</p>`:''}<p class="saju-note">절입 기준 · 한국 표준시 · 자정에 일주 변경 · 지장간은 대표적인 전통 배속</p></div>`)+
+    section('나의 만세력',`<div id="saju-chart"><p class="saju-result-caption">태어난 날의 위쪽 글자(일간)가 나를 나타내요. 자세한 글자는 아래에서 확인할 수 있어요.</p><div class="saju-chart">${r.chart.map((p,i)=>cell(p,day.stem,i,r)).join('')}</div>${warning?`<p class="saju-warning">${warning}</p>`:''}<p class="saju-note">절입 기준 · 출생 지역 시각 · 자정에 일주 변경 · 지장간은 대표적인 전통 배속</p></div>`)+
     section('오행과 십성 구성',countList+`<p>${profile.elements}</p><p><strong>자주 나타나는 십성:</strong> ${profile.dominant}</p><p class="saju-note">위쪽과 아래쪽 글자를 세어 본 결과예요. 십성은 각 글자가 나를 나타내는 글자와 어떤 관계인지 붙인 전통 이름이에요. 이 개수만으로 실제 성격이나 건강, 운의 좋고 나쁨을 알 수는 없어요.</p>`)+
     section('10년마다 바뀌는 운세 (대운)',luck)+
-    section('계산 기준과 참고',`<p>양력·한국 음력 변환, 24절기 기반 연·월주, 자정 기준 일주를 사용했어요. ${r.known?'한국 표준시를 가정했습니다.':'출생시각이 없어 시주 및 일부 해석은 제외했습니다.'} 전통 상징에 따른 참고용 풀이이며 실제 미래나 건강·재물·관계를 보장하지 않습니다.</p><p><a href="/ko/saju/">만세력 계산 방식 자세히 보기</a></p>`);
+    section('계산 기준과 참고',`<p>양력·한국 음력 변환, 24절기 기반 연·월주, 자정 기준 일주를 사용했어요. ${r.known?'출생 지역의 현지 시각을 적용했습니다.':'출생시각이 없어 시주 및 일부 해석은 제외했습니다.'} 전통 상징에 따른 참고용 풀이이며 실제 미래나 건강·재물·관계를 보장하지 않습니다.</p><p><a href="/ko/saju/">만세력 계산 방식 자세히 보기</a></p>`);
 }
 if($('saju-result')){
   const region=$('saju-result'), loader=$('saju-loader'), actions=$('saju-actions');
@@ -172,17 +161,17 @@ if($('saju-result')){
   const done=()=>{loader.hidden=true;region.setAttribute('aria-busy','false');actions.hidden=false;};
   const unavailable=()=>{
     clear();done();
-    $('saju-result-subtitle').textContent='이 탭에 남아 있는 사주 정보가 없어요.';
-    region.innerHTML='<article><p>다시 생년월일을 입력하면 만세력을 계산할 수 있어요.</p><a class="article-cta" href="/ko/saju/">사주 입력하기</a></article>';
+    $('saju-result-subtitle').textContent=t('이 탭에 남아 있는 사주 정보가 없어요.','No birth chart is available in this tab.');
+    region.innerHTML='<article><p>'+t('다시 생년월일을 입력하면 만세력을 계산할 수 있어요.','Enter your birth details again or open a saved reading.')+'</p><a class="article-cta" href="'+base+'">'+t('사주 입력하기','Enter birth details')+'</a></article>';
   };
   $('saju-delete').addEventListener('click',()=>{
     try{
       const active=JSON.parse(sessionStorage.getItem(KEY)??'null');
       if(active?.recordId&&!removeSajuRecord(active.recordId)){
-        $('saju-save-status').textContent='기록을 삭제하지 못했어요. 브라우저 설정을 확인해 주세요.';return;
+        $('saju-save-status').textContent=t('기록을 삭제하지 못했어요. 브라우저 설정을 확인해 주세요.','Could not delete the reading. Check your browser settings.');return;
       }
     }catch{}
-    clear();location.replace('/ko/saju/');
+    clear();location.replace(base);
   });
   $('saju-restart').addEventListener('click',clear);
   try{
@@ -193,9 +182,9 @@ if($('saju-result')){
         if(stored.expires<Date.now())throw Error('expired');
         if(stored.recordId&&!recentSaju().some(item=>item.createdAt===stored.recordId))throw Error('deleted');
         const createdAt=stored.createdAt??(stored.expires-3600000);
-        render(stored.input,engine.reading(stored.input,new Date(createdAt)));
+        (en?renderEnglishSaju:render)(stored.input,engine.reading(stored.input,new Date(createdAt)));
         const saved=Boolean(stored.recordId)||saveSajuRecord(stored.input,createdAt);
-        $('saju-save-status').textContent=saved?'내 기록에 저장됐어요. 저장 당시 기준의 결과를 다시 볼 수 있어요.':'이 브라우저에 기록을 저장하지 못했어요. 현재 탭에서는 결과를 확인할 수 있어요.';
+        $('saju-save-status').textContent=saved?t('내 기록에 저장됐어요. 저장 당시 기준의 결과를 다시 볼 수 있어요.','Saved under My readings using the original calculation date.'):t('이 브라우저에 기록을 저장하지 못했어요. 현재 탭에서는 결과를 확인할 수 있어요.','Could not save. You can still view it in this tab.');
         // Reloading or restoring an existing record must not create duplicates.
         try{sessionStorage.setItem(KEY,JSON.stringify({...stored,createdAt,...(saved?{recordId:createdAt}:{}),revealed:true}));}catch{}
         done();
@@ -205,7 +194,7 @@ if($('saju-result')){
     else {
       loader.hidden=false;actions.hidden=true;
       region.setAttribute('aria-busy','true');
-      $('saju-result-subtitle').textContent='태어난 날의 여덟 글자를 정리하고 있어요.';
+      $('saju-result-subtitle').textContent=t('태어난 날의 여덟 글자를 정리하고 있어요.','Preparing your eight birth characters.');
       timer=setTimeout(reveal,2200);
     }
   }catch{unavailable();}

@@ -44,17 +44,20 @@ test('generated public pages expose localized metadata, discoverable content and
   assert.ok(urls.every(url=>pages.has(url)));
   assert.ok(pages.size>300);
   assert.ok(urls.includes(origin+'/ko/guide/') && urls.includes(origin+'/en/guide/'));
-  assert.ok(urls.includes(origin+'/ko/saju/'));
-  assert.ok(!urls.includes(origin+'/ko/saju/result/'));
-  assert.match(pages.get(origin+'/ko/'),/href="\/ko\/saju\/"/);
-  for(const path of ['saju/','saju/result/']){
-    const html=pages.get(origin+'/ko/'+path);
-    assert.doesNotMatch(html,/optional-analytics|adsbygoogle|analytics\.js/);
-    assert.match(html,/saju-ui\.js/);
-    assert.doesNotMatch(html,/class="reading-nav"|class="saju-footer"/);
-    assert.match(html,/href="\/ko\/saju\/" aria-current="page"/);
-    const primary=html.match(/class="navigation-primary">([\s\S]*?)<\/div>/)?.[1]??'';
-    assert.deepEqual([...primary.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),['/ko/#start','/ko/#home','/ko/saju/','/ko/#dream-square','/ko/#records']);
+  for(const language of ['ko','en']){
+    assert.ok(urls.includes(origin+'/'+language+'/saju/'));
+    assert.ok(urls.includes(origin+'/'+language+'/saju/compatibility/'));
+    for(const path of ['saju/','saju/result/','saju/compatibility/','saju/compatibility/result/']){
+      const html=pages.get(origin+'/'+language+'/'+path);
+      assert.ok(html,path);
+      assert.equal(urls.includes(origin+'/'+language+'/'+path),!path.endsWith('result/'));
+      assert.doesNotMatch(html,/optional-analytics|adsbygoogle|analytics\.js/);
+      assert.match(html,path.includes('compatibility')?/compatibility-ui\.js/:/saju-ui\.js/);
+      assert.doesNotMatch(html,/class="reading-nav"|class="saju-footer"/);
+      assert.ok(html.includes('href="/'+language+'/saju/" aria-current="page"'));
+      const primary=html.match(/class="navigation-primary">([\s\S]*?)<\/div>/)?.[1]??'';
+      assert.deepEqual([...primary.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),['/'+language+'/#start','/'+language+'/#home','/'+language+'/saju/','/'+language+'/#dream-square','/'+language+'/#records']);
+    }
   }
   const supplementary=origin+'/ko/dictionary/'+encodeURIComponent('편의점-영수증')+'/';
   assert.ok(pages.has(supplementary) && !urls.includes(supplementary));
@@ -67,7 +70,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.doesNotMatch(html,/adsbygoogle\.js/);
     assert.match(html,/<meta name="description" content="[^"]+"/);
     assert.equal(/<meta name="robots" content="noindex"/.test(html),!urls.includes(url),url);
-    if(!urls.includes(url))assert.ok(url.startsWith(origin+'/ko/dictionary/') || url===origin+'/ko/saju/result/',url);
+    if(!urls.includes(url))assert.ok(url.startsWith(origin+'/ko/dictionary/') || /\/(ko|en)\/saju\/(compatibility\/)?result\/$/.test(url),url);
     const visible=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
     assert.equal([...visible.matchAll(/<h1\b/g)].length,1,url);
     const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
@@ -187,7 +190,7 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
       language==='ko'
         ? ['#start','#home','/ko/saju/','#dream-square','#records','/ko/dictionary/','#hall','#info']
-        : ['#start','#home','/en/dictionary/','#dream-square','#records','#hall','#info']);
+        : ['#start','#home','/en/saju/','#dream-square','#records','/en/dictionary/','#hall','#info']);
     assert.match(navigation,/href="#start" aria-current="page"/);
     assert.match(home,/class="primary mm-hero-action" href="#home"/);
     assert.match(home,/class="mm-records"/);

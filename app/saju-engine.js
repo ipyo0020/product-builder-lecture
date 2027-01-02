@@ -1,3 +1,4 @@
+import {DEFAULT_ZONE,localParts,wallTime,validZone} from './saju-timezones.js';
 // Calendar mathematics is separate from traditional, non-predictive interpretations.
 // The actual browser libraries are copied by build.mjs from pinned npm dependencies.
 export const STEMS = ['갑','을','병','정','무','기','경','신','임','계'];
@@ -71,22 +72,28 @@ export function createSajuEngine({SearchSunLongitude,KoreanLunarCalendar}) {
   function reading(input,now=new Date()) {
     const {solar,lunar}=convert(input);
     const {year,month,day}=solar;
-    const today=kstParts(now), todayStart=kst(today.year,today.month,today.day);
+    const zone=input.zone??DEFAULT_ZONE;
+    if(!validZone(zone))throw Error('출생 지역의 시간대를 확인해 주세요.');
+    const today=zone===DEFAULT_ZONE?kstParts(now):localParts(now,zone), todayStart=kst(today.year,today.month,today.day);
     if(kst(year,month,day)>todayStart)throw Error('생년월일은 오늘보다 미래일 수 없습니다.');
     const known=input.hour!==null&&input.hour!==undefined;
     if(known&&(!Number.isInteger(input.hour)||input.hour<0||input.hour>23||!Number.isInteger(input.minute)||input.minute<0||input.minute>59))throw Error('태어난 시간을 확인해 주세요.');
-    const start=kst(year,month,day), end=start+DAY-1;
-    const time=known?kst(year,month,day,input.hour,input.minute):start+DAY/2;
+    const next=new Date(Date.UTC(year,month-1,day+1));
+    const start=wallTime(year,month,day,0,0,zone).time;
+    const end=wallTime(next.getUTCFullYear(),next.getUTCMonth()+1,next.getUTCDate(),0,0,zone).time-1;
+    const wall=known?wallTime(year,month,day,input.hour,input.minute,zone):{time:wallTime(year,month,day,12,0,zone).time,ambiguous:false};
+    const time=wall.time;
     const before=solarPillars(start), after=solarPillars(end);
     const {year:yearP,month:monthP,term}=solarPillars(time);
     const dayP=dayPillar(year,month,day);
     const hourBranch=known?Math.floor((input.hour+1)/2)%12:null;
     const hourP=known?pillar(mod(dayP.stem%5*2+hourBranch,10),hourBranch):null;
     const nearby=[...terms(year-1),...terms(year),...terms(year+1)].filter(x=>Math.abs(x.time-time)<=120000);
-    const uncertain=!known&&(before.year.han!==after.year.han||before.month.han!==after.month.han);
+    const folded=wall.ambiguous?solarPillars(wall.latest):null;
+    const uncertain=(!known&&(before.year.han!==after.year.han||before.month.han!==after.month.han))||Boolean(folded&&(folded.year.han!==yearP.han||folded.month.han!==monthP.han));
     const counts=[0,0,0,0,0];
     const chart=[yearP,monthP,dayP,hourP];
-    const alternatives=uncertain?{before,after}:null;
+    const alternatives=uncertain?(wall.ambiguous?{before:solarPillars(time),after:folded}:{before,after}):null;
     for(const [i,p] of chart.entries())if(p&&!((uncertain||nearby.length)&&i<2)){counts[p.stemElement]++;counts[p.branchElement]++;}
     const currentYear=today.year;
     const ageYears=today.year-year-(today.month<month||(today.month===month&&today.day<day)?1:0);
@@ -105,7 +112,8 @@ export function createSajuEngine({SearchSunLongitude,KoreanLunarCalendar}) {
       const age=Math.abs(adjacent.time-time)/DAY/3;
       luck={forward,age,periods:Array.from({length:9},(_,i)=>({age:age+i*10,pillar:pillar(mod(monthP.stem+(forward?1:-1)*(i+1),10),mod(monthP.branch+(forward?1:-1)*(i+1),12))}))};
     }
-    return {solar,lunar,today:fmt(today),ageExact,currentSolar,date:fmt(solar),lunarDate:fmt(lunar),known,chart,counts,alternatives,nearby,term,annual,currentYear,months,luck,dayStem:dayP.stem,ageYears};
+    return {zone,ambiguousTime:wall.ambiguous,solar,lunar,today:fmt(today),ageExact,currentSolar,date:fmt(solar),lunarDate:fmt(lunar),known,chart,counts,alternatives,nearby,term,annual,currentYear,months,luck,dayStem:dayP.stem,ageYears};
   }
   return {reading,terms,convert,solarPillars};
 }
+

@@ -655,6 +655,70 @@ async function testRelease(browser,device,automatic=false) {
   } finally { servedRelease=release; await page.close(); }
 }
 
+async function testCompatibility(browser){
+  for(const language of ['ko','en']){
+    const page=await browser.newPage({viewport:{width:language==='en'?320:390,height:900},serviceWorkers:'block',acceptDownloads:true});
+    await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    const base=origin+'/'+language+'/saju/';
+    await page.goto(base+'compatibility/');
+    await page.locator('#compat-form[data-ready="true"]').waitFor();
+    assert.equal(await page.locator('input[name="compat-kind"]').count(),6);
+    await page.locator('input[name="compat-kind"][value="marriage"]').check();
+    await page.locator('#person-a-name').fill('<A>');
+    await page.locator('#person-a-date').fill('1990-05-14');
+    await page.locator('#person-a-time').fill('10:30');
+    await page.locator('#person-a-zone').selectOption(language==='en'?'America/New_York':'Asia/Seoul');
+    await page.locator('#person-b-name').fill('<B>');
+    await page.locator('#person-b-date').fill('1992-07-23');
+    await page.locator('#person-b-unknown').check();
+    await page.locator('#person-b-zone').selectOption(language==='en'?'America/Los_Angeles':'Asia/Seoul');
+    await page.locator('#compat-form button[type="submit"]').click();
+    await page.locator('.compat-score').waitFor();
+    assert.equal(await page.locator('.compat-bar').count(),5);
+    assert.equal(await page.locator('.compat-result-card').count(),4);
+    assert.match(await page.locator('#compat-subtitle').textContent(),/<A>.*<B>/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const score=await page.locator('.compat-score-number').textContent();
+    await page.reload();
+    await page.locator('.compat-score').waitFor();
+    assert.equal(await page.locator('.compat-score-number').textContent(),score);
+    if(browser.browserType().name()==='chromium'){
+      const download=page.waitForEvent('download');
+      await page.locator('#compat-download').click();
+      assert.match((await download).suggestedFilename(),/\.png$/);
+    }
+    await page.locator('#navigation a[href="/'+language+'/#records"]').click();
+    await page.locator('[data-action="restore-compatibility"]').waitFor();
+    await page.locator('[data-action="restore-compatibility"]').click();
+    await page.locator('.compat-score').waitFor();
+    assert.equal(await page.locator('.compat-score-number').textContent(),score);
+    await page.locator('#navigation a[href="/'+language+'/#records"]').click();
+    await page.locator('[data-action="remove-compatibility"]').click();
+    await page.locator('.mm-record-empty').waitFor();
+    if(language==='en'){
+      await page.goto(base);
+      await page.locator('#saju-form[data-ready="true"]').waitFor();
+      await page.locator('#saju-name').fill('Alex');
+      await page.locator('#saju-date').fill('1980-05-14');
+      await page.locator('#saju-time').fill('10:00');
+      await page.locator('#saju-zone').selectOption('America/Los_Angeles');
+      await page.locator('input[name="direction"][value="male"]').check();
+      await page.locator('#saju-form button[type="submit"]').click();
+      await page.locator('.saju-chart').waitFor();
+      assert.match(await page.locator('h1').textContent(),/Alex.*Four Pillars/);
+      assert.equal(await page.locator('.saju-story-chapter').count(),7);
+      assert.equal(await page.locator('.saju-month').count(),12);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.locator('#navigation a[href="/en/#records"]').click();
+      await page.locator('[data-action="restore-saju"]').click();
+      await page.locator('.saju-chart').waitFor();
+      assert.ok(page.url().endsWith('/en/saju/result/'));
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+}
 async function testReadings(browser){
   for(const language of ['ko','en']) for(const width of [320,390,1440]){
     const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
@@ -964,6 +1028,7 @@ try {
   assert.ok(!sitemap.includes(encodeURIComponent('편의점-영수증')));
   console.log('Search publishing scope verified: primary, supplementary and bilingual worksheet.');
   for(const browser of browsers)await testReadings(browser);
+  for(const browser of browsers)await testCompatibility(browser);
   await testAnalyticsConsent(browsers[0]);
   await testRelease(browsers[0],devices['Pixel 7']);
   await testRelease(browsers[1],devices['iPhone 13']);
