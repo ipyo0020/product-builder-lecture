@@ -58,9 +58,15 @@ async function swipe(page,{selector='#content',x=305,y=350,dx=-165,dy=0}={}) {
 
 const active=async (page,route,menu=route)=>{
   await page.waitForURL(origin+'/en/#'+route,{timeout:7000});
-  await page.locator('#navigation a[href="#'+menu+'"][aria-current="page"]').waitFor();
+  await page.locator('#navigation a[href="#'+menu+'"][aria-current="page"]').waitFor({state:'attached'});
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://mongmongai.com/en/');
 };
+
+async function clickNav(page,route){
+  const link=page.locator('#navigation a[href="#'+route+'"]');
+  if(!await link.isVisible()) await page.locator('.navigation-more-toggle').click();
+  await link.click();
+}
 
 async function open(browser,options,{standalone=false}={}) {
   const page=await browser.newPage(options);
@@ -381,7 +387,7 @@ async function testTypography(browser,options,language) {
       const computed=await page.locator(selector).first().evaluate(element=>getComputedStyle(element).fontFamily);
       assert.ok(computed.includes(family),selector+' uses '+computed);
     };
-    for (const selector of ['#content h1','.composer-heading h2']) await usesFont(selector,display);
+    for (const selector of ['#content h1','.composer-heading h2']) await usesFont(selector,'Pretendard Variable');
     for (const selector of ['#dream','.navigation a','.site-footer']) {
       await usesFont(selector,'Pretendard Variable');
     }
@@ -422,7 +428,7 @@ async function testTypography(browser,options,language) {
     });
     console.log('BRAND_LINES',language,JSON.stringify(breaks));
     assert.ok(breaks.fits && breaks.title.length<=2 && breaks.sub.length<=4 && breaks.hint.length<=3);
-    assert.ok(breaks.title.length && breaks.sub.length>=2 && breaks.hint.length && breaks.cta.length===1);
+    assert.ok(breaks.title.length && breaks.sub.length>=1 && breaks.hint.length && breaks.cta.length===1);
     if (!ko) assert.equal(breaks.sub.join(' '),'Every dream has a story. Explore dream scenes, feelings and traditional interpretations with Mongmong.');
     const footer=await page.locator('.site-footer').evaluate(footer=>{
       const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
@@ -436,7 +442,7 @@ async function testTypography(browser,options,language) {
     assert.equal(footer.groups,3);
     assert.ok(footer.icons.length>=6);
     assert.ok(footer.icons.every(icon=>icon.join()===footer.icons[0].join() && icon[0]==='44px' && icon[1]==='44px'));
-    assert.equal(footer.stacked,Boolean(options.isMobile));
+    assert.equal(footer.stacked,true);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
 
     await page.locator(`input[name="dream-game"][value="${game}"] + .lottery-choice-content`).click();
@@ -485,6 +491,11 @@ async function testTypography(browser,options,language) {
     const displayed=(await tiles.allTextContents()).map(Number);
     assert.deepEqual(displayed,game==='lotto645'?numbers:[...numbers,8]);
     assert.equal(initialRequests,1);
+    await clickNav(page,'records');
+    await page.locator('.mm-history-card').first().waitFor();
+    await page.locator('.mm-history-card [data-action="restore-reading"]').first().click();
+    await page.waitForURL(origin+'/'+language+'/#result');
+    await lucky.waitFor();
     assert.equal(await page.locator('[data-global="generate-lucky"], .lucky-locked, .display-ad').count(),0);
     assert.equal(await page.locator('#content [data-share-block="result"]').count(),1);
     assert.equal(await page.locator('#content [data-global="hall-copy-code"]').count(),0);
@@ -557,7 +568,7 @@ async function testTypography(browser,options,language) {
     await page.locator('[data-square-action="filter"][data-filter="card"]').click();
     await page.waitForFunction(()=>document.querySelector('.square-pagination').hidden &&
       document.querySelectorAll('[data-square-feed] .square-card-image').length===2);
-    await page.locator('#navigation a[href="#info"]').click();
+    await clickNav(page,'info');
     await page.locator('#content [data-global="hall-manage"]').click();
     await page.locator('#modal [data-global="hall-copy-code"]').waitFor();
     assert.equal(await page.locator('#modal #hall-code').inputValue(),'fixture-management-code');
@@ -645,8 +656,16 @@ async function testReadings(browser){
       if(url.includes('ads-partners.coupang.com'))requests++;
       return url.startsWith(origin+'/') ? route.continue() : route.abort();
     });
-    await page.goto(origin+'/'+language+'/#home');
-    await page.locator('#dream-form + .home-readings').waitFor();
+    await page.goto(origin+'/'+language+'/#start');
+    await page.locator('.home-readings').waitFor();
+    await page.locator('.mm-hero-action').waitFor();
+    assert.equal(await page.locator('#dream-form').count(),0);
+    await page.locator('.mm-hero-action').click();
+    await page.locator('#dream-form').waitFor();
+    await clickNav(page,'records');
+    await page.locator('.mm-record-empty').waitFor();
+    await clickNav(page,'start');
+    await page.locator('.mm-dashboard').waitFor();
     const links=page.locator('.home-readings > div > a');
     assert.equal(await links.count(),3);
     const first=await links.first().boundingBox();
@@ -669,9 +688,9 @@ async function testReadings(browser){
     assert.equal(await page.locator('meta[name="robots"][content="noindex"]').count(),0);
     assert.equal(await page.locator('script[src*="analytics"],#optional-analytics,.display-ad').count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await page.goto(origin+'/'+language+'/#home');
+    await page.goto(origin+'/'+language+'/#start');
     if (language==='ko') {
-      await page.locator('.home-saju a').click();
+      await page.locator('.mm-saju a').click();
       await page.locator('#saju-form[data-ready="true"]').waitFor();
       const sajuErrors=[];
       page.on('pageerror',err=>sajuErrors.push(err.message));
@@ -798,13 +817,13 @@ async function testReadings(browser){
       await page.locator('#saju-form[data-ready="true"]').waitFor();
       await page.goto(origin+'/ko/saju/result/');
       await page.locator('#saju-result a.article-cta').waitFor();
-      await page.goto(origin+'/ko/#home');
+      await page.goto(origin+'/ko/#start');
       await page.locator('.home-lab header a').click();
       await page.locator('.lab-grid a').first().click();
       await page.locator('.lab time').waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
-    await page.goto(origin+'/'+language+'/#home');
+    await page.goto(origin+'/'+language+'/#start');
     await links.first().click();
     await page.locator('.dream-scenarios').waitFor();
     assert.equal(await page.locator('article h3').count(),5);
@@ -853,7 +872,7 @@ async function testAnalyticsConsent(browser) {
     const consent=await page.evaluate(()=>window.dataLayer.filter(entry=>entry[0]==='consent').map(entry=>[entry[1],entry[2]]));
     assert.deepEqual(consent.map(([mode,state])=>[mode,state.analytics_storage]),[['default','denied'],['update','granted']]);
     assert.ok(consent.every(([,state])=>['ad_storage','ad_user_data','ad_personalization'].every(key=>state[key]==='denied')));
-    await page.locator('#navigation a[href="#dictionary"]').click();
+    await clickNav(page,'dictionary');
     await page.waitForFunction(()=>window.dataLayer.some(entry=>entry[0]==='event' && entry[1]==='page_view' &&
       entry[2].send_to==='G-H1V2FT25BX' && entry[2].page_location==='https://mongmongai.com/ko/dictionary/'));
     // The withdrawal reloads the document. Preserve evidence in test-only session storage.
@@ -899,7 +918,7 @@ try {
   const desktop=await open(browsers[0],{});
   await swipe(desktop);
   await active(desktop,'home');
-  await desktop.locator('#navigation a[href="#dictionary"]').click();
+  await clickNav(desktop,'dictionary');
   await active(desktop,'dictionary');
   await testTypography(browsers[1],devices['iPhone 13'],'ko');
   await testTypography(browsers[0],{viewport:{width:1366,height:900}},'ko');

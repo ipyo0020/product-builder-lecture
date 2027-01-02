@@ -133,3 +133,43 @@
 .saju-personal-period { margin:.85rem 0; padding:.7rem .85rem; border-left:2px solid #c9aa77; background:#25243a; border-radius:0 .55rem .55rem 0; }
 .saju-personal-period > strong { color:#f0d59e; font-size:.9rem; }
 .saju-personal-period p { margin:.35rem 0; color:#e5dfee; font-size:.94rem; line-height:1.7; overflow-wrap:anywhere; word-break:keep-all; }
+
+/* Saju: consistent light surfaces and comfortable long-form reading. */
+.saju-main{color:#292344}
+.saju-hero>span,.saju-editorial h2,.saju-section h2,.saju-highlight h3,.saju-detail-fields dt,.saju-story-hero h3,.saju-story-chapter h3,.story-likes strong,.story-method h4,.saju-personal-period>strong,.life-topic,.life-period strong,.saju-current-period strong,.saju-life-stage .life-calendar{color:#6447b0}
+.saju-hero h1,.life-stage-head h3,.saju-insights h3{color:#292344}
+.saju-hero p,.saju-main small,.saju-note,.saju-state,.saju-footer,.saju-section .life-source,.saju-life-stage .life-source,.life-period summary span,.story-basis,.story-basis p,.story-method,.saju-story-hero .saju-story-note{color:#666077}
+#saju-form input[type=text],#saju-form input:not([type]),#saju-form input[type=time]{color:#292344;background:#fff;border-color:#c9bfd7;min-height:48px}
+.saju-options label{border-color:#d9d1e2;min-height:44px}
+.saju-options label:has(input:checked){border-color:#6447b0;background:#eee7fa}
+.saju-main input[type=radio],.saju-main input[type=checkbox]{accent-color:#6447b0}
+.saju-primary{background:#6447b0;color:white;border-radius:14px;min-height:48px}
+.saju-primary:hover{background:#4d3495}
+.saju-main button:focus-visible,.saju-main input:focus-visible,.saju-main summary:focus-visible{outline-color:#9877dc}
+.saju-error,.saju-warning{color:#8d3a26;background:#fff1e8;border-color:#e7b9a7}
+.saju-section,.saju-main .saju-story-chapter,.saju-life-stage{background:#fff;border-color:#e9e5ed;border-radius:20px}
+.saju-editorial p,.saju-section p,.saju-detail-fields dd,.saju-personal-period p{color:#494358}
+.saju-pillar,.saju-luck>div{background:#f8f6fb;border-color:#e9e5ed}
+.saju-pillar.day-master,.saju-luck .luck-active{border-color:#a98bd9;background:#eee7fa}
+.saju-pillar p{color:#666077}
+.element-0{color:#276749}.element-1{color:#ab434a}.element-2{color:#81531d}.element-3{color:#655b74}.element-4{color:#29619b}
+.element-track{background:#e7e3ee}
+.saju-highlight,.saju-story-hero,.saju-life-stage.life-current{background:linear-gradient(145deg,#eee7fa,#f9f6fd);border-color:#d6c6ec}
+.saju-insights>div,.saju-month,.life-periods,.saju-detail-fields>div,.story-method,.saju-story-hero .saju-story-note{border-color:#e9e5ed}
+.saju-month summary,.life-period summary,.story-basis summary,.story-method summary{min-height:44px}
+.saju-month summary::after,.life-period summary::after,.saju-luck strong{color:#6447b0}
+.saju-actions button,.saju-result-nav a{color:#6447b0;border-color:#d6c6ec;background:#fff;min-height:44px}
+.saju-result-nav a:hover,.saju-result-nav a:focus-visible{background:#eee7fa}
+.saju-loader{background:radial-gradient(ellipse at 50% 35%,#eee7fa,#f9f6fd 70%);border-color:#d6c6ec}
+.saju-loader strong{color:#292344}.saju-loader p{color:#666077}
+.saju-loader-mascot{background:radial-gradient(circle,#d5c7f4,transparent 68%)}
+.saju-loader-dots i{background:#6447b0}
+.saju-life-list{border-color:#d6c6ec}
+.saju-life-stage::before{background:#a98bd9;box-shadow:0 0 0 3px #fff}
+.saju-life-stage.life-current::before{background:#6447b0}
+.life-phase{color:#6447b0;border-color:#d6c6ec}
+.life-current .life-phase{color:white;background:#6447b0;border-color:#6447b0}
+.saju-current-period,.story-likes,.saju-personal-period{background:#f5f2f9;border-color:#d6c6ec}
+.story-likes li{color:#494358;border-color:#d6c6ec}
+.saju-personal-period{border-left-color:#9877dc}
+.life-period.active-period{border-left-color:#6447b0}
