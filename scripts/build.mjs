@@ -22,7 +22,8 @@ import {siteFooter} from '../app/footer.js';
 import {shareControls} from '../app/share.js';
 import {homeStats} from '../app/service-stats.js';
 import {dreamGuide} from '../app/dream-guide.js';
-import {sajuPage,sajuResultPage} from '../app/saju-page.js';
+import {sajuPage,sajuResultPage,sajuPageEn,sajuResultPageEn} from '../app/saju-page.js';
+import {compatibilityPage} from '../app/compatibility-page.js';
 const languages={ko,en};
 const dictionaries={ko:symbols,en:englishSymbols};
 const localLivePreview=process.argv.includes('--live-preview');
@@ -461,12 +462,19 @@ async function writeLab(post) {
     </main><script type="module">import {analytics} from "/app/analytics.js";analytics();</script></body></html>`);
   urls.push('/ko/'+path);
 }
-for(const [path,page,draft] of [['saju/',sajuPage,false],['saju/result/',sajuResultPage,true]]){
-  const trail=[['몽몽이','/ko/'],['무료 사주','/ko/saju/']];
-  if(draft)trail.push(['사주 결과','/ko/saju/result/']);
-  await mkdir(output+'/ko/'+path,{recursive:true});
-  await writeFile(output+'/ko/'+path+'index.html',versionAssets(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head('ko',path,page.title,page.description,{translated:false,draft})}${breadcrumbData(trail)}<link rel="stylesheet" href="/app/article.css"><link rel="stylesheet" href="/app/saju.css"><link rel="stylesheet" href="/app/saju-shell.css"><link rel="stylesheet" href="/app/light-theme.css"></head><body class="saju-screen"><header class="topbar"><div class="top-inner"><a class="brand" href="/ko/#start" aria-label="몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word">몽몽이</span></a><nav class="navigation" id="navigation" aria-label="주 메뉴">${dashboardNavigation("ko",{crossPage:true,current:"/ko/saju/"})}</nav><div class="top-controls"><a class="language-toggle" href="/en/" lang="en">English</a></div></div></header><div class="page-swipe-surface"><main class="saju-main">${page.html}</main></div><script type="module" src="/app/saju-ui.js"></script></body></html>`));
-  if(!draft)urls.push('/ko/'+path);
+for(const code of ['ko','en']){
+ const ko=code==='ko',other=ko?'en':'ko';
+ for(const [path,page,draft,isCompat] of [
+  ['saju/',ko?sajuPage:sajuPageEn,false,false],['saju/result/',ko?sajuResultPage:sajuResultPageEn,true,false],
+  ['saju/compatibility/',compatibilityPage(code,false),false,true],['saju/compatibility/result/',compatibilityPage(code,true),true,true]
+ ]){
+  const trail=[[ko?'몽몽이':'Mongmong','/'+code+'/'],[ko?'무료 사주':'Free Four Pillars','/'+code+'/saju/']];
+  if(isCompat)trail.push([ko?'궁합 보기':'Compatibility','/'+code+'/saju/compatibility/']);
+  if(draft)trail.push([ko?'결과':'Reading result','/'+code+'/'+path]);
+  await mkdir(output+'/'+code+'/'+path,{recursive:true});
+  await writeFile(output+'/'+code+'/'+path+'index.html',versionAssets(`<!doctype html><html lang="${code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head(code,path,page.title,page.description,{translated:true,draft})}${breadcrumbData(trail)}<link rel="stylesheet" href="/app/article.css"><link rel="stylesheet" href="/app/saju.css"><link rel="stylesheet" href="/app/saju-shell.css"><link rel="stylesheet" href="/app/light-theme.css"><link rel="stylesheet" href="/app/compatibility.css"></head><body class="saju-screen"><header class="topbar"><div class="top-inner"><a class="brand" href="/${code}/#start" aria-label="${ko?"몽몽이 홈":"Mongmong home"}"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word">${ko?"몽몽이":"Mongmong"}</span></a><nav class="navigation" id="navigation" aria-label="${ko?"주 메뉴":"Main menu"}">${dashboardNavigation(code,{crossPage:true,current:"/"+code+"/saju/"})}</nav><div class="top-controls"><a class="language-toggle" href="/${other}/${path}" lang="${other}">${ko?"English":"한국어"}</a></div></div></header><div class="page-swipe-surface"><main class="saju-main">${page.html}</main></div><script type="module" src="/app/${isCompat?"compatibility-ui":"saju-ui"}.js"></script></body></html>`));
+  if(!draft)urls.push('/'+code+'/'+path);
+ }
 }
 await writeLab();
 for(const post of lab)await writeLab(post);

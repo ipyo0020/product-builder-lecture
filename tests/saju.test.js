@@ -293,3 +293,13 @@ test('same day stem should not make all annual readings identical; equivalent so
   assert.deepEqual(sajuStory(a),sajuStory(c));
   assert.deepEqual(personalPeriodProfile(a,a.annual),personalPeriodProfile(c,c.annual));
 });
+
+
+test('US local clock time respects daylight saving and solar term crossing',()=>{
+  const a=read({zone:'America/Los_Angeles',day:4,hour:0,minute:15});
+  const b=read({zone:'America/Los_Angeles',day:4,hour:0,minute:40});
+  assert.notEqual(a.chart[0].han,b.chart[0].han);
+  assert.notEqual(a.chart[1].han,b.chart[1].han);
+  assert.throws(()=>read({zone:'America/New_York',month:3,day:10,hour:2,minute:30}));
+  assert.equal(read({zone:'America/New_York',month:11,day:3,hour:1,minute:30}).ambiguousTime,true);
+});

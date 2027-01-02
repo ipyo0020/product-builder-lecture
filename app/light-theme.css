@@ -81,7 +81,7 @@ body {background:var(--bg);color:var(--ink);line-height:1.65}
 .mm-record-link {display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;background:var(--mm-soft);color:var(--mm-deep);font-weight:750}
 .mm-record-card > p {font-size:.78rem;line-height:1.5;color:var(--muted);margin-top:12px;text-align:center}
 .mm-dashboard-stats {grid-area:stats;min-width:0}
-html[lang=en] .mm-dashboard-grid {grid-template-areas:"hero records" "services stats"}
+
 .mm-editorial {max-width:1060px;padding-block:8px 0}
 .mm-editorial .home-saju {display:none} /* This feature is already visible in the dashboard. */
 .mm-history-card {padding:20px;display:grid;gap:8px}

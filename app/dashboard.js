@@ -20,12 +20,12 @@ export function dashboardNavigation(language,{development=false,staticPage=false
  const items=[
   ['#start',t('홈','Home'),'home'],
   ['#home',t('꿈 해몽','Dream reading'),'moon'],
-  [ko?'/ko/saju/':(staticPage?'/en/dictionary/':'#dictionary'),ko?'사주':'Dictionary',ko?'stars':'book'],
+  ['/'+language+'/saju/',ko?'사주':'Saju','stars'],
   ['#dream-square',t('꿈 광장','Dream Square'),'users'],
-  ['#records',t('내 기록','My dreams'),'bookmark']
+  ['#records',t('내 기록','My readings'),'bookmark']
  ];
  const extra=[
-  ...(ko?[[staticPage?'/ko/dictionary/':'#dictionary','꿈 해몽 사전','book']]:[]),
+  [staticPage?'/'+language+'/dictionary/':'#dictionary',t('꿈 해몽 사전','Dictionary'),'book'],
   ['#hall',t('명예의 전당','Hall of Fame'),'trophy'],
   ['#info',t('이용 안내','Settings & info'),'info']
  ];
@@ -44,13 +44,14 @@ export function dashboardHome(language,{stats='',record=null,count=0,staticPage=
  <header class="mm-home-heading"><h1>${t('꿈과 나를 만나는 시간','A little time for your dreams')}</h1><p>${t('몽몽이와 꿈의 의미를 찾아보세요.','Discover the meaning of your dreams with Mongmong.')}</p></header>
  <div class="mm-dashboard-grid">
  <section class="mm-hero"><div class="mm-hero-copy"><h2>${t('어젯밤<br>무슨 꿈을<br>꾸셨나요?','What did<br>you dream<br>last night?')}</h2><p>${t('꿈 이야기와 함께<br>나만의 행운번호를 만나보세요.','Explore your dream and discover your lucky numbers.')}</p></div><span class="mm-star" aria-hidden="true">✦</span><img src="/mongmongi-mascot.webp" width="1170" height="1344" alt="" class="mm-hero-dog" fetchpriority="high"><a class="primary mm-hero-action" href="#home">${t('꿈 해몽 시작','Start reading')} ${icon('arrow')}</a></section>
- ${ko?`<section class="mm-saju"><a href="/ko/saju/"><span class="mm-saju-orbit">${icon('orbit')}</span><span class="mm-tool-text"><strong>나의 무료 사주</strong><small>나의 성향부터 올해와 평생의 운세까지</small></span><span class="mm-chevron">${icon('chevron')}</span></a></section>`:''}
+ ${`<section class="mm-saju"><a href="/${language}/saju/"><span class="mm-saju-orbit">${icon('orbit')}</span><span class="mm-tool-text"><strong>${t('나의 무료 사주','Free Four Pillars')}</strong><small>${t('나의 성향부터 올해와 평생의 운세까지','Explore personality, this year and life stages')}</small></span><span class="mm-chevron">${icon('chevron')}</span></a></section>`}
  <section class="mm-services"><h2>${t('몽몽이와 더 알아보기','Explore with Mongmong')}</h2><div class="mm-tool-list">
+ ${tool('/'+language+'/saju/compatibility/',t('궁합 보기','Compatibility'),t('연인, 결혼, 친구 등 여섯 가지 관계','Romance, marriage, friends and more'),'users','rose')}
  ${tool(dictionary,t('꿈 해몽 사전','Dream dictionary'),t('꿈속에 등장한 상징을 찾아요','Find symbols from your dream'),'book','gold')}
  ${tool('#hall',t('명예의 전당','Hall of Fame'),t('회차별 행운번호 일치 기록','Explore official number matches'),'trophy','green')}
  ${tool('#dream-square',t('꿈 광장','Dream Square'),t('다른 사람들의 꿈 이야기','Dream stories from the community'),'users','rose')}
  </div></section>
- <section class="mm-records"><div class="mm-section-head"><h2>${t('내 꿈 기록','My dreams')}</h2><a href="#records">${t('전체 보기','See all')} ${icon('chevron')}</a></div><div class="mm-record-card"><div class="mm-record-top"><span class="mm-tool-icon mm-blue">${icon('bookmark')}</span>${latest}</div><a class="mm-record-link" href="#records">${t('내 기록 보기','View my dreams')}</a><p>${t('최근 10개의 기록은 이 브라우저에 저장돼요.','Your 10 most recent readings are saved in this browser.')}</p></div></section>
+ <section class="mm-records"><div class="mm-section-head"><h2>${t('내 기록','My readings')}</h2><a href="#records">${t('전체 보기','See all')} ${icon('chevron')}</a></div><div class="mm-record-card"><div class="mm-record-top"><span class="mm-tool-icon mm-blue">${icon('bookmark')}</span>${latest}</div><a class="mm-record-link" href="#records">${t('내 기록 보기','View my readings')}</a><p>${t('꿈·사주·궁합 각각 최근 10건이 저장돼요.','Your last 10 readings of each type stay in this browser.')}</p></div></section>
  <div class="mm-dashboard-stats">${stats}</div>
  </div></div>`;
 }
