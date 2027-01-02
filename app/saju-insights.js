@@ -14,6 +14,24 @@ export const GODS={
   편인:{title:'궁금한 것을 깊이 알아보기',meaning:'남들이 지나친 이유를 찾아보고 새롭게 생각해 보는 흐름이에요.',strength:'답을 외우기보다 왜 그런지 직접 알아보는 데 즐거움을 찾아보세요.',watch:'오래 생각만 하다 실제로 해 보는 일을 미루지 않는지 돌아보세요.',work:'새 기술을 배우거나 복잡한 문제의 이유를 자세히 알아보는 활동이 어울려요.',money:'새로운 돈 이야기를 들었다면 확인된 사실인지 먼저 알아보세요.',relation:'혼자 생각할 시간을 갖되 가까운 사람에게도 내 마음을 조금씩 들려주세요.',action:'궁금한 것 하나를 골라 직접 알아보고 배운 내용을 작은 활동으로 확인해 보세요.'},
   정인:{title:'배우고 나누기',meaning:'새로운 것을 배우고 내가 아는 것을 다른 사람과 나누는 흐름이에요.',strength:'천천히 배운 뒤 다른 사람도 알기 쉽게 설명해 보는 데 관심을 가져 보세요.',watch:'완벽하게 준비할 때까지 기다리느라 즐거운 일을 놓치지는 않는지 돌아보세요.',work:'가르치기, 글 정리하기, 사람 돌보기처럼 배운 것을 다른 사람과 나누는 일이 어울려요.',money:'앞으로 필요한 돈과 지금 가진 돈을 적어 생활에 필요한 준비를 확인하세요.',relation:'상대를 챙기기도 하고 힘들 때는 나도 도움을 받을 수 있도록 이야기해 보세요.',action:'새로 알게 된 것을 짧게 적거나 주변 사람에게 쉽게 설명해 보세요.'}
 };
+// Child and teen results avoid grown-up employment, income and romance advice.
+const YOUNG={
+  비견:{work:'좋아하는 놀이나 공부를 스스로 골라 조금씩 연습해 이뤄 보는 것이 잘 어울려요.',money:'아끼는 물건을 직접 챙기고 용돈이 있다면 필요한 것부터 골라 보세요.',relation:'친구나 가족에게 내 생각을 말하고 서로의 선택도 존중해 보세요.',action:'혼자 해 보고 싶은 작은 일 하나를 골라 보세요.'},
+  겁재:{work:'친구와 함께 놀거나 서로 잘하는 것을 알려 주며 배우는 활동이 어울려요.',money:'친구와 물건이나 간식을 나눌 때 모두에게 공평한 방법을 이야기해 보세요.',relation:'친구와 힘을 모으고 서로 고마웠던 일을 말해 보세요.',action:'같이 만들거나 해결할 놀이 하나를 찾아보세요.'},
+  식신:{work:'그림 그리기, 만들기, 실험처럼 손으로 배워 보는 활동이 어울려요.',money:'좋아하는 놀이에 필요한 물건을 잘 보관하고 오래 쓸 수 있게 챙겨 보세요.',relation:'가족이나 친구와 직접 만든 것을 보여 주고 함께 즐겨 보세요.',action:'좋아하는 작품을 하나 끝까지 만들어 보세요.'},
+  상관:{work:'왜 그런지 질문하고 그림이나 글로 나만의 생각을 표현해 보는 일이 어울려요.',money:'새 물건이 갖고 싶다면 집에 있는 물건으로도 할 수 있는지 생각해 보세요.',relation:'다른 친구의 생각도 들어 보고 내 이야기를 차분히 말해 보세요.',action:'늘 하던 놀이의 새로운 방법을 생각해 보세요.'},
+  편재:{work:'아직 해 보지 못한 수업이나 놀이를 여러 가지 경험해 보는 일이 어울려요.',money:'갖고 싶은 것이 많을 때 가장 필요한 것 하나부터 골라 보세요.',relation:'새로운 친구에게 먼저 인사하거나 익숙한 친구와 다른 활동을 해 보세요.',action:'가족이나 친구와 한 번도 해 보지 않은 안전한 놀이를 골라 보세요.'},
+  정재:{work:'공부와 놀이를 할 시간을 정하고 작은 목표를 하나씩 이루는 일이 어울려요.',money:'용돈이 생기면 얼마를 쓰고 얼마를 남겼는지 적어 보세요.',relation:'친구와 정한 약속을 지키고 갑자기 바뀌면 알려 주세요.',action:'오늘 할 일 하나를 적고 끝냈을 때 표시해 보세요.'},
+  편관:{work:'어려운 과제도 작은 부분부터 도전하고 모르는 것은 물어보는 방식이 좋아요.',money:'필요한 물건이 있다면 가까운 어른에게 먼저 이야기하고 함께 골라 보세요.',relation:'힘든 일이 있으면 혼자 참지 말고 믿을 만한 어른이나 친구에게 알려 주세요.',action:'처음 어려웠던 놀이를 쉬운 단계부터 다시 해 보세요.'},
+  정관:{work:'해야 할 일을 차례대로 해 보고 작은 역할을 맡아 보는 방식이 어울려요.',money:'가족과 정한 물건 사용 약속이나 용돈 약속을 지켜 보세요.',relation:'함께 놀 때 서로의 순서와 약속을 똑같이 소중히 여겨 주세요.',action:'친구나 가족과 지킬 수 있는 약속 하나를 정해 보세요.'},
+  편인:{work:'궁금한 내용 하나를 골라 책을 읽거나 여러 이야기를 찾아보는 활동이 어울려요.',money:'새 물건을 사기 전에 정말 필요한지 어른과 함께 알아보세요.',relation:'혼자 생각할 시간도 갖고 재미있게 알게 된 것을 친구에게 들려주세요.',action:'왜 그런지 궁금했던 질문 하나를 알아보세요.'},
+  정인:{work:'천천히 배우고 내가 이해한 것을 내 말로 다시 이야기해 보는 방법이 어울려요.',money:'아끼는 물건을 잘 챙기고 필요한 것이 있다면 가까운 어른에게 말해 보세요.',relation:'친구가 궁금한 것을 함께 알아보고 나도 모르는 것은 물어보세요.',action:'오늘 새로 배운 것을 가족이나 친구에게 설명해 보세요.'}
+};
+export function youngLifeFields(god,branchGod,age){
+  const a=YOUNG[god],b=YOUNG[branchGod];
+  if(age<6)return {work:'보호자와 함께 안전한 놀이를 골라 여러 가지를 경험해 보세요. '+a.work,money:'아직 돈을 직접 관리할 나이는 아니에요. 아끼는 장난감을 함께 정리하며 물건을 소중히 여기는 법을 배워 보세요.',relation:'가까운 어른이 아이의 표현을 잘 들어 주고 편안한 시간을 함께 보내 주세요.',action:'좋아하는 놀이를 보호자와 함께 골라 보세요.'};
+  return {work:a.work,money:a.money,relation:b.relation,action:b.action};
+}
 const DAY_NAMES=[
  ['곧게 자라는 나무','긴 방향을 세우고 차근차근 진행하는 이미지','목표를 고집하기보다 진행하며 방향을 조정하는 유연함'],
  ['부드럽게 뻗는 풀과 덩굴','환경을 관찰하고 관계 속에서 길을 만드는 이미지','상대에게 맞추는 것과 나의 의사를 표현하는 것의 균형'],
@@ -51,6 +69,7 @@ export function natalProfile(r){
   const dominant=godCounts.filter(x=>x.count===godCounts[0]?.count);
   const wealth=positions.filter(p=>isWealth(p.god));
   const wealthGods=[...new Set(wealth.map(p=>p.god))];
+  const young=r.ageYears<18?youngLifeFields(workGod??relationshipGod,relationshipGod,r.ageYears):null;
   const wealthBody=wealthGods.length?wealthGods.map(g=>GODS[g].money).join(' ')+' 사주에서 돈과 생활을 돌보는 방법을 읽어 본 것이지, 돈을 많이 벌거나 당첨된다는 뜻은 아니에요.':'사주 글자에서 돈과 관련된 표시를 찾기 어려운 경우예요. 돈이 없거나 불운하다는 뜻은 아니에요. 실제 생활에서 들어오는 돈과 나가는 돈을 돌아보세요.';
   return {
     title:`${image}의 성향`,
@@ -58,12 +77,12 @@ export function natalProfile(r){
     strengths:month?`${GODS[workGod].strength} 여기에 ${GODS[seasonGod].title}라는 월지의 주제도 더해져요. ${GODS[seasonGod].action}`:`${character}를 일상의 선택에 비춰 보세요. ${GODS[relationshipGod].strength}`,
     caution:`${caution}을 함께 기억해 보세요. ${month?GODS[workGod].watch:GODS[relationshipGod].watch}`,
     dominant:dominant.length?dominant.map(x=>`${x.god}(${GODS[x.god].title}, ${x.count}회)`).join(' · '):'확인 가능한 항목 없음',
-    elements:`표면에서 가장 많이 나타나는 오행은 ${prominent.join('·')}입니다. ${prominent.map(x=>ELEMENT_WORDS[ELEMENTS.indexOf(x)]).join(', ')}의 상징을 함께 읽어 보세요. ${missing.length?`표면에 ${missing.join('·')} 글자가 보이지 않아도 결핍이나 불운을 의미하지 않습니다. ${missing.map(x=>ELEMENT_ACTIONS[ELEMENTS.indexOf(x)]).join(', ')} 같은 활동을 생활 속 점검 주제로 활용할 수 있어요.`:'다섯 오행이 표면에 모두 나타나지만 실제 균형이나 세력이 확정되는 것은 아니에요.'}`,
+    elements:`사주 글자에 가장 많이 나온 다섯 가지 자연의 기운 중 하나는 ${prominent.join('·')}이에요. ${prominent.map(x=>ELEMENT_WORDS[ELEMENTS.indexOf(x)]).join(', ')}의 상징을 함께 읽어 보세요. ${missing.length?`${missing.join('·')} 글자가 보이지 않더라도 무언가 부족하다거나 운이 나쁘다는 뜻은 아니에요. ${missing.map(x=>ELEMENT_ACTIONS[ELEMENTS.indexOf(x)]).join(', ')} 같은 활동을 생활 속 점검 주제로 활용할 수 있어요.`:'나무, 불, 흙, 쇠, 물이 사주 글자에 모두 있지만 이것만으로 완벽한 균형을 이뤘다고 할 수는 없어요.'}`,
     cards:[
-      {title:'직업·학업과 적성',basis:month?`월주 ${describe(month,workGod)} · 월지 ${seasonGod}`:'일간·일지 기준 (월주 불확실)',body:month?`${GODS[workGod].work} ${GODS[seasonGod].watch} 실제로 좋아하고 잘하는 일인지도 함께 생각해 보세요.`:`${GODS[relationshipGod].work} 태어난 달의 글자를 확실하게 알기 어려워 이보다 자세한 직업 이야기는 하지 않아요.`},
-      {title:'재물·생활 기반',basis:wealth.length?wealth.map(p=>`${p.label} ${p.god}`).join(' · '):'확인된 원국의 대표 기운',body:wealthBody},
-      {title:'연애·가족·인간관계',basis:`일지 ${day.label} · ${relationshipGod}`,body:`${GODS[relationshipGod].relation} ${GODS[relationshipGod].watch} 누구와 언제 만나거나 결혼한다는 뜻은 아니에요.`},
-      {title:'장기적인 관심사와 생활 방식',basis:hour?`시주 ${describe(hour,hourGod)}`:'일간 기준 (출생시각 미상)',body:hour?`${GODS[hourGod].work} ${GODS[hourGod].relation} ${GODS[hourGod].action}`:`${character}를 토대로 ${caution}도 생각해 보세요. 태어난 시간을 알면 앞으로 관심을 가질 수 있는 일도 조금 더 자세히 읽을 수 있어요.`}
+      {title:young?'공부·놀이와 나의 재능':'직업·학업과 적성',basis:month?`월주 ${describe(month,workGod)} · 월지 ${seasonGod}`:'일간·일지 기준 (월주 불확실)',body:young?young.work+' '+GODS[workGod??relationshipGod].watch:month?`${GODS[workGod].work} ${GODS[seasonGod].watch} 실제로 좋아하고 잘하는 일인지도 함께 생각해 보세요.`:`${GODS[relationshipGod].work} 태어난 달의 글자를 확실하게 알기 어려워 이보다 자세한 직업 이야기는 하지 않아요.`},
+      {title:young?'용돈·물건과 생활 습관':'재물·생활 기반',basis:wealth.length?wealth.map(p=>`${p.label} ${p.god}`).join(' · '):'확인된 원국의 대표 기운',body:young?young.money:wealthBody},
+      {title:young?'가족·친구와 지내는 모습':'연애·가족·인간관계',basis:`일지 ${day.label} · ${relationshipGod}`,body:young?young.relation:`${GODS[relationshipGod].relation} ${GODS[relationshipGod].watch} 누구와 언제 만나거나 결혼한다는 뜻은 아니에요.`},
+      {title:'장기적인 관심사와 생활 방식',basis:hour?`시주 ${describe(hour,hourGod)}`:'일간 기준 (출생시각 미상)',body:young?youngLifeFields(hourGod??relationshipGod,relationshipGod,r.ageYears).work+' '+youngLifeFields(hourGod??relationshipGod,relationshipGod,r.ageYears).action:hour?`${GODS[hourGod].work} ${GODS[hourGod].relation} ${GODS[hourGod].action}`:`${character}를 토대로 ${caution}도 생각해 보세요. 태어난 시간을 알면 앞으로 관심을 가질 수 있는 일도 조금 더 자세히 읽을 수 있어요.`}
     ]
   };
 }

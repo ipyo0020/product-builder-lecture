@@ -128,3 +128,8 @@
 .story-method summary { font-weight:650; font-size:.9rem; }
 .story-method h4 { color:#f0d59e; margin:.75rem 0 0; font-size:.9rem; }
 .story-hobby-label { display:block; margin-top:.8rem; }
+/* Distinguish the personalized part of each interpretation without adding a
+   second competing card; preserve the same result-page typography. */
+.saju-personal-period { margin:.85rem 0; padding:.7rem .85rem; border-left:2px solid #c9aa77; background:#25243a; border-radius:0 .55rem .55rem 0; }
+.saju-personal-period > strong { color:#f0d59e; font-size:.9rem; }
+.saju-personal-period p { margin:.35rem 0; color:#e5dfee; font-size:.94rem; line-height:1.7; overflow-wrap:anywhere; word-break:keep-all; }

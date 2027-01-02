@@ -2,7 +2,8 @@ import {SearchSunLongitude} from './saju-vendor/astronomy.js';
 import KoreanLunarCalendar from './saju-vendor/korean-lunar-calendar.js';
 import {createSajuEngine,STEMS,STEM_HAN,BRANCHES,BRANCH_HAN,ELEMENTS,tenGod,kstParts} from './saju-engine.js';
 import {futureLife,ageDate} from './saju-life.js';
-import {GODS,natalProfile,periodProfile} from './saju-insights.js';
+import {GODS,natalProfile} from './saju-insights.js';
+import {personalPeriodProfile} from './saju-period.js';
 import {sajuStory} from './saju-story.js';
 
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
@@ -81,7 +82,10 @@ function section(title,content){return `<section class="saju-section"><h2>${titl
 const ageMonth=(r,age)=>{const d=ageDate(r,age);return `${d.year}년 ${d.month}월`;};
 const dateText=value=>{const [y,m,d]=value.split('-').map(Number);return `${y}년 ${m}월 ${d}일`;};
 function fields(p,includeAction=true){
-  return `<dl class="saju-detail-fields"><div><dt>일·활동</dt><dd>${p.work}</dd></div><div><dt>재물·생활</dt><dd>${p.money}</dd></div><div><dt>관계</dt><dd>${p.relation}</dd></div><div><dt>조심하면 좋은 점</dt><dd>${p.watch}</dd></div>${includeAction?`<div><dt>해 보면 좋은 일</dt><dd>${p.action}</dd></div>`:''}</dl>`;
+  return `<dl class="saju-detail-fields"><div><dt>${p.workLabel}</dt><dd>${p.work}</dd></div><div><dt>${p.moneyLabel}</dt><dd>${p.money}</dd></div><div><dt>${p.relationLabel}</dt><dd>${p.relation}</dd></div><div><dt>조심하면 좋은 점</dt><dd>${p.watch}</dd></div>${includeAction?`<div><dt>해 보면 좋은 일</dt><dd>${p.action}</dd></div>`:''}</dl>`;
+}
+function personalNote(v,title='내 사주와 함께 읽기'){
+  return `<div class="saju-personal-period"><strong>${title}</strong>${v.personal.map(p=>`<p>${p}</p>`).join('')}</div>`;
 }
 function renderLife(r){
   const stages=futureLife(r);
@@ -99,8 +103,8 @@ function renderLife(r){
       <p>${s.interpretation}</p>
       <p>${s.focus[0]} ${s.focus[1]}</p>
       ${s.periods.length?`<div class="life-periods"><h4>이 시기의 10년 운세 (대운)</h4>${s.periods.map((p,i)=>{
-        const v=periodProfile(r.dayStem,p.pillar);
-        return `<details class="life-period${p.active?' active-period':''}"${p.active||(i===0&&p.age>=s.start)?' open':''}><summary><small>${p.active?'현재부터':ageMonth(r,p.fromAge)} ~ ${ageMonth(r,p.toAge)} 전까지</small><strong>${v.keywords}</strong><span>${safePillar(p.pillar)} · ${p.god} / ${v.branchGod} ${p.active?'· 현재 대운':''}</span><span>전체 대운: 약 ${ageMonth(r,p.age)} ~ ${ageMonth(r,p.endAge)} 전까지</span></summary><p>${v.description}</p>${fields(v,false)}</details>`;
+        const v=personalPeriodProfile(r,p.pillar,{kind:'decade',age:Math.floor(p.fromAge)});
+        return `<details class="life-period${p.active?' active-period':''}"${p.active||(i===0&&p.age>=s.start)?' open':''}><summary><small>${p.active?'현재부터':ageMonth(r,p.fromAge)} ~ ${ageMonth(r,p.toAge)} 전까지</small><strong>${v.keywords}</strong><span>${safePillar(p.pillar)} · ${p.god} / ${v.branchGod} ${p.active?'· 현재 대운':''}</span><span>전체 대운: 약 ${ageMonth(r,p.age)} ~ ${ageMonth(r,p.endAge)} 전까지</span></summary><p>${v.description}</p>${personalNote(v)}${fields(v,false)}</details>`;
       }).join('')}</div>`:''}
       ${s.beforeFirst?'<p class="saju-note">첫 10년 운세가 시작하기 전에는 태어날 때의 사주 글자를 중심으로 읽어요.</p>':''}
       ${s.beyondLast?'<p class="saju-note">10년 운세 계산이 끝난 뒤에는 태어날 때의 사주 글자만 참고해요. 수명이나 앞으로 어떤 일이 일어날지는 알 수 없어요.</p>':''}
@@ -121,25 +125,25 @@ function render(input,r){
   const day=r.chart[2], profile=natalProfile(r), story=sajuStory(r);
   const total=r.counts.reduce((a,b)=>a+b,0);
   const activeSolar=r.currentSolar;
-  const annual=periodProfile(day.stem,r.annual);
-  const currentAnnual=periodProfile(day.stem,activeSolar.year);
-  const currentMonth=periodProfile(day.stem,activeSolar.month);
+  const annual=personalPeriodProfile(r,r.annual,{kind:'annual'});
+  const currentAnnual=personalPeriodProfile(r,activeSolar.year,{kind:'annual'});
+  const currentMonth=personalPeriodProfile(r,activeSolar.month,{kind:'monthly'});
   const beforeSpring=activeSolar.zodiacYear!==r.currentYear;
   $('saju-result-title').textContent=(input.name?input.name+'님의':'나의')+' 사주 결과';
   $('saju-result-subtitle').textContent=`양력 ${r.date} · 음력 ${r.lunarDate}${r.lunar.intercalation?' (윤달)':''} · ${r.known?String(input.hour).padStart(2,'0')+':'+String(input.minute).padStart(2,'0'):'출생시각 모름'} · 만 ${r.ageYears}세`;
-  const warning=r.alternatives?'출생일에 절입이 있어 연주·월주가 달라질 수 있습니다. 오행 분포에서는 두 기둥을 제외했어요. 시간을 알게 되면 다시 계산해 주세요.':r.nearby.length?'입력 시각이 절기 경계 2분 이내입니다. 출생시각의 정확도와 천문 계산 차이에 따라 결과가 달라질 수 있습니다. 해당 기둥에 의존하는 풀이는 제외했습니다.':'';
+  const warning=r.alternatives?'출생일에 절입이 있어 연주·월주가 달라질 수 있습니다. 오행 분포에서는 두 기둥을 제외했어요. 시간을 알게 되면 다시 계산해 주세요.':r.nearby.length?'입력한 시간이 계절이 바뀌는 시각과 2분 이내로 가까워요. 아주 작은 시간 차이로 태어난 해·달의 글자가 달라질 수 있어 그 부분의 풀이와 오행 개수는 제외했어요.':'';
   const countList=r.counts.map((n,i)=>`<div class="element-row"><span class="element-${i}">${ELEMENTS[i]}</span><div class="element-track"><div class="element-fill element-bg-${i}" style="width:${total?100*n/total:0}%"></div></div><strong>${n}<small>/${total}</small></strong></div>`).join('');
-  const months=r.months.map(t=>{const v=periodProfile(day.stem,t.pillar);const active=t.time===activeSolar.term.time;return `<details class="saju-month"${active?' open':''}><summary><span>${t.month}월 <small>${t.name} ${period(t)}부터${active?' · 현재':''}</small></span><strong>${v.title}</strong></summary><p class="life-source">${safePillar(t.pillar)} · ${v.god} / ${v.branchGod}</p><p>${v.description}</p><p><strong>활동:</strong> ${v.work}</p><p><strong>관계:</strong> ${v.relation}</p><p><strong>점검:</strong> ${v.action}</p></details>`;}).join('');
+  const months=r.months.map(t=>{const v=personalPeriodProfile(r,t.pillar,{kind:'monthly'});const active=t.time===activeSolar.term.time;return `<details class="saju-month"${active?' open':''}><summary><span>${t.month}월 <small>${t.name} ${period(t)}부터${active?' · 현재':''}</small></span><strong>${v.title}</strong></summary><p class="life-source">${safePillar(t.pillar)} · ${v.god} / ${v.branchGod}</p><p>${v.description}</p>${personalNote(v,'나에게 맞춰 읽는 이번 달')}${fields(v)}</details>`;}).join('');
   const luck=r.luck?`<p>${r.luck.forward?'순행':'역행'} · 첫 10년 운세는 약 만 ${r.luck.age.toFixed(1)}세에 시작해요. 나이와 달은 대략적인 계산이에요.</p><div class="saju-luck">${r.luck.periods.map(p=>{const active=p.age<=r.ageExact&&r.ageExact<p.age+10;return `<div class="${active?'luck-active':''}"><small>약 ${p.age.toFixed(1)}세${active?' · 현재':''}</small><strong>${p.pillar.han}</strong><span>${p.pillar.label} · ${tenGod(day.stem,p.pillar.stem)}</span></div>`;}).join('')}</div>`:'<p>출생시각과 전통 대운 방향 선택이 있어야 대운을 계산합니다. 절기 경계에서는 정확한 출생시각 확인 후 다시 계산해 주세요.</p>';
   const quickNav='<nav class="saju-result-nav" aria-label="사주 결과 바로가기"><a href="#saju-natal">나의 이야기</a><a href="#saju-life">평생운</a><a href="#saju-annual">올해 운세</a><a href="#saju-monthly">월별 운세</a><a href="#saju-chart">만세력</a></nav>';
   $('saju-result').innerHTML=quickNav+
     section('몽몽이가 읽은 나의 이야기',renderStory(story,profile))+
     section('나의 분야별 사주',`<div class="saju-insights">${profile.cards.map(c=>`<div><h3>${c.title}</h3><p>${c.body}</p><details class="story-basis"><summary>풀이의 근거</summary><p>${c.basis}</p></details></div>`).join('')}</div>`)+
     section('평생운 · 지금부터의 인생 흐름',`<div id="saju-life">${renderLife(r)}</div>`)+
-    section(r.currentYear+'년 올해의 운세',`<div id="saju-annual"><div class="saju-highlight"><small>${r.annual.han} · ${r.annual.label}년 · ${annual.god} / ${annual.branchGod}</small><h3>${annual.keywords}</h3><p>${annual.description}</p></div>${fields(annual)}${beforeSpring?`<div class="saju-current-period"><strong>사주에서는 아직 ${activeSolar.zodiacYear}년 운세</strong><p>${currentAnnual.keywords}. ${currentAnnual.action}</p><p>올해 사주 운세는 봄의 시작인 입춘(${period(r.months[1])})부터 읽어요.</p></div>`:'<p class="saju-note">사주에서는 봄의 시작인 입춘부터 다음 해 입춘까지를 한 해로 읽어요.</p>'}</div>`)+
+    section(r.currentYear+'년 올해의 운세',`<div id="saju-annual"><div class="saju-highlight"><small>${r.annual.han} · ${r.annual.label}년 · ${annual.god} / ${annual.branchGod}</small><h3>${annual.keywords}</h3><p>${annual.description}</p></div>${personalNote(annual,'올해 내 사주와 연결되는 이야기')}${fields(annual)}${beforeSpring?`<div class="saju-current-period"><strong>사주에서는 아직 ${activeSolar.zodiacYear}년 운세</strong><p>${currentAnnual.keywords}. ${currentAnnual.action}</p><p>올해 사주 운세는 봄의 시작인 입춘(${period(r.months[1])})부터 읽어요.</p></div>`:'<p class="saju-note">사주에서는 봄의 시작인 입춘부터 다음 해 입춘까지를 한 해로 읽어요.</p>'}</div>`)+
     section(r.currentYear+'년 월별 운세',`<div id="saju-monthly"><div class="saju-current-period"><strong>지금 읽는 달의 운세 · ${safePillar(activeSolar.month)}</strong><p>${activeSolar.term.name}부터 이어지는 ${currentMonth.keywords}. ${currentMonth.action}</p></div><p>사주의 한 달은 달력의 1일이 아니라 표시된 계절 날짜부터 시작해요. 각 달을 눌러 자세한 이야기를 읽어 보세요.</p>${months}</div>`)+
     section('나의 만세력',`<div id="saju-chart"><p class="saju-result-caption">태어난 날의 위쪽 글자(일간)가 나를 나타내요. 자세한 글자는 아래에서 확인할 수 있어요.</p><div class="saju-chart">${r.chart.map((p,i)=>cell(p,day.stem,i,r)).join('')}</div>${warning?`<p class="saju-warning">${warning}</p>`:''}<p class="saju-note">절입 기준 · 한국 표준시 · 자정에 일주 변경 · 지장간은 대표적인 전통 배속</p></div>`)+
-    section('오행과 십성 구성',countList+`<p>${profile.elements}</p><p><strong>자주 나타나는 십성:</strong> ${profile.dominant}</p><p class="saju-note">표면 글자 및 지지의 대표 천간을 단순 집계한 결과입니다. 실제 세력·용신·건강을 판단하는 지표는 아닙니다.</p>`)+
+    section('오행과 십성 구성',countList+`<p>${profile.elements}</p><p><strong>자주 나타나는 십성:</strong> ${profile.dominant}</p><p class="saju-note">위쪽과 아래쪽 글자를 세어 본 결과예요. 십성은 각 글자가 나를 나타내는 글자와 어떤 관계인지 붙인 전통 이름이에요. 이 개수만으로 실제 성격이나 건강, 운의 좋고 나쁨을 알 수는 없어요.</p>`)+
     section('10년마다 바뀌는 운세 (대운)',luck)+
     section('계산 기준과 참고',`<p>양력·한국 음력 변환, 24절기 기반 연·월주, 자정 기준 일주를 사용했어요. ${r.known?'한국 표준시를 가정했습니다.':'출생시각이 없어 시주 및 일부 해석은 제외했습니다.'} 전통 상징에 따른 참고용 풀이이며 실제 미래나 건강·재물·관계를 보장하지 않습니다.</p><p><a href="/ko/saju/">만세력 계산 방식 자세히 보기</a></p>`);
 }

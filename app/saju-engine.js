@@ -87,7 +87,7 @@ export function createSajuEngine({SearchSunLongitude,KoreanLunarCalendar}) {
     const counts=[0,0,0,0,0];
     const chart=[yearP,monthP,dayP,hourP];
     const alternatives=uncertain?{before,after}:null;
-    for(const [i,p] of chart.entries())if(p&&!(uncertain&&i<2)){counts[p.stemElement]++;counts[p.branchElement]++;}
+    for(const [i,p] of chart.entries())if(p&&!((uncertain||nearby.length)&&i<2)){counts[p.stemElement]++;counts[p.branchElement]++;}
     const currentYear=today.year;
     const ageYears=today.year-year-(today.month<month||(today.month===month&&today.day<day)?1:0);
     // Fractional age follows the actual birthday-to-birthday interval. The

@@ -6,6 +6,7 @@ import {createSajuEngine,dayPillar,tenGod,kstParts} from '../app/saju-engine.js'
 import {lifeJourney,futureLife,ageDate} from '../app/saju-life.js';
 import {natalProfile,periodProfile} from '../app/saju-insights.js';
 import {sajuStory} from '../app/saju-story.js';
+import {personalPeriodProfile} from '../app/saju-period.js';
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
 const now=new Date('2027-01-02T06:00:00Z');
 const base={year:2024,month:2,day:10,calendar:'solar',hour:9,minute:0,direction:'male'};
@@ -149,7 +150,7 @@ test('rich profile uses actual natal pillars, not this year, and excludes ambigu
   for(const p of outputs){
     assert.equal(p.cards.length,4);
     assert.ok(p.summary.length>100);
-    assert.ok(p.cards.every(c=>c.body.length>50&&c.basis));
+    assert.ok(p.cards.every(c=>c.body.length>30&&c.basis));
     assert.ok(p.cards.every(c=>!c.body.includes('undefined')));
   }
   const ambiguous=outputs[4];
@@ -231,4 +232,64 @@ test('plain-language story stays varied across 120 different adult birthdays',()
   // direction choice must not randomly change personality text.
   const input={year:1992,month:5,day:14,hour:10,minute:30};
   assert.deepEqual(sajuStory(read({...input,direction:'male'})),sajuStory(read({...input,direction:'female'})));
+});
+
+test('1200 diverse birth conditions: no repeated story sentences, individualized annual/monthly and future periods',()=>{
+  let seed=20270102;
+  const rnd=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)%n);
+  const annual=new Set(),monthly=new Set(),stories=new Set(),charts=new Set();
+  const shown=v=>[v.description,...v.personal,v.work,v.money,v.relation,v.watch,v.action].join(' ');
+  for(let i=0;i<1200;i++){
+    const r=read({year:1900+rnd(127),month:1+rnd(12),day:1+rnd(28),hour:i%7===0?null:rnd(24),minute:rnd(60),direction:['male','female',''][i%3]});
+    const story=sajuStory(r), text=[story.intro,...story.chapters.flatMap(c=>c.paragraphs)].join(' ');
+    const sentences=text.split(/(?<=[.!?])\s+/).filter(Boolean);
+    assert.equal(new Set(sentences).size,sentences.length,`repeated sentence: ${r.date}`);
+    assert.ok(text.length>=950);
+    stories.add(text); charts.add(r.chart.map(p=>p?.han).join(' '));
+    const year=personalPeriodProfile(r,r.annual);
+    const months=r.months.map(t=>personalPeriodProfile(r,t.pillar,{kind:'monthly'}));
+    annual.add(shown(year));monthly.add(months.map(shown).join(' '));
+    assert.equal(new Set(months.map(shown)).size,12);
+    assert.ok([year,...months].every(v=>v.personal.length>0&&!/undefined|null/.test(shown(v))));
+    assert.equal(year.god,tenGod(r.dayStem,r.annual.stem));
+    assert.equal(year.branchGod,tenGod(r.dayStem,r.annual.hidden[0]));
+    if(r.ageYears<18){
+      assert.equal(year.workLabel,'공부·놀이'); assert.equal(year.moneyLabel,'용돈·물건');
+      assert.doesNotMatch(natalProfile(r).cards.map(c=>c.title).join(' '),/연애|직업|재물/);
+    }
+    const stages=futureLife(r); assert.ok(stages.length);
+    assert.equal(stages[0].phase,'current');
+    for(const s of stages)for(const x of s.periods){
+      assert.ok(x.toAge>x.fromAge&&x.fromAge>=r.ageExact);
+      const v=personalPeriodProfile(r,x.pillar,{kind:'decade',age:Math.floor(x.fromAge)});
+      assert.ok(v.personal.length>=2&&!/undefined|null/.test(shown(v)));
+    }
+  }
+  assert.ok(stories.size>=1100&&charts.size>=1100);
+  assert.ok(annual.size>=800);
+  assert.ok(monthly.size>=180);
+});
+test('near-term births only count confirmed pillars and do not use ambiguous year/month in interpretation',()=>{
+  for(const y of [1980,1990,2000,2024]){
+    const term=engine.terms(y)[1],p=kstParts(new Date(term.time));
+    const r=read({year:p.year,month:p.month,day:p.day,hour:p.hour,minute:p.minute});
+    assert.ok(r.nearby.length>0);
+    assert.equal(r.counts.reduce((a,b)=>a+b),4);
+    assert.equal(r.luck,null);
+    const v=personalPeriodProfile(r,r.annual);
+    assert.equal(v.tasteGod,null);
+    assert.equal(v.focus,v.bondGod);
+    assert.equal(sajuStory(r).chapters.find(c=>c.id==='childhood').basis,'연주 미확정');
+  }
+});
+test('same day stem should not make all annual readings identical; equivalent solar/lunar input is stable',()=>{
+  const a=read({year:1992,month:5,day:14,hour:10,minute:30});
+  const b=read({year:1992,month:6,day:3,hour:14,minute:30});
+  assert.equal(a.dayStem,b.dayStem);
+  const display=v=>[v.description,...v.personal,v.work,v.money,v.relation].join(' ');
+  assert.notEqual(display(personalPeriodProfile(a,a.annual)),display(personalPeriodProfile(b,b.annual)));
+  const c=read({year:a.lunar.year,month:a.lunar.month,day:a.lunar.day,calendar:'lunar',leap:a.lunar.intercalation,hour:10,minute:30});
+  assert.deepEqual(a.chart,c.chart);
+  assert.deepEqual(sajuStory(a),sajuStory(c));
+  assert.deepEqual(personalPeriodProfile(a,a.annual),personalPeriodProfile(c,c.annual));
 });
