@@ -1,6 +1,7 @@
 import {SearchSunLongitude} from './saju-vendor/astronomy.js';
 import KoreanLunarCalendar from './saju-vendor/korean-lunar-calendar.js';
 import {createSajuEngine,STEMS,STEM_HAN,BRANCHES,BRANCH_HAN,ELEMENTS,tenGod,kstParts} from './saju-engine.js';
+import {lifeJourney} from './saju-life.js';
 
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
 const KEY='mongmong-saju-session-v1';
@@ -9,6 +10,17 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const form=$('saju-form');
 if(form){
   const date=$('saju-date'), time=$('saju-time'), unknown=$('saju-unknown'), leap=$('saju-leap');
+  const intro=$('saju-loader');
+  const layout=[document.querySelector('.saju-hero'),form.closest('article'),document.querySelector('.saju-editorial')].filter(Boolean);
+  let introTimer=null, submitting=false;
+  const resetIntro=()=>{
+    if(introTimer!==null)clearTimeout(introTimer);
+    introTimer=null;submitting=false;intro.hidden=true;
+    layout.forEach(el=>{el.hidden=false;});
+  };
+  // The browser may restore this page from its back/forward cache.
+  window.addEventListener('pageshow',event=>{if(event.persisted)resetIntro();});
+  window.addEventListener('pagehide',()=>{if(introTimer!==null)clearTimeout(introTimer);});
   const selected=name=>form.querySelector(`[name="${name}"]:checked`)?.value??'';
   function update(){
     const lunar=selected('calendar')==='lunar';
@@ -24,6 +36,7 @@ if(form){
   });
   form.addEventListener('submit',event=>{
     event.preventDefault();
+    if(submitting)return;
     const error=$('saju-error');
     error.hidden=true;
     try{
@@ -33,9 +46,18 @@ if(form){
       const [hour,minute]=unknown.checked?[null,null]:time.value.split(':').map(Number);
       const input={name:$('saju-name').value.trim().slice(0,24),year,month,day,hour,minute,calendar:selected('calendar'),leap:leap.checked,direction:selected('direction')};
       engine.reading(input);
-      try{sessionStorage.setItem(KEY,JSON.stringify({input,expires:Date.now()+3600000}));}
+      const stored={input,expires:Date.now()+3600000};
+      try{sessionStorage.setItem(KEY,JSON.stringify(stored));}
       catch{throw Error('이 브라우저의 세션 저장소를 사용할 수 없어요. 브라우저 설정을 확인해 주세요.');}
-      location.assign('/ko/saju/result/');
+      submitting=true;
+      layout.forEach(el=>{el.hidden=true;});
+      intro.hidden=false;
+      window.scrollTo(0,0);
+      introTimer=setTimeout(()=>{
+        // The presentation has already played on the form route.
+        try{sessionStorage.setItem(KEY,JSON.stringify({...stored,introSeen:true}));}catch{}
+        location.assign('/ko/saju/result/');
+      },2200);
     }catch(e){error.textContent=e.message;error.hidden=false;}
   });
 }
@@ -82,6 +104,24 @@ function cell(p,day,idx,r) {
   return `<div class="saju-pillar ${idx===2?'day-master':''}"><span>${label}</span><small>${idx===2?'일간(나)':tenGod(day,p.stem)}</small><strong class="element-${p.stemElement}">${STEM_HAN[p.stem]}</strong><small>${STEMS[p.stem]} · ${ELEMENTS[p.stemElement]}</small><strong class="element-${p.branchElement}">${BRANCH_HAN[p.branch]}</strong><small>${BRANCHES[p.branch]} · ${ELEMENTS[p.branchElement]}</small><p>지장간<br>${p.hidden.map(s=>STEM_HAN[s]+tenGod(day,s)).join(' · ')}</p></div>`;
 }
 function section(title,content){return `<section class="saju-section"><h2>${title}</h2>${content}</section>`;}
+function renderLife(r){
+  const phases={past:'지나온 시기',current:'현재 시기',future:'앞으로의 시기'};
+  const stages=lifeJourney(r);
+  const ageRange=s=>s.end===null?`만 ${s.start}세 이상`:`만 ${s.start}~${s.end-1}세`;
+  return `<p class="saju-life-intro">유년기부터 노년기까지, 사주의 원국과 계산된 대운을 생애 단계별로 살펴봅니다. 연령은 읽기 쉽게 나눈 몽몽이의 구분이며 실제 인생의 사건을 예측하는 것은 아니에요.</p>
+    ${!r.luck?'<p class="saju-note">출생시각, 대운 방향 또는 절입 경계 등의 조건 때문에 대운을 확정할 수 없는 경우에는 확인 가능한 원국을 중심으로 풀이합니다.</p>':''}
+    <ol class="saju-life-list">${stages.map(s=>`<li class="saju-life-stage ${s.phase==='current'?'life-current':''}" data-stage="${s.id}"${s.phase==='current'?' aria-current="step"':''}>
+      <div class="life-stage-head"><div><small>${ageRange(s)}</small><h3>${s.title}</h3></div><span class="life-phase">${phases[s.phase]}</span></div>
+      <strong class="life-topic">${s.topic}</strong>
+      <p>${s.context}</p>
+      ${s.pillar?`<p class="life-source">${s.pillar.label} ${s.pillar.han} · ${s.pillar.basis} ${s.pillar.god} · ${godReadings[s.pillar.god][0]}</p>`:`<p class="life-source">${s.unresolved}</p>`}
+      <p>${s.interpretation}</p>
+      ${s.periods.length?`<div class="life-periods"><h4>이 시기에 겹치는 대운</h4>${s.periods.map(p=>`<div class="life-period"><small>약 만 ${p.age.toFixed(1)}~${p.endAge.toFixed(1)}세</small><strong>${p.pillar.han} · ${godReadings[p.god][0]}</strong><p>${godReadings[p.god][1]}</p></div>`).join('')}</div>`:''}
+      ${s.beforeFirst?'<p class="saju-note">첫 대운 시작 전 구간은 원국 중심으로 살펴봅니다.</p>':''}
+      ${s.beyondLast?'<p class="saju-note">계산된 대운 범위 이후는 별도의 대운 풀이를 표시하지 않아요.</p>':''}
+      </li>`).join('')}</ol>
+    <p class="saju-note">지나온 시기는 실제로 겪은 일의 단정이 아니라 돌아볼 주제입니다. 대운의 시작 나이는 절입 시각을 기준으로 계산한 근삿값이에요.</p>`;
+}
 function period(t){const d=kstParts(t.time);return `${d.month}/${d.day}`;}
 function render(input,r){
   const day=r.chart[2], theme=themes[day.stemElement], stem=stems[day.stem];
@@ -99,24 +139,44 @@ function render(input,r){
   $('saju-result').innerHTML=
     section('나의 만세력',`<p class="saju-result-caption">태어난 날의 천간인 일간을 중심으로 살펴보세요.</p><div class="saju-chart">${r.chart.map((p,i)=>cell(p,day.stem,i,r)).join('')}</div>${warning?`<p class="saju-warning">${warning}</p>`:''}<p class="saju-note">절입 기준 · 한국 표준시 · 자정에 일주 변경 · 지장간은 대표적인 전통 배속</p>`)+
     section('나의 일간 · '+STEM_HAN[day.stem]+' '+STEMS[day.stem],`<div class="saju-highlight"><small>${theme[0]} · ${theme[1]}</small><h3>${stem[0]}의 이미지</h3><p>${stem[1]}. ${theme[2]}</p></div><p>올해의 자기 성찰 키워드: ${stem[2]}.</p>`)+
-    section('오행 구성',countList+`<p>표면 글자 ${total}개 중 ${prominent.join('·')}이 가장 많이 나타납니다.${missing.length?' '+missing.join('·')+'은 표시된 표면 글자에 없습니다.':''}</p><p class="saju-note">단순 개수이며 실제 세력·용신·건강을 판단하는 지표는 아닙니다.</p>`)+
+    section('오행 구성',countList+`<p>표면 글자 ${total}개 중 가장 많이 나타나는 오행: ${prominent.join('·')}.${missing.length?' 표면 글자에 없는 오행: '+missing.join('·')+'.':''}</p><p class="saju-note">단순 개수이며 실제 세력·용신·건강을 판단하는 지표는 아닙니다.</p>`)+
     section('성향과 일상의 방향',`<div class="saju-insights"><div><h3>일과 성장</h3><p>${theme[3]} ${stem[2]}.</p></div><div><h3>재물과 소비</h3><p>${godReadings[tenGod(day.stem,r.annual.stem)][1]} 돈과 관련된 결정은 실제 예산과 위험을 먼저 살피세요.</p></div><div><h3>연애와 인간관계</h3><p>${theme[4]} 상대방의 의도는 추측보다 대화로 확인해 보세요.</p></div><div><h3>생활 리듬</h3><p>${theme[3]} 한 주에 한 번 일정을 돌아보고 필요한 휴식과 여유를 확보해 보세요.</p></div></div>`)+
+    section('평생 사주 · 인생의 흐름',renderLife(r))+
     section(r.currentYear+'년 세운',`<div class="saju-highlight"><small>${r.annual.han} · ${r.annual.label}년 · ${annualGod}</small><h3>${annualTheme[0]}</h3><p>${annualTheme[1]}</p></div><p>연간 운세는 입춘부터 다음 입춘까지의 전통적 흐름입니다. 1월과 입춘 전은 이전 해의 세운에 해당합니다.</p>`)+
     section(r.currentYear+'년 월별 운세',`<p>월의 절입일부터 다음 절입 전까지의 십성 주제입니다. 월별로 열어 확인하세요.</p>${months}`)+
     section('10년 단위 대운',luck)+
     section('계산 기준과 참고',`<p>양력·한국 음력 변환, 24절기 기반 연·월주, 자정 기준 일주를 사용했어요. ${r.known?'한국 표준시를 가정했습니다.':'출생시각이 없어 시주 및 일부 해석은 제외했습니다.'} 미래 사건에 관한 보장이 아니라 전통 상징을 생활 속 질문으로 바꾼 참고용 풀이입니다.</p><p><a href="/ko/saju/">만세력 계산 방식 자세히 보기</a></p>`);
 }
 if($('saju-result')){
-  const clear=()=>{try{sessionStorage.removeItem(KEY);}catch{}};
+  const region=$('saju-result'), loader=$('saju-loader'), actions=$('saju-actions');
+  let timer=null;
+  const clear=()=>{if(timer!==null)clearTimeout(timer);try{sessionStorage.removeItem(KEY);}catch{}};
+  const done=()=>{loader.hidden=true;region.setAttribute('aria-busy','false');actions.hidden=false;};
+  const unavailable=()=>{
+    clear();done();
+    $('saju-result-subtitle').textContent='이 탭에 남아 있는 사주 정보가 없어요.';
+    region.innerHTML='<article><p>다시 생년월일을 입력하면 만세력을 계산할 수 있어요.</p><a class="article-cta" href="/ko/saju/">사주 입력하기</a></article>';
+  };
   $('saju-delete').addEventListener('click',()=>{clear();location.replace('/ko/saju/');});
   $('saju-restart').addEventListener('click',clear);
   try{
     const stored=JSON.parse(sessionStorage.getItem(KEY)??'null');
     if(!stored?.input||!Number.isFinite(stored.expires)||stored.expires<Date.now())throw Error('expired');
-    render(stored.input,engine.reading(stored.input));
-  }catch{
-    clear();
-    $('saju-result-subtitle').textContent='이 탭에 남아 있는 사주 정보가 없어요.';
-    $('saju-result').innerHTML='<article><p>다시 생년월일을 입력하면 만세력을 계산할 수 있어요.</p><a class="article-cta" href="/ko/saju/">사주 입력하기</a></article>';
-  }
+    const reveal=()=>{
+      try{
+        if(stored.expires<Date.now())throw Error('expired');
+        render(stored.input,engine.reading(stored.input));
+        // Reloading an already viewed result should not replay the presentation.
+        try{sessionStorage.setItem(KEY,JSON.stringify({...stored,revealed:true}));}catch{}
+        done();
+      }catch{unavailable();}
+    };
+    if(stored.revealed||stored.introSeen)reveal();
+    else {
+      loader.hidden=false;actions.hidden=true;
+      region.setAttribute('aria-busy','true');
+      $('saju-result-subtitle').textContent='태어난 날의 여덟 글자를 정리하고 있어요.';
+      timer=setTimeout(reveal,2200);
+    }
+  }catch{unavailable();}
 }

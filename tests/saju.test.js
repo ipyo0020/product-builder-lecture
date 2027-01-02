@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {SearchSunLongitude} from 'astronomy-engine';
 import KoreanLunarCalendar from 'korean-lunar-calendar';
 import {createSajuEngine,dayPillar,tenGod,kstParts} from '../app/saju-engine.js';
+import {lifeJourney} from '../app/saju-life.js';
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
 const now=new Date('2027-01-02T06:00:00Z');
 const base={year:2024,month:2,day:10,calendar:'solar',hour:9,minute:0,direction:'male'};
@@ -74,4 +75,37 @@ test('birth decade sample: library day Ganji agrees with independently calculate
       assert.equal(p.branch,actual.ganji.day);
     }
   }
+});
+
+test('six lifetime stages, current age and actual overlapping daewoon periods',()=>{
+  const r=read({year:1990,month:5,day:14,hour:10,minute:30});
+  assert.equal(r.ageYears,36);
+  const stages=lifeJourney(r);
+  assert.deepEqual(stages.map(s=>s.title),['유년기','소년기','청년기','중년기','장년기','노년기']);
+  assert.deepEqual(stages.map(s=>[s.start,s.end]),[[0,13],[13,20],[20,35],[35,50],[50,65],[65,null]]);
+  assert.deepEqual(stages.filter(s=>s.phase==='current').map(s=>s.id),['midlife']);
+  assert.equal(stages[0].pillar.han,r.chart[0].han);
+  assert.equal(stages[3].pillar.basis,'일지 주기운');
+  for(const stage of stages){
+    assert.ok(stage.interpretation.length>10);
+    for(const period of stage.periods){
+      assert.ok(period.age<(stage.end??Infinity)&&period.endAge>stage.start);
+      assert.ok(r.luck.periods.some(p=>p.age===period.age&&p.pillar.han===period.pillar.han));
+    }
+  }
+  assert.equal(stages[0].beforeFirst,true);
+  assert.equal(stages.at(-1).beyondLast,true);
+});
+test('birthdays change current stage and missing/ambiguous pillars are not invented',()=>{
+  assert.equal(read({year:1992,month:1,day:3}).ageYears,34);
+  assert.equal(read({year:1992,month:1,day:2}).ageYears,35);
+  const unknown=lifeJourney(read({hour:null}));
+  assert.ok(unknown.every(s=>s.periods.length===0));
+  assert.equal(unknown[4].pillar,null);
+  assert.equal(unknown[5].pillar,null);
+  assert.match(unknown[5].unresolved,/출생시각/);
+  const ambiguous=lifeJourney(read({day:4,hour:null,minute:null}));
+  assert.ok(ambiguous.slice(0,3).every(s=>!s.pillar));
+  assert.ok(ambiguous[3].pillar);
+  assert.equal(lifeJourney(read({direction:''})).flatMap(s=>s.periods).length,0);
 });

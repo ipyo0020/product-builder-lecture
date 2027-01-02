@@ -1,9 +1,16 @@
 // Static, useful editorial content is available even without JavaScript.
 // The personalized result route is not indexed and does not load analytics.
+const loaderMarkup=`<div id="saju-loader" class="saju-loader" role="status" aria-live="polite" hidden>
+    <div class="saju-loader-mascot"><img src="/mongmongi-mascot.webp" width="116" height="133" alt=""></div>
+    <strong>몽몽이가 사주를 살펴보고 있어요</strong>
+    <p>만세력과 평생의 흐름을 정리하는 중이에요.</p>
+    <div class="saju-loader-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>`;
 export const sajuPage={
   title:'무료 사주팔자 · 만세력과 올해 운세 | 몽몽이',
-  description:'회원가입 없이 양력·음력 생년월일과 태어난 시간으로 사주팔자, 오행, 십성, 대운과 월별 운세를 살펴보세요.',
-  html:`<header class="saju-hero"><img src="/mongmongi-mascot.webp" width="100" height="115" alt=""><span>몽몽이 사주</span><h1>나의 사주팔자</h1><p>태어난 날에 담긴 여덟 글자를 읽고<br>나의 성향과 올해의 흐름을 살펴보세요.</p></header>
+  description:'회원가입 없이 양력·음력 생년월일과 태어난 시간으로 사주팔자, 오행, 십성, 평생 사주, 대운과 월별 운세를 살펴보세요.',
+  html:`<header class="saju-hero"><img src="/mongmongi-mascot.webp" width="100" height="115" alt=""><span>몽몽이 사주</span><h1>나의 사주팔자</h1><p>태어난 날에 담긴 여덟 글자를 읽고<br>나의 성향과 평생의 흐름, 올해의 운세를 살펴보세요.</p></header>
+  ${loaderMarkup}
   <article class="saju-form-card"><h2>태어난 정보를 알려 주세요</h2>
   <form id="saju-form" autocomplete="off">
     <label for="saju-name">이름 또는 별명 <small>(선택)</small></label><input id="saju-name" maxlength="24" placeholder="몽몽이" autocomplete="off">
@@ -13,7 +20,7 @@ export const sajuPage={
       <label class="saju-check" id="saju-leap-label" hidden><input type="checkbox" id="saju-leap"> 윤달에 태어났어요</label>
     </fieldset>
     <fieldset><legend>태어난 시간</legend><div class="saju-time"><input id="saju-time" type="time" aria-label="태어난 시간" required><label class="saju-check"><input id="saju-unknown" type="checkbox"> 시간 모름</label></div><small>한국 표준시(UTC+9), 자정 기준으로 계산합니다.</small></fieldset>
-    <fieldset><legend>대운 방향 계산 <small>(선택)</small></legend><div class="saju-options"><label><input type="radio" name="direction" value="" checked> 선택 안 함</label><label><input type="radio" name="direction" value="male"> 남성</label><label><input type="radio" name="direction" value="female"> 여성</label></div><small>전통 대운의 순행·역행 계산에만 사용해요. 선택하지 않아도 기본 사주와 올해 운세는 볼 수 있어요.</small></fieldset>
+    <fieldset><legend>대운 방향 계산 <small>(선택)</small></legend><div class="saju-options"><label><input type="radio" name="direction" value="" checked> 선택 안 함</label><label><input type="radio" name="direction" value="male"> 남성</label><label><input type="radio" name="direction" value="female"> 여성</label></div><small>전통 대운의 순행·역행 계산에만 사용해요. 선택하지 않아도 기본 사주와 평생·올해 운세는 볼 수 있어요.</small></fieldset>
     <p class="saju-note">회원가입이 필요 없어요. 입력값은 서버로 보내지 않고 이 탭에서만 계산합니다. 결과 페이지 이동에 필요한 정보는 탭의 세션 저장소에 잠시 보관하며, 결과에서 삭제할 수 있어요.</p>
     <button type="submit" class="saju-primary">내 만세력과 운세 보기</button><p class="saju-state" role="status">현재 무료 체험 · 광고 시청은 적용 전이에요.</p><p id="saju-error" role="alert" class="saju-error" hidden></p>
   </form><noscript><p>만세력 계산에는 JavaScript가 필요해요. 아래의 계산 방법은 계속 읽을 수 있습니다.</p></noscript></article>
@@ -22,15 +29,16 @@ export const sajuPage={
     <h3>만세력 계산 기준</h3><p>양력은 그레고리력, 음력은 한국 음력 변환표를 사용합니다. 연주는 새해 첫날이나 설날이 아니라 입춘, 월주는 각 절입 시각을 기준으로 정합니다. 태어난 시간은 한국 표준시 UTC+9, 일주는 자정에 바뀌는 방식을 적용합니다. 진태양시 및 과거의 서머타임·표준시 변경은 반영하지 않습니다. 자시를 밤 11시부터 다음 날로 처리하는 학파와 결과가 다를 수 있어요.</p>
     <p>음력 변환은 <a href="https://github.com/usingsky/korean_lunar_calendar_js">Korean Lunar Calendar</a>, 절기는 태양의 겉보기 황경을 계산하는 <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>을 사용합니다. 절기 경계의 시각은 <a href="https://astro.kasi.re.kr/kor/life/post/calendarData">한국천문연구원 월력요항</a>과 비교할 수 있습니다. 출생시각을 모르면 시주는 표시하지 않으며, 절입일에는 연·월주가 달라질 수 있음을 안내합니다.</p>
     <h3>내 오행을 보는 방법</h3><p>목·화·토·금·수는 전통 명리학에서 성장, 표현, 안정, 정리, 탐색 등 서로 다른 상징으로 사용됩니다. 몽몽이는 표면 여덟 글자의 분포를 보여 주며, 계절과 지장간까지 가중치를 주는 신강·신약 또는 용신 판단과는 구분합니다. 특정 오행이 많거나 없다고 좋은 운이나 나쁜 운이 결정되지는 않습니다.</p>
-    <h3>운세를 활용하는 방법</h3><p>십성은 일간과 다른 천간의 관계를 나타내는 전통 명칭입니다. 대운은 선택한 전통 방향에 따라 약 10년 단위의 흐름으로, 세운과 월운은 절기를 기준으로 나타냅니다. 아래 결과는 전통적 상징을 일상 속 질문으로 풀어낸 참고용 해석이며, 미래를 과학적으로 예측하지 않습니다. 건강·재물·관계에 관한 중요한 결정을 대신할 수 없습니다.</p>
+    <h3>평생 사주는 어떻게 보나요?</h3><p>유년기, 소년기, 청년기, 중년기, 장년기, 노년기로 나누어 각 시기의 관심사와 원국의 상징을 살펴봅니다. 이 연령 구간은 몽몽이의 보기 편한 구분입니다. 계산 가능한 대운은 해당 연령대에 겹치는 구간만 함께 보여 줍니다.</p><h3>운세를 활용하는 방법</h3><p>십성은 일간과 다른 천간의 관계를 나타내는 전통 명칭입니다. 대운은 선택한 전통 방향에 따라 약 10년 단위의 흐름으로, 세운과 월운은 절기를 기준으로 나타냅니다. 아래 결과는 전통적 상징을 일상 속 질문으로 풀어낸 참고용 해석이며, 미래를 과학적으로 예측하지 않습니다. 건강·재물·관계에 관한 중요한 결정을 대신할 수 없습니다.</p>
   </article>`
 };
 export const sajuResultPage={
   title:'나의 사주 결과 | 몽몽이',
   description:'입력한 생년월일과 출생 시각으로 계산한 개인 만세력과 전통 사주 풀이.',
   html:`<header class="saju-hero result-hero"><span>몽몽이 사주</span><h1 id="saju-result-title">나의 사주 결과</h1><p id="saju-result-subtitle">만세력을 계산하고 있어요.</p></header>
-  <div id="saju-result" aria-live="polite"></div>
+  ${loaderMarkup}
+  <div id="saju-result" aria-live="polite" aria-busy="false"></div>
   <noscript><p>결과를 보려면 JavaScript를 활성화해 주세요.</p></noscript>
-  <div class="saju-actions"><a class="saju-primary" href="/ko/saju/" id="saju-restart">다른 사주 보기</a><button type="button" id="saju-delete">이 탭의 사주 정보 삭제</button></div>
+  <div class="saju-actions" id="saju-actions"><a class="saju-primary" href="/ko/saju/" id="saju-restart">다른 사주 보기</a><button type="button" id="saju-delete">이 탭의 사주 정보 삭제</button></div>
   <p class="saju-note">운세는 전통 문화에 기반한 오락·자기 성찰용 참고 자료입니다. 미래를 보장하지 않으며 건강, 투자, 중요한 의사결정의 근거로 사용하지 마세요.</p>`
 };
