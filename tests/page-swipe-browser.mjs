@@ -718,6 +718,12 @@ async function testReadings(browser){
       assert.ok(page.url().endsWith('/ko/saju/result/'));
       assert.match(await page.locator('h1').textContent(),/<테스트>/);
       assert.equal(await page.locator('.saju-pillar').count(),4);
+      assert.equal(await page.locator('.saju-story-chapter').count(),7);
+      assert.match(await page.locator('[data-story="childhood"] h3').textContent(),/자랄까/);
+      assert.match(await page.locator('[data-story="relationship"] h3').textContent(),/가족이나 친구/);
+      assert.ok(await page.locator('[data-story="preferences"] li').count()>=6);
+      assert.match(await page.locator('.saju-story-note').textContent(),/실제 성격이나 어린 시절/);
+
       assert.equal(await page.locator('.saju-month').count(),12);
       assert.equal(await page.locator('.saju-luck > div').count(),9);
       assert.equal(await page.locator('.saju-life-stage').count(),6);
@@ -751,6 +757,11 @@ async function testReadings(browser){
         throw e;
       }
       assert.equal(await page.locator('.saju-life-stage').count(),3);
+      assert.equal(await page.locator('.saju-story-chapter').count(),7);
+      assert.match(await page.locator('[data-story="childhood"] h3').textContent(),/어떤 아이였을까/);
+      assert.match(await page.locator('[data-story="relationship"] h3').textContent(),/연애/);
+      assert.ok((await page.locator('.saju-story-chapters').textContent()).length>1000);
+
       assert.equal(await page.locator('.saju-life-stage').first().getAttribute('data-stage'),'midlife');
       assert.match(await page.locator('.life-now').textContent(),/현재 만 4[5-9]세/);
       assert.equal(await page.locator('.saju-life-stage[aria-current="step"]').count(),1);

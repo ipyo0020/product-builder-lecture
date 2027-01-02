@@ -3,6 +3,7 @@ import KoreanLunarCalendar from './saju-vendor/korean-lunar-calendar.js';
 import {createSajuEngine,STEMS,STEM_HAN,BRANCHES,BRANCH_HAN,ELEMENTS,tenGod,kstParts} from './saju-engine.js';
 import {futureLife,ageDate} from './saju-life.js';
 import {GODS,natalProfile,periodProfile} from './saju-insights.js';
+import {sajuStory} from './saju-story.js';
 
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
 const KEY='mongmong-saju-session-v1';
@@ -105,9 +106,19 @@ function renderLife(r){
       ${s.beyondLast?'<p class="saju-note">계산된 대운 범위 이후에는 원국의 주제만 참고해요. 수명과 생애 사건을 예측하는 구간이 아닙니다.</p>':''}
       </li>`).join('')}</ol>`;
 }
+function renderStory(story,profile) {
+  return `<div id="saju-natal" class="saju-story">
+    <div class="saju-story-hero">
+      <small>${story.symbol}</small><h3>${story.title}</h3><p>${story.intro}</p>
+      <p class="saju-story-note">전통 사주의 상징을 바탕으로 몽몽이가 그려 본 성향 이야기예요. 실제 성격이나 어린 시절, 취향을 알 수 있는 검사는 아니니 나의 경험과 비춰 읽어 주세요.</p>
+    </div>
+    <div class="saju-story-chapters">${story.chapters.map(c=>`<article class="saju-story-chapter" data-story="${c.id}"><h3>${c.title}</h3>${c.paragraphs.filter(Boolean).map(p=>`<p>${p}</p>`).join('')}${c.likes?.length?`<div class="story-likes"><strong>잘 맞을 수 있는 경험</strong><ul>${c.likes.map(v=>`<li>${v}</li>`).join('')}</ul>${c.hobbies?.length?`<strong class="story-hobby-label">취미로 탐색해 볼 만한 활동</strong><ul>${c.hobbies.map(v=>`<li>${v}</li>`).join('')}</ul>`:''}</div>`:''}<details class="story-basis"><summary>풀이의 근거</summary><p>${c.basis}</p></details></article>`).join('')}</div>
+    <details class="story-method"><summary>명리학적으로 읽는 기본 원국</summary><p>${profile.summary}</p><h4>강점으로 읽는 부분</h4><p>${profile.strengths}</p><h4>균형을 잡는 방법</h4><p>${profile.caution}</p></details>
+  </div>`;
+}
 function period(t){const d=kstParts(t.time);return `${d.month}/${d.day}`;}
 function render(input,r){
-  const day=r.chart[2], profile=natalProfile(r);
+  const day=r.chart[2], profile=natalProfile(r), story=sajuStory(r);
   const total=r.counts.reduce((a,b)=>a+b,0);
   const activeSolar=r.currentSolar;
   const annual=periodProfile(day.stem,r.annual);
@@ -120,9 +131,9 @@ function render(input,r){
   const countList=r.counts.map((n,i)=>`<div class="element-row"><span class="element-${i}">${ELEMENTS[i]}</span><div class="element-track"><div class="element-fill element-bg-${i}" style="width:${total?100*n/total:0}%"></div></div><strong>${n}<small>/${total}</small></strong></div>`).join('');
   const months=r.months.map(t=>{const v=periodProfile(day.stem,t.pillar);const active=t.time===activeSolar.term.time;return `<details class="saju-month"${active?' open':''}><summary><span>${t.month}월 <small>${t.name} ${period(t)}부터${active?' · 현재':''}</small></span><strong>${v.title}</strong></summary><p class="life-source">${safePillar(t.pillar)} · ${v.god} / ${v.branchGod}</p><p>${v.description}</p><p><strong>활동:</strong> ${v.work}</p><p><strong>관계:</strong> ${v.relation}</p><p><strong>점검:</strong> ${v.action}</p></details>`;}).join('');
   const luck=r.luck?`<p>${r.luck.forward?'순행':'역행'} · 첫 대운 약 만 ${r.luck.age.toFixed(1)}세 시작. 연령과 달은 근삿값입니다.</p><div class="saju-luck">${r.luck.periods.map(p=>{const active=p.age<=r.ageExact&&r.ageExact<p.age+10;return `<div class="${active?'luck-active':''}"><small>약 ${p.age.toFixed(1)}세${active?' · 현재':''}</small><strong>${p.pillar.han}</strong><span>${p.pillar.label} · ${tenGod(day.stem,p.pillar.stem)}</span></div>`;}).join('')}</div>`:'<p>출생시각과 전통 대운 방향 선택이 있어야 대운을 계산합니다. 절기 경계에서는 정확한 출생시각 확인 후 다시 계산해 주세요.</p>';
-  const quickNav='<nav class="saju-result-nav" aria-label="사주 결과 바로가기"><a href="#saju-natal">타고난 성향</a><a href="#saju-life">평생운</a><a href="#saju-annual">올해 운세</a><a href="#saju-monthly">월별 운세</a><a href="#saju-chart">만세력</a></nav>';
+  const quickNav='<nav class="saju-result-nav" aria-label="사주 결과 바로가기"><a href="#saju-natal">나의 이야기</a><a href="#saju-life">평생운</a><a href="#saju-annual">올해 운세</a><a href="#saju-monthly">월별 운세</a><a href="#saju-chart">만세력</a></nav>';
   $('saju-result').innerHTML=quickNav+
-    section('몽몽이가 읽은 나의 사주',`<div id="saju-natal" class="saju-highlight"><small>일간 ${STEM_HAN[day.stem]} ${STEMS[day.stem]} · ${ELEMENTS[day.stemElement]}</small><h3>${profile.title}</h3><p>${profile.summary}</p></div><div class="saju-insights profile-strengths"><div><h3>강점으로 읽는 부분</h3><p>${profile.strengths}</p></div><div><h3>균형을 잡는 방법</h3><p>${profile.caution}</p></div></div><p class="saju-note">전통 명리의 상징을 생활 언어로 풀었습니다. 타고난 성격이나 미래를 확정하는 진단은 아니에요.</p>`)+
+    section('몽몽이가 읽은 나의 이야기',renderStory(story,profile))+
     section('나의 분야별 사주',`<div class="saju-insights">${profile.cards.map(c=>`<div><h3>${c.title}</h3><p class="life-source">${c.basis}</p><p>${c.body}</p></div>`).join('')}</div>`)+
     section('평생운 · 지금부터의 인생 흐름',`<div id="saju-life">${renderLife(r)}</div>`)+
     section(r.currentYear+'년 세운 · 올해의 운세',`<div id="saju-annual"><div class="saju-highlight"><small>${r.annual.han} · ${r.annual.label}년 · ${annual.god} / ${annual.branchGod}</small><h3>${annual.keywords}</h3><p>${annual.description}</p></div>${fields(annual)}${beforeSpring?`<div class="saju-current-period"><strong>현재는 아직 ${activeSolar.zodiacYear}년 세운</strong><p>${currentAnnual.keywords}. ${currentAnnual.action}</p><p>올해의 연간 흐름은 입춘(${period(r.months[1])})부터 적용됩니다.</p></div>`:'<p class="saju-note">입춘부터 다음 입춘까지를 연간 운세 구간으로 읽습니다.</p>'}</div>`)+

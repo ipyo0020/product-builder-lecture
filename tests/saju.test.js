@@ -5,6 +5,7 @@ import KoreanLunarCalendar from 'korean-lunar-calendar';
 import {createSajuEngine,dayPillar,tenGod,kstParts} from '../app/saju-engine.js';
 import {lifeJourney,futureLife,ageDate} from '../app/saju-life.js';
 import {natalProfile,periodProfile} from '../app/saju-insights.js';
+import {sajuStory} from '../app/saju-story.js';
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
 const now=new Date('2027-01-02T06:00:00Z');
 const base={year:2024,month:2,day:10,calendar:'solar',hour:9,minute:0,direction:'male'};
@@ -170,4 +171,34 @@ test('period reading distinguishes both ten gods and current seasonal year',()=>
   assert.equal(r.currentSolar.year.han,'丙午');
   const after=engine.reading({...base},new Date('2027-02-04T03:00:00Z'));
   assert.equal(after.currentSolar.zodiacYear,2027);
+});
+
+
+test('personality story uses separate natal roles, varied life scenes and age-appropriate headings',()=>{
+  const samples=[
+    {year:1992,month:5,day:14,hour:10,minute:30},
+    {year:1960,month:2,day:3,hour:23,minute:15,direction:'female'},
+    {year:2001,month:11,day:20,hour:18,direction:'female'},
+    {year:1992,month:1,day:3,hour:null,direction:''},
+    {year:2024,month:2,day:4,hour:null,direction:''},
+    {year:2025,month:6,day:1,calendar:'lunar',leap:true,hour:null}
+  ].map(s=>sajuStory(read(s)));
+  assert.equal(new Set(samples.map(s=>s.intro)).size,5);
+  assert.equal(new Set(samples.map(s=>s.chapters.find(c=>c.id==='preferences').paragraphs[0])).size,6);
+  for(const s of samples){
+    assert.deepEqual(s.chapters.map(c=>c.id),['temperament','childhood','school','preferences','relationship','hidden','strength']);
+    assert.ok(s.chapters.every(c=>c.basis&&c.paragraphs.length>=2&&c.paragraphs.every(p=>p.length>20)));
+    assert.ok(s.chapters.find(c=>c.id==='preferences').hobbies.length>=3);
+    assert.doesNotMatch(JSON.stringify(s),/undefined|null/);
+  }
+  assert.match(samples[0].chapters.find(c=>c.id==='childhood').title,/어떤 아이였을까/);
+  assert.match(samples[4].chapters.find(c=>c.id==='childhood').title,/자랄까/);
+  assert.doesNotMatch(samples[4].chapters.find(c=>c.id==='relationship').title,/연애/);
+  assert.match(samples[4].chapters.find(c=>c.id==='school').basis,/월주 미확정/);
+  assert.match(samples[3].chapters.find(c=>c.id==='hidden').basis,/시주 미확정/);
+  // Birth hour changes the private chapter but not stable day-master story.
+  const a=sajuStory(read({year:1992,month:5,day:14,hour:10,minute:30}));
+  const b=sajuStory(read({year:1992,month:5,day:14,hour:14,minute:30}));
+  assert.equal(a.intro,b.intro);
+  assert.notDeepEqual(a.chapters.find(c=>c.id==='hidden'),b.chapters.find(c=>c.id==='hidden'));
 });
