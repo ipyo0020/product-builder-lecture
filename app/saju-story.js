@@ -253,9 +253,9 @@ export function sajuStory(r){
   const outside=ROLES[mg], inner=ROLES[dg], interests=ROLES[mbg]??inner;
   const child=r.ageYears<13, teen=r.ageYears<18;
   const childText=yr?(child
-    ? `자라면서 ${ROLES[yg].likes[0]}같은 활동에 관심이 생길 수 있어요. 좋아하는 놀이를 여러 번 하면서 스스로 재미를 찾아보는 것도 좋겠어요.`
+    ? `자라면서 ${ROLES[yg].likes[0]} 같은 활동에 관심이 생길 수 있어요. 좋아하는 놀이를 여러 번 하면서 스스로 재미를 찾아보는 것도 좋겠어요.`
     : ROLES[yg].child):'태어난 날짜가 계절이 바뀌는 때와 가까워요. 그래서 어린 시절의 이야기는 정확한 출생 시간을 확인한 뒤 읽는 편이 좋아요.';
-  const schoolText=mo?(child
+  const schoolText=mo?(teen
     ? `앞으로 학교나 놀이에서 무엇이 재미있는지 찾아볼 때예요. ${outside.study}`
     : outside.school):'태어난 달의 사주 글자를 하나로 정하기 어려워 학창 시절의 이야기는 자세히 읽지 않아요.';
   const secondary=hour?.hidden.slice(1).map(h=>tenGod(day.stem,h)).find(g=>g!==hg&&g!==hbg&&g!==dg);
@@ -267,8 +267,8 @@ export function sajuStory(r){
     intro:`${stem.intro} ${inner.innerIntro}`,
     chapters:[
       {id:'temperament',title:'겉으로 보이는 나와 진짜 내 마음',paragraphs:[outside?.outer??'태어난 달의 글자를 정확하게 알기 어려워 기본 성격과 마음에 대한 이야기만 준비했어요.',inner.inner,stem.watch],basis:mg?`일간 ${STEMS[day.stem]} · 월주 ${mg} · 일지 ${dg}`:`일간 · 일지 ${dg} (월주 미확정)`},
-      {id:'childhood',title:child?'어린 시절, 어떤 모습으로 자랄까?':'어린 시절, 어떤 아이였을까?',paragraphs:[childText,yr?ROLES[ybg].home+(child?'':' '+DETAIL[yg].child+' '+BRANCH_SCENE[yr.branch].growing):'실제로 가족과 어떻게 지냈는지는 사주만으로 알 수 없어요. 기본 성격 이야기를 참고해 주세요.'],basis:yr?`연주 ${yg} · 연지 ${ybg}`:'연주 미확정'},
-      {id:'school',title:child?'앞으로 어떤 배움을 좋아할까?':'자라면서 무엇에 마음이 갔을까?',paragraphs:[schoolText,mo?(child&&mg===mbg?ROLES[mbg].home:interests.study)+(child?'':' '+DETAIL[mbg].school)+' '+SEASON_SCENE[mo.branch]:'어떤 공부나 놀이를 좋아했는지 직접 기억을 떠올려 보면 더 재미있어요.'],basis:mo?`월주 ${mg} · 월지 ${mbg}`:'월주 미확정'},
+      {id:'childhood',title:child?'어린 시절, 어떤 모습으로 자랄까?':'어린 시절, 어떤 아이였을까?',paragraphs:[childText,yr?(child?`가까운 어른과 함께 ‘${ROLES[ybg].likes[1]}’처럼 마음이 가는 일도 안전하게 경험해 보세요. 아이가 직접 고르고 즐길 시간을 함께 마련해 주세요.`:ROLES[ybg].home+' '+DETAIL[yg].child+' '+BRANCH_SCENE[yr.branch].growing):'실제로 가족과 어떻게 지냈는지는 사주만으로 알 수 없어요. 기본 성격 이야기를 참고해 주세요.'],basis:yr?`연주 ${yg} · 연지 ${ybg}`:'연주 미확정'},
+      {id:'school',title:child?'앞으로 어떤 배움을 좋아할까?':'자라면서 무엇에 마음이 갔을까?',paragraphs:[schoolText,mo?(teen&&mg===mbg?'좋아하는 활동을 친구나 가까운 어른에게 이야기하고 내 방식대로 조금씩 배워 보세요.':interests.study)+(teen?'':' '+DETAIL[mbg].school)+' '+SEASON_SCENE[mo.branch]:'어떤 공부나 놀이를 좋아했는지 직접 기억을 떠올려 보면 더 재미있어요.'],basis:mo?`월주 ${mg} · 월지 ${mbg}`:'월주 미확정'},
       {id:'preferences',title:'무엇을 할 때 나다운 기분이 들까?',paragraphs:[interests.moment,interests.dislike,...(extraInterest?[ROLES[hg].moment]:[])],likes,hobbies:child?interests.hobbies.map(x=>x==='동호회'?'친구와 놀이하기':x==='모임'?'친구와 어울리기':x):interests.hobbies,basis:(mbg?`일간 · 월지 ${mbg} · 월주 ${mg}`:`일간 · 일지 ${dg}`)+(extraInterest?` · 시주 ${hg}`:'')},
       {id:'relationship',title:teen?'가족이나 친구 앞에서의 나':'가까운 사람과 연애할 때의 나',paragraphs:[inner.bond,inner.bondDetail,DETAIL[dg].want],basis:`일지 ${dg}`},
       {id:'hidden',title:'남들이 잘 모르는 나의 속마음',paragraphs:[hour?ROLES[hg].secret:`태어난 시간을 모르니 속마음에 관한 자세한 풀이는 생략했어요. 나의 기본 성격과 마음에 관한 이야기를 참고해 주세요.`,`${hour&&hg!==hbg&&hbg!==dg?ROLES[hbg].innerIntro+' ':''}${stem.rest}`,...(hour?[BRANCH_SCENE[hour.branch].quiet+(secondary?' '+ROLES[secondary].secret:'')]:[])],basis:hour?`시주 ${hg} · 시지 ${hbg}${secondary?' · 시지 지장간 '+secondary:''}`:'시주 미확정 · 일간 참고'},

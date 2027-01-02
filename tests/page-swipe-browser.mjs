@@ -734,7 +734,12 @@ async function testReadings(browser){
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.equal(await page.locator('#optional-analytics,script[src*="analytics"],.display-ad').count(),0);
       if(await page.locator('.saju-month').first().getAttribute('open')===null)await page.locator('.saju-month summary').first().click();
-      assert.ok(await page.locator('.saju-month').first().locator('p').count()>=4);
+      assert.ok(await page.locator('.saju-month').first().locator('p').count()>=3);
+      assert.equal(await page.locator('.saju-month .saju-personal-period').count(),12);
+      assert.equal(await page.locator('#saju-annual .saju-personal-period').count(),1);
+      assert.match(await page.locator('#saju-annual .saju-detail-fields').textContent(),/공부·놀이.*용돈·물건/);
+      assert.doesNotMatch(await page.locator('.saju-insights').last().locator('h3').allTextContents().then(x=>x.join(' ')),/연애|직업|재물/);
+      assert.equal(await page.locator('.saju-month').first().locator('dd').count(),5);
       assert.equal(await page.locator('.saju-month').first().getAttribute('open'),'');
       await page.reload();
       await page.locator('.saju-chart').waitFor();
@@ -761,6 +766,8 @@ async function testReadings(browser){
       assert.match(await page.locator('[data-story="childhood"] h3').textContent(),/어떤 아이였을까/);
       assert.match(await page.locator('[data-story="relationship"] h3').textContent(),/연애/);
       assert.ok((await page.locator('.saju-story-chapters').textContent()).length>1000);
+      assert.match(await page.locator('#saju-annual .saju-personal-period').textContent(),/올해 내 사주와 연결되는 이야기/);
+      assert.match(await page.locator('#saju-annual .saju-detail-fields').textContent(),/일·활동.*돈·생활/);
 
       assert.equal(await page.locator('.saju-life-stage').first().getAttribute('data-stage'),'midlife');
       assert.match(await page.locator('.life-now').textContent(),/현재 만 4[5-9]세/);
