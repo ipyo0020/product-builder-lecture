@@ -181,8 +181,12 @@ test('generated public pages expose localized metadata, discoverable content and
     assert.match(about,/id="hall-guide"/);
     const navigation=home.match(/<nav class="navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
     assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
-      ['#home',`/${language}/dictionary/`,'#hall','#dream-square','#info']);
-    assert.match(navigation,/href="#home" aria-current="page"/);
+      language==='ko'
+        ? ['#start','#home','/ko/saju/','#records','/ko/dictionary/','#hall','#dream-square','#info']
+        : ['#start','#home','/en/dictionary/','#records','#hall','#dream-square','#info']);
+    assert.match(navigation,/href="#start" aria-current="page"/);
+    assert.match(home,/class="primary mm-hero-action" href="#home"/);
+    assert.match(home,/class="mm-records"/);
     assert.doesNotMatch(home,/menu-toggle|navigation\.expanded/);
     assert.match(home,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
     assert.ok(home.includes(`href="/${language}/dictionary/"`));
@@ -291,3 +295,4 @@ test('generated public pages expose localized metadata, discoverable content and
   }
 
 });
+

@@ -32,7 +32,7 @@ export function dashboardNavigation(language,{development=false,staticPage=false
  const link=([href,label,symbol],active=false)=>`<a href="${href}"${active?' aria-current="page"':''}><span class="nav-icon">${icon(symbol)}</span><span>${label}</span></a>`;
  return `<div class="navigation-primary">${items.map((item,i)=>link(item,staticPage&&i===0)).join('')}</div>
  <details class="navigation-more"><summary class="navigation-more-toggle" aria-label="${t('전체 메뉴','All menus')}">${icon('menu')}</summary>
- <div class="navigation-secondary">${extra.map(item=>link(item)).join('')}${development?'<a class="navigation-demo" href="#demo">Demo</a>':''}</div></details>`;
+ <div class="navigation-secondary">${extra.map(item=>link(item)).join('')}${development?`<a class="navigation-demo" href="#demo">${t('데모 체험','Try the demo')}</a>`:''}</div></details>`;
 }
 export function dashboardHome(language,{stats='',record=null,count=0,staticPage=false}={}){
  const ko=language==='ko',t=(a,b)=>ko?a:b;

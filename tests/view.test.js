@@ -35,13 +35,17 @@ async function setupView(fetcher,language='en',preview=false,storage){
   return {node,dispatch,cardResult:window.testSharing.getResult};
 }
 
-test('Korean home includes the same reading cards before stats, with no live ads on dynamic screens',async()=>{
+test('Korean dashboard contains the reading cards and stats, with no live ads on dynamic screens',async()=>{
   const {node,dispatch}=await setupView(async()=>Response.json({country:'KR'}),'ko',true);
+  location.hash='#start';
+  await dispatch('window:hashchange',node('#content'));
   const html=node('#content').innerHTML;
-  assert.match(html,/<\/form><section class="home-readings"/);
-  assert.ok(html.indexOf('home-readings') < html.indexOf('data-service-stats'));
+  assert.match(html,/class="mm-dashboard/);
+  assert.match(html,/class="home-readings"/);
+  assert.match(html,/data-service-stats/);
+  assert.doesNotMatch(html,/id="dream-form"/);
   for(const slug of ['teeth','snake','pig'])assert.ok(html.includes('/ko/dictionary/'+slug+'/'));
-  for(const view of ['home','hall','dream-square','result','dictionary']){
+  for(const view of ['start','records','home','hall','dream-square','result','dictionary']){
     location.hash='#'+view;
     await dispatch('window:hashchange',node('#content'));
     assert.doesNotMatch(node('#content').innerHTML,/class="coupang"|partner-rail|adsbygoogle|ads-partners/);
@@ -62,7 +66,7 @@ test('browser entry module renders development home, creates a result, and keeps
   assert.match(node('#app-install').innerHTML,/Install iPhone shortcut/);
   await dispatch('window:appinstalled');
   assert.equal(node('#app-install').hidden,true);
-  assert.match(node('#navigation').innerHTML,/href="#hall">.*Hall of Fame/);
+  assert.match(node('#navigation').innerHTML,/href="#hall">[^\n]*Hall of Fame/);
   assert.match(node('#navigation').innerHTML,/Try the demo/);
   assert.doesNotMatch(node('#content').innerHTML,/id="global-lottery"/);
   location.hash='#hall';
@@ -450,3 +454,4 @@ test('English dictionary searches aliases and prefills a missing term without su
   await dispatch('click',{closest:selector=>selector==='[data-action]'?{dataset:{action:'custom-dream'}}:null});
   assert.match(node('#content').innerHTML,/>violet lighthouse<\/textarea>/);
 });
+

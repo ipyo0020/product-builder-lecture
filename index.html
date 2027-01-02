@@ -413,14 +413,14 @@ function navigate(view,{swipeScroll}={}){
  else {render();window.scrollTo(0,0);}
 }
 function details(items){return `<dl class="details">${items.map(([name,text])=>`<div><dt>${esc(name)}</dt><dd>${esc(text)}</dd></div>`).join("")}</dl>`}
-const desktopNavigation=matchMedia("(min-width:1056px)");
+const desktopNavigation=window.matchMedia("(min-width:1056px)");
 function syncNavigationMode(){
  const more=document.querySelector(".navigation-more");
  if(more)more.open=desktopNavigation.matches;
 }
 desktopNavigation.addEventListener("change",syncNavigationMode);
 function closeNavigationMenu(){
- if(!desktopNavigation.matches)document.querySelector(".navigation-more")?.removeAttribute("open");
+ if(!desktopNavigation.matches){const more=document.querySelector(".navigation-more");if(more)more.open=false;}
 }
 function renderChrome(){
  document.documentElement.lang=language;
