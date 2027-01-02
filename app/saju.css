@@ -106,3 +106,5 @@
 .life-period summary span { display:block; color:#bdb0d0; font-size:.78rem; }
 .life-period.active-period { border-left-color:#dfbd7e; }
 .saju-luck .luck-active { border-color:#e8c68a; background:#33283f; }
+
+.saju-primary:disabled { opacity:.65; cursor:wait; }

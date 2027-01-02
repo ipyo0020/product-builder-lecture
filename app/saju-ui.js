@@ -41,7 +41,7 @@ if(form){
     const error=$('saju-error');
     error.hidden=true;
     try{
-      const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date.value);
+      const match=/^(\d{4})-?(\d{2})-?(\d{2})$/.exec(date.value);
       if(!match)throw Error('생년월일을 8자리로 입력해 주세요.');
       const [year,month,day]=match.slice(1).map(Number);
       const [hour,minute]=unknown.checked?[null,null]:time.value.split(':').map(Number);
@@ -61,6 +61,9 @@ if(form){
       },2200);
     }catch(e){error.textContent=e.message;error.hidden=false;}
   });
+  // Keep submission disabled until all input and submit handlers are installed.
+  form.dataset.ready='true';
+  form.querySelector('button[type=submit]').disabled=false;
 }
 const safePillar=(p)=>p?`${p.han} · ${p.label}`:'미상';
 function cell(p,day,idx,r) {

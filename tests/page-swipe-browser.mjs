@@ -672,7 +672,7 @@ async function testReadings(browser){
     await page.goto(origin+'/'+language+'/#home');
     if (language==='ko') {
       await page.locator('.home-saju a').click();
-      await page.locator('#saju-form').waitFor();
+      await page.locator('#saju-form[data-ready="true"]').waitFor();
       const sajuErrors=[];
       page.on('pageerror',err=>sajuErrors.push(err.message));
       await page.locator('#saju-name').fill('<테스트>');
@@ -735,15 +735,21 @@ async function testReadings(browser){
       assert.equal(await page.locator('#saju-loader').isVisible(),false);
       assert.equal(await page.locator('.saju-life-stage').count(),6);
       await page.locator('#saju-delete').click();
-      await page.locator('#saju-form').waitFor();
+      await page.locator('#saju-form[data-ready="true"]').waitFor();
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('mongmong-saju-session-v1')),null);
       // Verify the actual rendered future-only timeline using a 46-47 year-old
       // test profile; both current and remaining life bands must be age-specific.
-      await page.locator('#saju-date').fill('19800514');
+      await page.locator('#saju-date').fill('1980-05-14');
       await page.locator('#saju-time').fill('10:30');
       await page.locator('input[name="direction"][value="male"]').check();
+      assert.equal(await page.locator('#saju-date').inputValue(),'1980-05-14');
+      assert.equal(await page.locator('#saju-time').inputValue(),'10:30');
       await page.locator('#saju-form button[type="submit"]').click();
-      await page.locator('.saju-chart').waitFor();
+      try{await page.locator('.saju-chart').waitFor({timeout:15000});}
+      catch(e){
+        console.error('Adult saju transition:',{url:page.url(),text:(await page.locator('main').innerText()).slice(0,1200),errors:sajuErrors});
+        throw e;
+      }
       assert.equal(await page.locator('.saju-life-stage').count(),3);
       assert.equal(await page.locator('.saju-life-stage').first().getAttribute('data-stage'),'midlife');
       assert.match(await page.locator('.life-now').textContent(),/현재 만 4[5-9]세/);
@@ -754,7 +760,7 @@ async function testReadings(browser){
       assert.ok(await page.locator('.saju-insights').last().textContent().then(s=>s.length>350));
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.locator('#saju-delete').click();
-      await page.locator('#saju-form').waitFor();
+      await page.locator('#saju-form[data-ready="true"]').waitFor();
 
       await page.locator('input[name="calendar"][value="lunar"]').check();
       await page.locator('#saju-leap').check();
@@ -771,7 +777,7 @@ async function testReadings(browser){
       assert.deepEqual(sajuErrors,[]);
       if(process.env.BROWSER_EVIDENCE_DIR) await page.screenshot({path:resolve(process.env.BROWSER_EVIDENCE_DIR,`${browser.browserType().name()}-ko-${width}-saju.png`),fullPage:true});
       await page.locator('#saju-delete').click();
-      await page.locator('#saju-form').waitFor();
+      await page.locator('#saju-form[data-ready="true"]').waitFor();
       await page.goto(origin+'/ko/saju/result/');
       await page.locator('#saju-result a.article-cta').waitFor();
       await page.goto(origin+'/ko/#home');
