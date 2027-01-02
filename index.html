@@ -462,7 +462,7 @@ function render(){
  if(view==="start"){
   const latest=recent()[0]||lastReading();
   const numbers=latest?.entry?.numbers?.filter(n=>Number.isInteger(n))??[];
-  const record=latest?{title:globalUi.title(latest),date:new Date(latest.createdAt).toLocaleDateString(locale()),numbers}:null;
+  const record=latest?{title:globalUi.title(latest),date:new Date(latest.createdAt).toLocaleDateString(locale()),numbers,special:latest.entry?.special}:null;
   root.innerHTML=dashboardHome(language,{stats:homeStats(language),record,count:recent().length})+
    '<div class="site-width mm-editorial">'+popularReadings(language)+globalUi.ads("home")+'</div>';
   statsDisplay.mount(root.querySelector("[data-service-stats]"));
@@ -472,7 +472,7 @@ function render(){
   const items=recent();const last=lastReading();
   if(last&&!items.some(item=>item.createdAt===last.createdAt))items.unshift(last);
   root.innerHTML=intro(t("내 꿈 기록","My dreams"),t("나의 꿈 해몽과 행운번호를 한 곳에서 확인해요.","Revisit your dream readings and lucky numbers."))+
-   (items.length?'<div class="mm-record-list">'+items.slice(0,10).map(item=>`<article class="panel mm-history-card"><div><small>${esc(new Date(item.createdAt).toLocaleString(locale()))}</small><h2>${esc(globalUi.title(item))}</h2>${item.entry?.numbers?.length?`<div class="mm-balls">${item.entry.numbers.filter(Number.isInteger).map(n=>`<span>${n}</span>`).join("")}</div>`:""}</div><div class="actions"><button type="button" class="primary" data-action="restore-reading" data-id="${item.createdAt}">${t("결과 보기","View reading")}</button><button type="button" class="secondary" data-action="remove-reading" data-id="${item.createdAt}">${t("삭제","Delete")}</button></div></article>`).join("")+'</div><button class="text-button mm-delete-all" data-action="clear-legacy">'+t("전체 삭제","Delete all")+'</button>':
+   (items.length?'<div class="mm-record-list">'+items.slice(0,10).map(item=>`<article class="panel mm-history-card"><div><small>${esc(new Date(item.createdAt).toLocaleString(locale()))}</small><h2>${esc(globalUi.title(item))}</h2>${item.entry?.numbers?.length?`<div class="mm-balls">${item.entry.numbers.filter(Number.isInteger).map(n=>`<span>${n}</span>`).join("")}${Number.isInteger(item.entry.special)?`<span class="mm-special" aria-label="${t("특별 번호","Special number")} ${item.entry.special}">${item.entry.special}</span>`:""}</div>`:""}</div><div class="actions"><button type="button" class="primary" data-action="restore-reading" data-id="${item.createdAt}">${t("결과 보기","View reading")}</button><button type="button" class="secondary" data-action="remove-reading" data-id="${item.createdAt}">${t("삭제","Delete")}</button></div></article>`).join("")+'</div><button class="text-button mm-delete-all" data-action="clear-legacy">'+t("전체 삭제","Delete all")+'</button>':
     '<section class="panel result-panel mm-record-empty"><h2>'+t("아직 저장된 꿈이 없어요","No saved dreams yet")+'</h2><p>'+t("해몽 결과는 이 브라우저에 최근 10건까지 자동 저장돼요.","Your last 10 dream readings are automatically saved in this browser.")+'</p><a class="primary" href="#home">'+t("꿈 해몽 시작","Start a dream reading")+'</a></section>');
   return;
  }

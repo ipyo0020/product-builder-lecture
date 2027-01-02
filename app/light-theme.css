@@ -284,3 +284,16 @@ dialog::backdrop {background:#27194855;backdrop-filter:blur(2px)}
  .mm-tool small,.mm-saju small {font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.mm-hero-dog,.ritual-stage img,.startup-art span {animation:none}}
+/* Keep the header and its controls within compact English phone widths. */
+@media(max-width:760px){
+ .top-inner{gap:8px}
+ .top-inner .brand{gap:7px;min-width:0}
+ .top-controls{flex:none;margin-left:auto}
+ .brand-word{font-size:clamp(17px,5.1vw,21px);white-space:normal;overflow-wrap:anywhere}
+ .language-toggle{padding-inline:4px;font-size:12px}
+ .navigation-more{flex:none}
+ .mm-dashboard-grid>*{min-width:0}
+ .mm-hero-action{max-width:100%;white-space:normal}
+ .mm-tool-text,.mm-section-head h2,.mm-section-head a{min-width:0;overflow-wrap:anywhere}
+}
+.mm-balls .mm-special{background:#f8dfec;color:#8c4666}

@@ -671,7 +671,9 @@ async function testReadings(browser){
     const first=await links.first().boundingBox();
     const second=await links.nth(1).boundingBox();
     assert.equal(first.y===second.y,width>=760);
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const overflow=await page.evaluate(()=>({viewport:innerWidth,width:document.documentElement.scrollWidth,
+      elements:[...document.body.querySelectorAll('*')].filter(el=>{const b=el.getBoundingClientRect();return b.width>0&&b.right>innerWidth+1}).slice(0,12).map(el=>[el.className?.baseVal??el.className,Math.round(el.getBoundingClientRect().right)])}));
+    assert.ok(overflow.width<=overflow.viewport,JSON.stringify(overflow));
     assert.equal(requests,0);
     if(process.env.BROWSER_EVIDENCE_DIR) {
       await mkdir(process.env.BROWSER_EVIDENCE_DIR,{recursive:true});

@@ -38,7 +38,7 @@ export function dashboardHome(language,{stats='',record=null,count=0,staticPage=
  const ko=language==='ko',t=(a,b)=>ko?a:b;
  const dictionary=staticPage?'/'+language+'/dictionary/':'#dictionary';
  const tool=(href,label,description,symbol,color)=>`<a class="mm-tool" href="${href}"><span class="mm-tool-icon mm-${color}">${icon(symbol)}</span><span class="mm-tool-text"><strong>${label}</strong><small>${description}</small></span><span class="mm-chevron">${icon('chevron')}</span></a>`;
- const latest=record?`<div class="mm-record-info"><strong>${escape(record.title)}</strong><small>${escape(record.date)} · ${count}${t('개의 꿈 기록',' saved dreams')}</small>${record.numbers?.length?`<div class="mm-balls" aria-label="${t('최근 행운번호','Recent lucky numbers')}">${record.numbers.map(n=>`<span>${escape(n)}</span>`).join('')}</div>`:''}</div>`:
+ const latest=record?`<div class="mm-record-info"><strong>${escape(record.title)}</strong><small>${escape(record.date)} · ${count}${t('개의 꿈 기록',' saved dreams')}</small>${record.numbers?.length?`<div class="mm-balls" aria-label="${t('최근 행운번호','Recent lucky numbers')}">${record.numbers.map(n=>`<span>${escape(n)}</span>`).join('')}${Number.isInteger(record.special)?`<span class="mm-special" aria-label="${t("특별 번호","Special number")} ${record.special}">${record.special}</span>`:""}</div>`:''}</div>`:
  `<div class="mm-record-info"><strong>${t('최근 꿈을 다시 만나보세요','Revisit your recent dreams')}</strong><small>${t('해몽 결과와 행운번호를 확인할 수 있어요.','See your readings and lucky numbers.')}</small></div>`;
  return `<div class="mm-dashboard site-width">
  <header class="mm-home-heading"><h1>${t('꿈과 나를 만나는 시간','A little time for your dreams')}</h1><p>${t('몽몽이와 꿈의 의미를 찾아보세요.','Discover the meaning of your dreams with Mongmong.')}</p></header>
