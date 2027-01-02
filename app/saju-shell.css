@@ -1,0 +1,18 @@
+/* Native saju documents reuse the exact dashboard navigation appearance.
+   These are the small base rules that the SPA normally provides inline. */
+.saju-screen, .saju-screen * {box-sizing:border-box}
+.saju-screen {display:flex;flex-direction:column;min-height:100dvh}
+.saju-screen .topbar {position:relative;flex:none;padding-top:env(safe-area-inset-top,0px)}
+.saju-screen .brand,.saju-screen #navigation a,.saju-screen .language-toggle {display:flex;align-items:center;text-decoration:none}
+.saju-screen .brand {white-space:nowrap}
+.saju-screen .brand-icon {display:grid;place-items:center;flex:none}
+.saju-screen .top-controls {display:flex;align-items:center}
+.saju-screen #navigation a {justify-content:center}
+.saju-screen .navigation-more-toggle {cursor:pointer}
+.saju-screen .page-swipe-surface {flex:1;min-width:0}
+.saju-screen .saju-main {margin-inline:auto}
+.saju-screen .saju-main .saju-hero {padding-top:.8rem}
+@media print {
+  .saju-screen .topbar {display:none}
+  .saju-screen .page-swipe-surface {width:100%;margin:0}
+}

@@ -7,9 +7,26 @@ import {personalPeriodProfile} from './saju-period.js';
 import {sajuStory} from './saju-story.js';
 
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
-const KEY='mongmong-saju-session-v1';
+import {SAJU_SESSION_KEY as KEY,recentSaju,saveSajuRecord,removeSajuRecord} from './saju-history.js';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+// The form and result are separate documents, but keep the same navigation
+// as the dashboard. No analytics, client data transfer, or storage changes.
+const menu=document.querySelector('.navigation-more');
+if(menu){
+  const desktop=window.matchMedia('(min-width:1056px)');
+  const syncMenu=()=>{menu.open=desktop.matches;};
+  syncMenu();
+  desktop.addEventListener('change',syncMenu);
+  document.addEventListener('click',event=>{
+    if(!desktop.matches&&!menu.contains(event.target))menu.open=false;
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!desktop.matches&&menu.open){
+      menu.open=false;menu.querySelector('summary')?.focus();
+    }
+  });
+}
 const form=$('saju-form');
 if(form){
   const date=$('saju-date'), time=$('saju-time'), unknown=$('saju-unknown'), leap=$('saju-leap');
@@ -49,7 +66,8 @@ if(form){
       const [hour,minute]=unknown.checked?[null,null]:time.value.split(':').map(Number);
       const input={name:$('saju-name').value.trim().slice(0,24),year,month,day,hour,minute,calendar:selected('calendar'),leap:leap.checked,direction:selected('direction')};
       engine.reading(input);
-      const stored={input,expires:Date.now()+3600000};
+      const createdAt=Date.now();
+      const stored={input,createdAt,expires:createdAt+3600000};
       try{sessionStorage.setItem(KEY,JSON.stringify(stored));}
       catch{throw Error('이 브라우저의 세션 저장소를 사용할 수 없어요. 브라우저 설정을 확인해 주세요.');}
       submitting=true;
@@ -157,7 +175,15 @@ if($('saju-result')){
     $('saju-result-subtitle').textContent='이 탭에 남아 있는 사주 정보가 없어요.';
     region.innerHTML='<article><p>다시 생년월일을 입력하면 만세력을 계산할 수 있어요.</p><a class="article-cta" href="/ko/saju/">사주 입력하기</a></article>';
   };
-  $('saju-delete').addEventListener('click',()=>{clear();location.replace('/ko/saju/');});
+  $('saju-delete').addEventListener('click',()=>{
+    try{
+      const active=JSON.parse(sessionStorage.getItem(KEY)??'null');
+      if(active?.recordId&&!removeSajuRecord(active.recordId)){
+        $('saju-save-status').textContent='기록을 삭제하지 못했어요. 브라우저 설정을 확인해 주세요.';return;
+      }
+    }catch{}
+    clear();location.replace('/ko/saju/');
+  });
   $('saju-restart').addEventListener('click',clear);
   try{
     const stored=JSON.parse(sessionStorage.getItem(KEY)??'null');
@@ -165,9 +191,13 @@ if($('saju-result')){
     const reveal=()=>{
       try{
         if(stored.expires<Date.now())throw Error('expired');
-        render(stored.input,engine.reading(stored.input));
-        // Reloading an already viewed result should not replay the presentation.
-        try{sessionStorage.setItem(KEY,JSON.stringify({...stored,revealed:true}));}catch{}
+        if(stored.recordId&&!recentSaju().some(item=>item.createdAt===stored.recordId))throw Error('deleted');
+        const createdAt=stored.createdAt??(stored.expires-3600000);
+        render(stored.input,engine.reading(stored.input,new Date(createdAt)));
+        const saved=Boolean(stored.recordId)||saveSajuRecord(stored.input,createdAt);
+        $('saju-save-status').textContent=saved?'내 기록에 저장됐어요. 저장 당시 기준의 결과를 다시 볼 수 있어요.':'이 브라우저에 기록을 저장하지 못했어요. 현재 탭에서는 결과를 확인할 수 있어요.';
+        // Reloading or restoring an existing record must not create duplicates.
+        try{sessionStorage.setItem(KEY,JSON.stringify({...stored,createdAt,...(saved?{recordId:createdAt}:{}),revealed:true}));}catch{}
         done();
       }catch{unavailable();}
     };

@@ -49,6 +49,7 @@ test('Korean dashboard contains the reading cards and stats, with no live ads on
     location.hash='#'+view;
     await dispatch('window:hashchange',node('#content'));
     assert.doesNotMatch(node('#content').innerHTML,/class="coupang"|partner-rail|adsbygoogle|ads-partners/);
+    assert.equal(node('#site-footer').hidden,true,view);
   }
 });
 
@@ -89,6 +90,7 @@ test('browser entry module renders development home, creates a result, and keeps
   location.hash='#info';
   await dispatch('window:hashchange',node('#content'));
   assert.match(node('#content').innerHTML,/Privacy management/);
+  assert.equal(node('#site-footer').hidden,false);
   assert.match(node('#content').innerHTML,/data-global="hall-manage"/);
   location.hash='#hall';
   await dispatch('window:hashchange',node('#content'));

@@ -85,6 +85,9 @@ html[lang=en] .mm-dashboard-grid {grid-template-areas:"hero records" "services s
 .mm-editorial {max-width:1060px;padding-block:8px 0}
 .mm-editorial .home-saju {display:none} /* This feature is already visible in the dashboard. */
 .mm-history-card {padding:20px;display:grid;gap:8px}
+.mm-record-type {display:inline-flex;border-radius:9px;padding:4px 9px;margin-right:8px;background:var(--mm-soft);color:var(--mm-deep);font-size:.77rem;font-weight:750}
+.mm-record-saju {background:#f7ede0;color:#80551f}
+.mm-record-date {font-size:.88rem;color:var(--muted)}
 .mm-history-card small {color:var(--muted);font-size:.85rem}
 .mm-history-card h2 {font:750 1.1rem/1.5 var(--mm-display);overflow-wrap:anywhere;margin-top:4px}
 .mm-record-list {display:grid;gap:12px}
@@ -223,7 +226,7 @@ dialog::backdrop {background:#27194855;backdrop-filter:blur(2px)}
  .top-inner {height:72px}
  #navigation .navigation-primary {position:fixed;top:96px;left:max(16px,calc((100vw - 1184px)/2));width:192px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;z-index:31}
  #navigation .navigation-primary a {justify-content:flex-start;flex-direction:row;min-height:52px;padding:12px 16px}
- .navigation-more {position:fixed;top:344px;left:max(16px,calc((100vw - 1184px)/2));width:192px;z-index:31}
+ .navigation-more {position:fixed;top:404px;left:max(16px,calc((100vw - 1184px)/2));width:192px;z-index:31}
  .navigation-more[open] .navigation-more-toggle {display:none}
  .navigation-secondary {position:static;box-shadow:none;width:auto;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0}
  #navigation .navigation-secondary a {padding:10px 16px}
@@ -235,20 +238,23 @@ dialog::backdrop {background:#27194855;backdrop-filter:blur(2px)}
  #navigation .navigation-primary a {padding:8px}
  .mm-dashboard-grid {gap:16px}
 }
-@media(max-width:760px){
- :root{--mobile-nav-space:calc(76px + env(safe-area-inset-bottom,0px))}
+@media(max-width:1055px){
+ :root{--mobile-nav-space:calc(82px + env(safe-area-inset-bottom,0px))}
  body{padding-bottom:var(--mobile-nav-space)}
  .top-inner {height:64px;width:calc(100% - 32px);min-height:64px}
  .brand-word {font-size:21px}
  .brand-icon,.brand-icon img{width:40px;height:40px;border-radius:14px}
  .navigation-more-toggle {width:44px;min-height:44px}
- #navigation .navigation-primary {position:fixed;z-index:32;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:var(--mobile-nav-space);gap:2px;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 24px #291a4809}
- #navigation .navigation-primary a {min-height:59px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:0 2px;font-size:.75rem;border-radius:12px}
+ #navigation .navigation-primary {position:fixed;z-index:32;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));min-height:var(--mobile-nav-space);gap:2px;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 24px #291a4809}
+ #navigation .navigation-primary a {min-height:64px;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:0 2px;font-size:.75rem;line-height:1.2;text-align:center;overflow-wrap:anywhere;border-radius:12px}
  #navigation .navigation-primary a[aria-current=page] {background:transparent;color:var(--mm-deep)}
  #navigation .navigation-primary a[aria-current=page] .nav-icon {background:#eae3ff}
  #navigation .navigation-primary .nav-icon {width:48px;height:32px;border-radius:13px}
  #navigation .navigation-secondary a {font-size:.92rem;min-height:48px}
  .navigation-secondary {top:calc(100% + 10px)}
+ .toast {bottom:calc(12px + var(--mobile-nav-space));z-index:40}
+}
+@media(max-width:760px){
  .mm-dashboard {padding-block:24px 0;max-width:600px}
  .mm-home-heading {margin-bottom:16px}
  .mm-home-heading h1 {font-size:24px}

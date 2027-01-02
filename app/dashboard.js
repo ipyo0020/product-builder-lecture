@@ -15,22 +15,22 @@ const icons={
 };
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function dashboardNavigation(language,{development=false,staticPage=false}={}){
+export function dashboardNavigation(language,{development=false,staticPage=false,crossPage=false,current=staticPage?"#start":""}={}){
  const ko=language==='ko',t=(a,b)=>ko?a:b;
  const items=[
   ['#start',t('홈','Home'),'home'],
   ['#home',t('꿈 해몽','Dream reading'),'moon'],
   [ko?'/ko/saju/':(staticPage?'/en/dictionary/':'#dictionary'),ko?'사주':'Dictionary',ko?'stars':'book'],
+  ['#dream-square',t('꿈 광장','Dream Square'),'users'],
   ['#records',t('내 기록','My dreams'),'bookmark']
  ];
  const extra=[
   ...(ko?[[staticPage?'/ko/dictionary/':'#dictionary','꿈 해몽 사전','book']]:[]),
   ['#hall',t('명예의 전당','Hall of Fame'),'trophy'],
-  ['#dream-square',t('꿈 광장','Dream Square'),'users'],
   ['#info',t('이용 안내','Settings & info'),'info']
  ];
- const link=([href,label,symbol],active=false)=>`<a href="${href}"${active?' aria-current="page"':''}><span class="nav-icon">${icon(symbol)}</span><span>${label}</span></a>`;
- return `<div class="navigation-primary">${items.map((item,i)=>link(item,staticPage&&i===0)).join('')}</div>
+ const link=([href,label,symbol])=>`<a href="${crossPage&&href.startsWith("#")?"/"+language+"/"+href:href}"${href===current?' aria-current="page"':''}><span class="nav-icon">${icon(symbol)}</span><span>${label}</span></a>`;
+ return `<div class="navigation-primary">${items.map(item=>link(item)).join('')}</div>
  <details class="navigation-more"><summary class="navigation-more-toggle" aria-label="${t('전체 메뉴','All menus')}">${icon('menu')}</summary>
  <div class="navigation-secondary">${extra.map(item=>link(item)).join('')}${development?`<a class="navigation-demo" href="#demo">${t('데모 체험','Try the demo')}</a>`:''}</div></details>`;
 }

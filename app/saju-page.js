@@ -21,7 +21,7 @@ export const sajuPage={
     </fieldset>
     <fieldset><legend>태어난 시간</legend><div class="saju-time"><input id="saju-time" type="time" aria-label="태어난 시간" required><label class="saju-check"><input id="saju-unknown" type="checkbox"> 시간 모름</label></div><small>한국 표준시(UTC+9), 자정 기준으로 계산합니다.</small></fieldset>
     <fieldset><legend>대운 방향 계산 <small>(선택)</small></legend><div class="saju-options"><label><input type="radio" name="direction" value="" checked> 선택 안 함</label><label><input type="radio" name="direction" value="male"> 남성</label><label><input type="radio" name="direction" value="female"> 여성</label></div><small>전통 대운의 순행·역행 계산에만 사용해요. 선택하면 평생운의 시기별 대운까지 확인할 수 있어요. 선택하지 않아도 기본 사주와 평생·올해 운세는 볼 수 있어요.</small></fieldset>
-    <p class="saju-note">회원가입이 필요 없어요. 입력값은 서버로 보내지 않고 이 탭에서만 계산합니다. 결과 페이지 이동에 필요한 정보는 탭의 세션 저장소에 잠시 보관하며, 결과에서 삭제할 수 있어요.</p>
+    <p class="saju-note">회원가입이 필요 없어요. 입력값은 서버로 보내지 않고 이 브라우저에서만 계산합니다. 사주 기록은 최근 10건까지 자동 저장되어 내 기록에서 다시 보거나 삭제할 수 있어요. 공용 기기에서는 이용 후 기록을 삭제해 주세요.</p>
     <button type="submit" class="saju-primary" disabled>내 만세력과 운세 보기</button><p class="saju-state" role="status">현재 무료 체험 · 광고 시청은 적용 전이에요.</p><p id="saju-error" role="alert" class="saju-error" hidden></p>
   </form><noscript><p>만세력 계산에는 JavaScript가 필요해요. 아래의 계산 방법은 계속 읽을 수 있습니다.</p></noscript></article>
   <article class="saju-editorial"><h2>사주팔자는 어떻게 읽나요?</h2>
@@ -39,6 +39,6 @@ export const sajuResultPage={
   ${loaderMarkup}
   <div id="saju-result" aria-live="polite" aria-busy="false"></div>
   <noscript><p>결과를 보려면 JavaScript를 활성화해 주세요.</p></noscript>
-  <div class="saju-actions" id="saju-actions"><a class="saju-primary" href="/ko/saju/" id="saju-restart">다른 사주 보기</a><button type="button" id="saju-delete">이 탭의 사주 정보 삭제</button></div>
+  <p class="saju-note" id="saju-save-status" role="status"></p><div class="saju-actions" id="saju-actions"><a class="saju-primary" href="/ko/saju/" id="saju-restart">다른 사주 보기</a><button type="button" id="saju-delete">이 사주 기록 삭제</button></div>
   <p class="saju-note">운세는 전통 문화에 기반한 오락·자기 성찰용 참고 자료입니다. 미래를 보장하지 않으며 건강, 투자, 중요한 의사결정의 근거로 사용하지 마세요.</p>`
 };

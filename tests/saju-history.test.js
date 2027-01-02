@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {recentSaju,saveSajuRecord,openSajuRecord,removeSajuRecord,SAJU_SESSION_KEY} from '../app/saju-history.js';
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+test('saju history is device-local, bounded, independently deletable and restores original calculation time',()=>{
+  globalThis.localStorage=storage();globalThis.sessionStorage=storage();
+  localStorage.setItem('mongmongi.readings.v1','dream data');
+  const input={name:'<sample>',year:1990,month:1,day:2,hour:10,minute:0,calendar:'solar',leap:false,direction:''};
+  const now=Date.now();
+  for(let i=0;i<11;i++)assert.equal(saveSajuRecord({...input,name:'Profile '+i},now+i),true);
+  assert.equal(recentSaju().length,10);
+  assert.equal(recentSaju()[0].input.name,'Profile 10');
+  assert.equal(recentSaju().at(-1).createdAt,now+1);
+  assert.equal(saveSajuRecord(input,now+10),true);
+  assert.equal(recentSaju().length,10);
+  assert.equal(openSajuRecord(now+10),true);
+  const restored=JSON.parse(sessionStorage.getItem(SAJU_SESSION_KEY));
+  assert.deepEqual(restored.input,input);
+  assert.equal(restored.createdAt,now+10);
+  assert.equal(restored.revealed,true);
+  assert.equal(removeSajuRecord(now+10),true);
+  assert.equal(sessionStorage.getItem(SAJU_SESSION_KEY),null);
+  assert.equal(openSajuRecord(now+10),false);
+  assert.equal(removeSajuRecord(),true);
+  assert.deepEqual(recentSaju(),[]);
+  assert.equal(localStorage.getItem('mongmongi.readings.v1'),'dream data');
+});
