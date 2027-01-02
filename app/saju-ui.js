@@ -10,6 +10,17 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const form=$('saju-form');
 if(form){
   const date=$('saju-date'), time=$('saju-time'), unknown=$('saju-unknown'), leap=$('saju-leap');
+  const intro=$('saju-loader');
+  const layout=[document.querySelector('.saju-hero'),form.closest('article'),document.querySelector('.saju-editorial')].filter(Boolean);
+  let introTimer=null, submitting=false;
+  const resetIntro=()=>{
+    if(introTimer!==null)clearTimeout(introTimer);
+    introTimer=null;submitting=false;intro.hidden=true;
+    layout.forEach(el=>{el.hidden=false;});
+  };
+  // The browser may restore this page from its back/forward cache.
+  window.addEventListener('pageshow',event=>{if(event.persisted)resetIntro();});
+  window.addEventListener('pagehide',()=>{if(introTimer!==null)clearTimeout(introTimer);});
   const selected=name=>form.querySelector(`[name="${name}"]:checked`)?.value??'';
   function update(){
     const lunar=selected('calendar')==='lunar';
@@ -25,6 +36,7 @@ if(form){
   });
   form.addEventListener('submit',event=>{
     event.preventDefault();
+    if(submitting)return;
     const error=$('saju-error');
     error.hidden=true;
     try{
@@ -34,9 +46,18 @@ if(form){
       const [hour,minute]=unknown.checked?[null,null]:time.value.split(':').map(Number);
       const input={name:$('saju-name').value.trim().slice(0,24),year,month,day,hour,minute,calendar:selected('calendar'),leap:leap.checked,direction:selected('direction')};
       engine.reading(input);
-      try{sessionStorage.setItem(KEY,JSON.stringify({input,expires:Date.now()+3600000}));}
+      const stored={input,expires:Date.now()+3600000};
+      try{sessionStorage.setItem(KEY,JSON.stringify(stored));}
       catch{throw Error('이 브라우저의 세션 저장소를 사용할 수 없어요. 브라우저 설정을 확인해 주세요.');}
-      location.assign('/ko/saju/result/');
+      submitting=true;
+      layout.forEach(el=>{el.hidden=true;});
+      intro.hidden=false;
+      window.scrollTo(0,0);
+      introTimer=setTimeout(()=>{
+        // The presentation has already played on the form route.
+        try{sessionStorage.setItem(KEY,JSON.stringify({...stored,introSeen:true}));}catch{}
+        location.assign('/ko/saju/result/');
+      },2200);
     }catch(e){error.textContent=e.message;error.hidden=false;}
   });
 }
@@ -150,7 +171,7 @@ if($('saju-result')){
         done();
       }catch{unavailable();}
     };
-    if(stored.revealed)reveal();
+    if(stored.revealed||stored.introSeen)reveal();
     else {
       loader.hidden=false;actions.hidden=true;
       region.setAttribute('aria-busy','true');

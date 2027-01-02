@@ -681,7 +681,7 @@ async function testReadings(browser){
       await page.locator('input[name="direction"][value="male"]').check();
       await page.locator('#saju-form button[type="submit"]').click();
       await page.locator('#saju-loader').waitFor();
-      assert.equal(await page.locator('#saju-result').getAttribute('aria-busy'),'true');
+      assert.equal(await page.locator('#saju-form').isVisible(),false);
       assert.match(await page.locator('#saju-loader').textContent(),/몽몽이가 사주를 살펴보고 있어요/);
       await page.locator('.saju-chart').waitFor();
       assert.equal(await page.locator('#saju-loader').isVisible(),false);
