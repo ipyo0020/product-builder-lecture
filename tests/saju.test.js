@@ -183,7 +183,7 @@ test('personality story uses separate natal roles, varied life scenes and age-ap
     {year:2024,month:2,day:4,hour:null,direction:''},
     {year:2025,month:6,day:1,calendar:'lunar',leap:true,hour:null}
   ].map(s=>sajuStory(read(s)));
-  assert.equal(new Set(samples.map(s=>s.intro)).size,5);
+  assert.equal(new Set(samples.map(s=>s.intro)).size,6);
   assert.equal(new Set(samples.map(s=>s.chapters.find(c=>c.id==='preferences').paragraphs[0])).size,6);
   for(const s of samples){
     assert.deepEqual(s.chapters.map(c=>c.id),['temperament','childhood','school','preferences','relationship','hidden','strength']);
@@ -201,4 +201,31 @@ test('personality story uses separate natal roles, varied life scenes and age-ap
   const b=sajuStory(read({year:1992,month:5,day:14,hour:14,minute:30}));
   assert.equal(a.intro,b.intro);
   assert.notDeepEqual(a.chapters.find(c=>c.id==='hidden'),b.chapters.find(c=>c.id==='hidden'));
+});
+
+test('plain-language story stays varied across 120 different adult birthdays',()=>{
+  const rows=[];
+  for(let i=0;i<120;i++){
+    const r=read({year:1950+(i*37)%56,month:(i*7)%12+1,day:(i*11)%27+1,hour:(i*5)%24,minute:17});
+    const s=sajuStory(r);
+    const prose=[s.intro,...s.chapters.flatMap(c=>c.paragraphs)].join(' ');
+    const sentences=prose.split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
+    assert.equal(new Set(sentences).size,sentences.length,'no duplicate sentence in one story');
+    assert.ok(prose.length>=1100);
+    assert.doesNotMatch(prose,/성찰|자기 검열|몰입도|기질|시사점|전문성|정립|조율|undefined|null/);
+    rows.push({intro:s.intro,prose,sentences:new Set(sentences)});
+  }
+  assert.equal(new Set(rows.map(r=>r.prose)).size,120);
+  assert.ok(new Set(rows.map(r=>r.intro)).size>=40);
+  let pairs=0,overlap=0;
+  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
+    const a=rows[i].sentences,b=rows[j].sentences;
+    overlap += [...a].filter(x=>b.has(x)).length/Math.min(a.size,b.size);
+    pairs++;
+  }
+  assert.ok(overlap/pairs<0.15,'average exact sentence overlap under 15%');
+  // Similar chart combinations can still share a reading. Names and the
+  // direction choice must not randomly change personality text.
+  const input={year:1992,month:5,day:14,hour:10,minute:30};
+  assert.deepEqual(sajuStory(read({...input,direction:'male'})),sajuStory(read({...input,direction:'female'})));
 });
