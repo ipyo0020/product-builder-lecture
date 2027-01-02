@@ -63,7 +63,7 @@ h1,h2,p,dl,dd,ul{margin:0}
  #navigation{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;max-width:760px;width:100%;justify-self:center;border-top:1px solid #42334e;padding:12px 0;margin-top:10px}
  #navigation .navigation-demo{display:none}
 }
-.navigation-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.navigation-primary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .navigation-primary a{flex-direction:column;gap:.3rem;min-height:60px;background:#211a2e;border-radius:12px}
 .navigation-primary a[aria-current=page]{background:#393044;color:#f0cf8d;font-weight:700}
 .nav-icon svg{display:block;width:20px;height:20px}
@@ -240,7 +240,7 @@ dialog .actions{justify-content:flex-end}
  :root{--mobile-nav-space:calc(62px + env(safe-area-inset-bottom,0px))}
  body{padding-bottom:var(--mobile-nav-space)}
  #navigation{display:contents}
- #navigation .navigation-primary{position:fixed;z-index:25;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ #navigation .navigation-primary{position:fixed;z-index:25;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
   min-height:var(--mobile-nav-space);gap:.25rem;padding:.28rem max(.6rem,env(safe-area-inset-right)) calc(.28rem + env(safe-area-inset-bottom,0px)) max(.6rem,env(safe-area-inset-left));
   border-top:1px solid #9579b674;background:#151122f5;box-shadow:0 -5px 22px #08051175}
  #navigation a{flex-direction:column;gap:.25rem;border:0;min-height:47px;padding:.2rem .3rem;line-height:1.15}
@@ -314,7 +314,7 @@ dialog .actions{justify-content:flex-end}
       <div class="square-inner"><header class="square-heading"><h2 id="dream-square-title"><!-- square-title -->몽몽이의 꿈 광장</h2></header></div>
     </section>
     <script type="module" src="/app/dream-square.js"></script>
-    <footer class="site-footer" id="site-footer"><!-- site-footer --></footer>
+    <footer class="site-footer" id="site-footer" hidden><!-- site-footer --></footer>
     </div>
   </div>
   <div class="ritual" id="dream-ritual" role="status" hidden>
@@ -364,6 +364,7 @@ const pages=["start","records","home","dictionary","result","lottery","info","de
 const state={dream:"",moods:[],active:null,search:"",category:"전체",shown:24,answers:[],recognition:null,
  wordMode:false,wordInitial:0,wordAnimals:false,wordPage:0,selectedWord:"",generating:false};
 import {recent,lastReading,saveReading,removeReading,selectReading} from '/app/dream-history.js';
+import {recentSaju,openSajuRecord,removeSajuRecord} from '/app/saju-history.js';
 state.active=lastReading();
 function historyPanel(){
  const last=lastReading();
@@ -444,6 +445,7 @@ function renderChrome(){
 function render(){
  trackNavigation();
  const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"start";
+ document.querySelector("#site-footer").hidden=view!=="info";
  if(view==="home" || view==="result")dreamView=view==="result" && state.active?"result":"home";
  if(view!=="start" && view!=="home" && view!=="hall" && view!=="lottery")statsDisplay.mount(null);
  const activeMenu=view==="result"?"home":view==="lottery"?"hall":view;
@@ -469,11 +471,20 @@ function render(){
   return;
  }
  if(view==="records"){
-  const items=recent();const last=lastReading();
-  if(last&&!items.some(item=>item.createdAt===last.createdAt))items.unshift(last);
-  root.innerHTML=intro(t("내 꿈 기록","My dreams"),t("나의 꿈 해몽과 행운번호를 한 곳에서 확인해요.","Revisit your dream readings and lucky numbers."))+
-   (items.length?'<div class="mm-record-list">'+items.slice(0,10).map(item=>`<article class="panel mm-history-card"><div><small>${esc(new Date(item.createdAt).toLocaleString(locale()))}</small><h2>${esc(globalUi.title(item))}</h2>${item.entry?.numbers?.length?`<div class="mm-balls">${item.entry.numbers.filter(Number.isInteger).map(n=>`<span>${n}</span>`).join("")}${Number.isInteger(item.entry.special)?`<span class="mm-special" aria-label="${t("특별 번호","Special number")} ${item.entry.special}">${item.entry.special}</span>`:""}</div>`:""}</div><div class="actions"><button type="button" class="primary" data-action="restore-reading" data-id="${item.createdAt}">${t("결과 보기","View reading")}</button><button type="button" class="secondary" data-action="remove-reading" data-id="${item.createdAt}">${t("삭제","Delete")}</button></div></article>`).join("")+'</div><button class="text-button mm-delete-all" data-action="clear-legacy">'+t("전체 삭제","Delete all")+'</button>':
-    '<section class="panel result-panel mm-record-empty"><h2>'+t("아직 저장된 꿈이 없어요","No saved dreams yet")+'</h2><p>'+t("해몽 결과는 이 브라우저에 최근 10건까지 자동 저장돼요.","Your last 10 dream readings are automatically saved in this browser.")+'</p><a class="primary" href="#home">'+t("꿈 해몽 시작","Start a dream reading")+'</a></section>');
+  const dreams=recent();const last=lastReading();
+  if(last&&!dreams.some(item=>item.createdAt===last.createdAt))dreams.unshift(last);
+  const saju=recentSaju();
+  const dateLabel=item=>esc(new Date(item.createdAt).toLocaleString(locale()));
+  const records=[
+   ...dreams.slice(0,10).map(item=>({type:"dream",item})),
+   ...saju.map(item=>({type:"saju",item}))
+  ].sort((a,b)=>b.item.createdAt-a.item.createdAt);
+  root.innerHTML=intro(t("내 기록","My readings"),t("꿈 해몽과 사주 결과를 다시 확인해 보세요.","Revisit your dream and saju readings."))+
+   (records.length?'<div class="mm-record-list">'+records.map(({type,item})=>type==="dream"?
+    `<article class="panel mm-history-card"><div><span class="mm-record-type">${t("꿈 해몽","Dream reading")}</span><small>${dateLabel(item)}</small><h2>${esc(globalUi.title(item))}</h2>${item.entry?.numbers?.length?`<div class="mm-balls">${item.entry.numbers.filter(Number.isInteger).map(n=>`<span>${n}</span>`).join("")}${Number.isInteger(item.entry.special)?`<span class="mm-special" aria-label="${t("특별 번호","Special number")} ${item.entry.special}</span>`:""}</div>`:""}</div><div class="actions"><button type="button" class="primary" data-action="restore-reading" data-id="${item.createdAt}">${t("결과 보기","View reading")}</button><button type="button" class="secondary" data-action="remove-reading" data-id="${item.createdAt}">${t("삭제","Delete")}</button></div></article>`:
+    `<article class="panel mm-history-card"><div><span class="mm-record-type mm-record-saju">${t("사주","Saju · Korean")}</span><small>${dateLabel(item)}</small><h2>${esc(item.input.name?item.input.name+t("님의 사주","’s saju"):t("나의 사주","Saju reading"))}</h2><p class="mm-record-date">${item.input.year}-${String(item.input.month).padStart(2,"0")}-${String(item.input.day).padStart(2,"0")} · ${item.input.calendar==="lunar"?t("음력","Lunar"):t("양력","Solar")}${item.input.leap?t(" 윤달"," leap month"):""}</p></div><div class="actions"><button type="button" class="primary" data-action="restore-saju" data-id="${item.createdAt}">${t("결과 보기","View reading")}</button><button type="button" class="secondary" data-action="remove-saju" data-id="${item.createdAt}">${t("삭제","Delete")}</button></div></article>`).join("")+'</div><div class="actions mm-record-clear">'+(dreams.length?'<button class="text-button" data-action="clear-legacy">'+t("꿈 기록 전체 삭제","Delete all dream readings")+'</button>':"")+(saju.length?'<button class="text-button" data-action="clear-saju">'+t("사주 기록 전체 삭제","Delete all saju readings")+'</button>':"")+'</div>':
+    '<section class="panel result-panel mm-record-empty"><h2>'+t("아직 저장된 기록이 없어요","No saved readings yet")+'</h2><div class="actions"><a class="primary" href="#home">'+t("꿈 해몽 시작","Start a dream reading")+'</a>'+(language==="ko"?'<a class="secondary" href="/ko/saju/">사주 보기</a>':"")+'</div></section>')+
+   '<p class="composer-note">'+t("꿈 해몽과 사주 기록은 각각 최근 10건까지 이 브라우저에 저장돼요. 사주 다시 보기는 저장 당시 기준으로 계산돼요.","Up to 10 readings of each type are saved in this browser. Saju readings are calculated for their original date.")+'</p>';
   return;
  }
  if(view==="lottery" || view==="hall" || view==="info"){
@@ -739,6 +750,25 @@ document.addEventListener("click",async event=>{
  const button=event.target.closest("[data-action]");if(!button)return;
  const action=button.dataset.action;
  if(action==="language"){event.preventDefault();const other=globalUi.otherLanguage();if(other)changeLanguage(other,true)}
+ if(action==="restore-saju"){
+  if(openSajuRecord(Number(button.dataset.id)))location.assign("/ko/saju/result/");
+  else notice(t("사주 기록을 열지 못했어요.","Could not open this reading."));
+  return;
+ }
+ if(action==="remove-saju"){
+  if(!removeSajuRecord(Number(button.dataset.id)))notice(t("삭제하지 못했어요.","Could not delete this reading."));
+  render();return;
+ }
+ if(action==="clear-saju"){
+  modal(t("사주 기록 삭제","Delete saju readings"),'<p>'+t("이 브라우저에 저장된 모든 사주 기록을 삭제할까요? 꿈 기록은 그대로 남아요.","Delete all saju readings in this browser? Your dream readings will remain.")+'</p><div class="actions"><button class="secondary" data-action="close">'+t("취소","Cancel")+'</button><button class="primary danger" data-action="confirm-clear-saju">'+t("삭제","Delete")+'</button></div>');
+  return;
+ }
+ if(action==="confirm-clear-saju"){
+  document.querySelector("#modal").close();
+  if(!removeSajuRecord())notice(t("삭제하지 못했어요.","Could not delete these readings."));
+  else notice(t("사주 기록을 삭제했어요.","Saju readings deleted."));
+  render();return;
+ }
  if(action==="restore-reading"||action==="remove-reading"){
   const id=Number(button.dataset.id);
   if(action==="remove-reading"){

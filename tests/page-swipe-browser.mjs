@@ -158,6 +158,9 @@ async function testSwipeScroll(browser,device,{standalone=false}={}) {
     }
     await page.locator('#dream').fill('A draft to preserve.');
     await page.locator('#dream').blur();
+    // Shorter pages no longer contain the large footer. Keep the restoration
+    // test meaningful with an intentionally tall dream content fixture.
+    if(await maxScroll()<360)await page.addStyleTag({content:'#content.view-dream{min-height:150vh}'});
     await setScroll(360);
     await waitForScroll(360);
     await page.evaluate(()=>{
@@ -430,6 +433,9 @@ async function testTypography(browser,options,language) {
     assert.ok(breaks.fits && breaks.title.length<=2 && breaks.sub.length<=4 && breaks.hint.length<=3);
     assert.ok(breaks.title.length && breaks.sub.length>=1 && breaks.hint.length && breaks.cta.length===1);
     if (!ko) assert.equal(breaks.sub.join(' '),'Every dream has a story. Explore dream scenes, feelings and traditional interpretations with Mongmong.');
+    assert.equal(await page.locator('#site-footer').isHidden(),true);
+    await clickNav(page,'info');
+    await page.locator('#site-footer').waitFor();
     const footer=await page.locator('.site-footer').evaluate(footer=>{
       const icons=[...footer.querySelectorAll('.share-circle')].map(element=>{
         const style=getComputedStyle(element);
@@ -444,6 +450,8 @@ async function testTypography(browser,options,language) {
     assert.ok(footer.icons.every(icon=>icon.join()===footer.icons[0].join() && icon[0]==='44px' && icon[1]==='44px'));
     assert.equal(footer.stacked,true);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+    await clickNav(page,'home');
+    await page.locator('#dream-form').waitFor();
 
     await page.locator(`input[name="dream-game"][value="${game}"] + .lottery-choice-content`).click();
     assert.equal(await page.locator('input[name="dream-game"]:checked').count(),1);
@@ -660,6 +668,9 @@ async function testReadings(browser){
     await page.locator('.home-readings').waitFor();
     await page.locator('.mm-hero-action').waitFor();
     assert.equal(await page.locator('#dream-form').count(),0);
+    assert.equal(await page.locator('#navigation .navigation-primary a').count(),5);
+    assert.equal(await page.locator('#navigation .navigation-primary a[href="#dream-square"]').isVisible(),true);
+    assert.equal(await page.locator('#site-footer').isHidden(),true);
     if(width>=1056){
       const boxes=await page.locator('#navigation .navigation-primary a').evaluateAll(links=>links.map(link=>{
         const b=link.getBoundingClientRect();return [b.x,b.y,b.width,b.height];
@@ -670,6 +681,12 @@ async function testReadings(browser){
     await page.locator('#dream-form').waitFor();
     await clickNav(page,'records');
     await page.locator('.mm-record-empty').waitFor();
+    assert.equal(await page.locator('#site-footer').isHidden(),true);
+    await clickNav(page,'dream-square');
+    await page.locator('#dream-square').waitFor();
+    assert.equal(await page.locator('#site-footer').isHidden(),true);
+    await clickNav(page,'info');
+    await page.locator('#site-footer').waitFor();
     await clickNav(page,'start');
     await page.locator('.mm-dashboard').waitFor();
     const links=page.locator('.home-readings > div > a');
@@ -700,6 +717,16 @@ async function testReadings(browser){
     if (language==='ko') {
       await page.locator('.mm-saju a').click();
       await page.locator('#saju-form[data-ready="true"]').waitFor();
+      const assertSajuNavigation=async()=>{
+        assert.equal(await page.locator('#navigation .navigation-primary a').count(),5);
+        assert.equal(await page.locator('#navigation .navigation-primary a[href="/ko/#dream-square"]').isVisible(),true);
+        assert.equal(await page.locator('#navigation a[href="/ko/saju/"][aria-current="page"]').count(),1);
+        assert.equal(await page.locator('.reading-nav,.saju-footer,.site-footer').count(),0);
+        const nav=await page.locator('.navigation-primary').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,height:innerHeight}));
+        assert.equal(nav.position,'fixed');
+        if(width<1056)assert.ok(Math.abs(nav.bottom-nav.height)<=2);
+      };
+      await assertSajuNavigation();
       const sajuErrors=[];
       page.on('pageerror',err=>sajuErrors.push(err.message));
       await page.locator('#saju-name').fill('<테스트>');
@@ -730,6 +757,7 @@ async function testReadings(browser){
       });
       await page.locator('#saju-form button[type="submit"]').click();
       await page.locator('.saju-chart').waitFor();
+      await assertSajuNavigation();
       const introEvidence=await page.evaluate(()=>{
         const key='__saju-test-intro-evidence';
         const evidence=JSON.parse(sessionStorage.getItem(key)??'null');
@@ -770,11 +798,29 @@ async function testReadings(browser){
       assert.equal(await page.locator('.saju-month').first().getAttribute('open'),'');
       await page.reload();
       await page.locator('.saju-chart').waitFor();
+      // Include a synthetic, local-only dream entry to ensure the new records
+      // screen shows the two reading types together without overwriting either.
+      await page.evaluate(()=>localStorage.setItem('mongmongi.readings.v1',JSON.stringify([{
+        createdAt:Date.now()-86400000,source:'mock',input:{text:'Local test dream',moods:[]},
+        result:{title:'Local test dream',tags:[],areas:[],elements:[]},entry:{numbers:[1,2,3,4,5,6]}
+      }])));
+      await page.locator('#navigation a[href="/ko/#records"]').click();
+      await page.locator('[data-action="restore-saju"]').waitFor();
+      assert.match(await page.locator('.mm-history-card').first().innerText(),/<테스트>님의 사주/);
+      assert.equal(await page.locator('[data-action=restore-reading]').count(),1);
+      assert.equal(await page.locator('.mm-history-card').count(),2);
+      assert.equal(await page.locator('#site-footer').isHidden(),true);
+      await page.locator('[data-action="restore-saju"]').click();
+      await page.locator('.saju-chart').waitFor();
+      assert.match(await page.locator('h1').textContent(),/<테스트>/);
+      await assertSajuNavigation();
       assert.equal(await page.locator('#saju-loader').isVisible(),false);
       assert.equal(await page.locator('.saju-life-stage').count(),6);
       await page.locator('#saju-delete').click();
       await page.locator('#saju-form[data-ready="true"]').waitFor();
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('mongmong-saju-session-v1')),null);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('mongmongi.saju.readings.v1')),null);
+      assert.ok(await page.evaluate(()=>localStorage.getItem('mongmongi.readings.v1')));
       // Verify the actual rendered future-only timeline using a 46-47 year-old
       // test profile; both current and remaining life bands must be age-specific.
       await page.locator('#saju-date').fill('1980-05-14');
@@ -873,6 +919,8 @@ async function testAnalyticsConsent(browser) {
     await page.goto(production+'/ko/#home');
     await page.locator('#dream').waitFor();
     assert.equal(tagRequests,0);
+    await clickNav(page,'info');
+    await page.locator('#site-footer').waitFor();
     await page.locator('footer button[data-global="legal"][data-key="cookies"]').click();
     await page.locator('#modal [data-global="allow"]').click();
     await page.waitForFunction(()=>window.testGtmLoaded===true);
@@ -892,6 +940,8 @@ async function testAnalyticsConsent(browser) {
         return original.apply(this,entries);
       };
     });
+    await clickNav(page,'info');
+    await page.locator('#site-footer').waitFor();
     await page.locator('footer button[data-global="legal"][data-key="cookies"]').click();
     await page.locator('#modal [data-global="decline"]').click();
     await page.waitForFunction(()=>sessionStorage.getItem('testAnalyticsRevoked')==='yes' &&

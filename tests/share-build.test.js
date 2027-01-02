@@ -51,6 +51,10 @@ test('generated public pages expose localized metadata, discoverable content and
     const html=pages.get(origin+'/ko/'+path);
     assert.doesNotMatch(html,/optional-analytics|adsbygoogle|analytics\.js/);
     assert.match(html,/saju-ui\.js/);
+    assert.doesNotMatch(html,/class="reading-nav"|class="saju-footer"/);
+    assert.match(html,/href="\/ko\/saju\/" aria-current="page"/);
+    const primary=html.match(/class="navigation-primary">([\s\S]*?)<\/div>/)?.[1]??'';
+    assert.deepEqual([...primary.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),['/ko/#start','/ko/#home','/ko/saju/','/ko/#dream-square','/ko/#records']);
   }
   const supplementary=origin+'/ko/dictionary/'+encodeURIComponent('편의점-영수증')+'/';
   assert.ok(pages.has(supplementary) && !urls.includes(supplementary));
@@ -182,13 +186,14 @@ test('generated public pages expose localized metadata, discoverable content and
     const navigation=home.match(/<nav class="navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
     assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),
       language==='ko'
-        ? ['#start','#home','/ko/saju/','#records','/ko/dictionary/','#hall','#dream-square','#info']
-        : ['#start','#home','/en/dictionary/','#records','#hall','#dream-square','#info']);
+        ? ['#start','#home','/ko/saju/','#dream-square','#records','/ko/dictionary/','#hall','#info']
+        : ['#start','#home','/en/dictionary/','#dream-square','#records','#hall','#info']);
     assert.match(navigation,/href="#start" aria-current="page"/);
     assert.match(home,/class="primary mm-hero-action" href="#home"/);
     assert.match(home,/class="mm-records"/);
     assert.doesNotMatch(home,/menu-toggle|navigation\.expanded/);
-    assert.match(home,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+    assert.match(home,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+    assert.match(home,/class="site-footer" id="site-footer" hidden/);
     assert.ok(home.includes(`href="/${language}/dictionary/"`));
     assert.match(hub,/<nav class="page-breadcrumbs"/);
     const prefix=origin+'/'+language+'/dictionary/';
