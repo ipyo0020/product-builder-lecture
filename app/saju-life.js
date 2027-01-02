@@ -1,4 +1,4 @@
-import {tenGod} from './saju-engine.js';
+import {tenGod,kstParts} from './saju-engine.js';
 
 // These six viewing ranges are editorial age bands, not a traditional fixed
 // age formula. The pillar associations are symbolic and the actual daewoon
@@ -23,13 +23,22 @@ const bands=[
     context:'나에게 중요한 일상, 관계, 관심사를 이어 가는 시기로 읽습니다. 수명이나 건강 상태를 예측하지 않습니다.',
     angles:['자기 생활의 선택권을 존중하면서 믿을 만한 사람들과 협력하는 주제예요.','즐거운 취미나 관심사를 지속하고 경험을 주위에 나누어 보세요.','생활의 필요에 맞추어 시간과 자원을 정리하고 중요한 기쁨에 집중하는 주제예요.','원하는 역할과 도움받을 부분을 명확히 하고 관계의 부담을 나누는 주제예요.','새로운 배움과 대화에 열린 마음을 갖고 과거의 경험도 소중히 여기는 주제예요.']}
 ];
+// Life transitions differ by age even when a daewoon calculation is unavailable.
+const stageFocus={
+  childhood:['놀이와 배움의 과정에서 스스로 선택하고 즐거움을 느끼는 활동을 찾아보는 시기예요.','보호자와 안정적으로 대화하고, 다양한 활동을 무리 없이 경험하는 것이 관심사입니다.'],
+  adolescence:['평가 결과뿐 아니라 어떤 활동을 지속하고 싶은지, 혼자 또는 함께하는 것이 편한지를 관찰하는 시기예요.','진로에 대한 기대가 서로 다를 때 자신의 관심사와 고민을 믿을 만한 어른에게 이야기해 보세요.'],
+  'young-adult':['학습한 기술을 실제 업무에 연결하고, 독립적인 생활과 가까운 관계를 어떻게 함께 가져갈지 살펴보는 시기예요.','처음의 선택을 평생의 정답으로 볼 필요는 없어요. 현재의 환경, 역량과 원하는 생활 방식이 맞는지 점검해 보세요.'],
+  midlife:['이미 쌓인 경험을 전문성으로 발전시킬지, 새로운 역할로 옮길지 고민할 수 있는 시기예요.','일에 쓰는 시간과 가족·나 자신을 위한 시간을 비교하고, 중요한 관계의 기대를 구체적으로 조율해 보세요.'],
+  mature:['오래 지속해 온 일에서 남기고 싶은 경험과 새롭게 시도할 관심사를 구분하는 시기예요.','앞으로 원하는 생활의 속도와 역할, 실제 생활비와 책임을 점검하며 주변과 기대를 공유해 보세요.'],
+  'later-life':['자신에게 의미 있는 일과 관계를 선택하고 배운 경험을 다른 방식으로 이어 가는 시기예요.','필요한 지원과 스스로 하고 싶은 활동을 구분하고, 가족·친구와 원하는 생활 방식에 대해 대화를 나누어 보세요.']
+};
 const godGroups={
   비견:0,겁재:0,식신:1,상관:1,편재:2,정재:2,편관:3,정관:3,편인:4,정인:4
 };
 const pillarNames=['연주','월주','일주','시주'];
 const generic=['놀이와 안정적인 생활의 기반','친구 관계와 관심 분야의 발견','자신에게 맞는 일과 관계의 탐색','우선순위와 생활의 균형','경험 정리와 다음 생활의 준비','관계와 관심사를 이어 가는 일상'];
 export function lifeJourney(reading){
-  const {chart,alternatives,nearby,luck,dayStem,ageYears}=reading;
+  const {chart,alternatives,nearby,luck,dayStem,ageYears,ageExact=ageYears}=reading;
   return bands.map((band,index)=>{
     // Do not use either ambiguous year/month pillar as if it were known.
     const unresolved=alternatives&&band.pillar<2 || nearby?.length&&band.pillar<2;
@@ -39,17 +48,33 @@ export function lifeJourney(reading){
     const god=p?tenGod(dayStem,band.pillar===2?p.hidden[0]:p.stem):null;
     const phase=ageYears<band.start?'future':band.end!==null&&ageYears>=band.end?'past':'current';
     const end=band.end??Infinity;
-    const periods=(luck?.periods??[]).filter(period=>period.age<end&&period.age+10>band.start).map(period=>({
-      age:period.age,endAge:period.age+10,pillar:period.pillar,god:tenGod(dayStem,period.pillar.stem)
+    const fromAge=phase==='current'?ageExact:band.start;
+    const periods=(luck?.periods??[]).filter(period=>period.age<end&&period.age+10>fromAge).map(period=>({
+      age:period.age,endAge:period.age+10,pillar:period.pillar,god:tenGod(dayStem,period.pillar.stem),
+      fromAge:Math.max(fromAge,period.age),toAge:Math.min(end,period.age+10),
+      active:phase==='current'&&period.age<=ageExact&&ageExact<period.age+10
     }));
     return {
-      id:band.id,title:band.title,start:band.start,end:band.end,phase,topic:band.topic,context:band.context,
+      id:band.id,title:band.title,start:band.start,end:band.end,fromAge,phase,topic:band.topic,context:band.context,focus:stageFocus[band.id],
       pillar:p?{label:pillarNames[band.pillar],han:p.han,god,basis:band.pillar===2?'일지 주기운':'천간'}:null,
       unresolved:!p&&(band.pillar===3?'출생시각을 몰라 시주를 확정할 수 없어요.':'절입 경계에 있어 해당 기둥을 확정하기 어려워요.'),
       interpretation:god?band.angles[godGroups[god]]:`${generic[index]}을 중심으로 일반적인 성찰 주제만 안내해요.`,
       periods,
-      beforeFirst:Boolean(luck&&band.start<luck.age),
+      beforeFirst:Boolean(luck&&fromAge<luck.age),
       beyondLast:Boolean(luck&&end>luck.periods.at(-1).age+10)
     };
   });
+}
+
+// Convert approximate daewoon age to a Gregorian calendar month. Calendar
+// ranges are approximate, not claims of exact events or physical lifespan.
+export function ageDate(reading,age){
+  const {year,month,day}=reading.solar;
+  const n=Math.floor(age);
+  const start=Date.UTC(year+n,month-1,day, -9);
+  const end=Date.UTC(year+n+1,month-1,day,-9);
+  return kstParts(new Date(start+(age-n)*(end-start)));
+}
+export function futureLife(reading){
+  return lifeJourney(reading).filter(stage=>stage.phase!=='past');
 }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {SearchSunLongitude} from 'astronomy-engine';
 import KoreanLunarCalendar from 'korean-lunar-calendar';
 import {createSajuEngine,dayPillar,tenGod,kstParts} from '../app/saju-engine.js';
-import {lifeJourney} from '../app/saju-life.js';
+import {lifeJourney,futureLife,ageDate} from '../app/saju-life.js';
+import {natalProfile,periodProfile} from '../app/saju-insights.js';
 const engine=createSajuEngine({SearchSunLongitude,KoreanLunarCalendar});
 const now=new Date('2027-01-02T06:00:00Z');
 const base={year:2024,month:2,day:10,calendar:'solar',hour:9,minute:0,direction:'male'};
@@ -108,4 +109,65 @@ test('birthdays change current stage and missing/ambiguous pillars are not inven
   assert.ok(ambiguous.slice(0,3).every(s=>!s.pillar));
   assert.ok(ambiguous[3].pillar);
   assert.equal(lifeJourney(read({direction:''})).flatMap(s=>s.periods).length,0);
+});
+
+test('future life starts at the exact age and never includes elapsed daewoon intervals',()=>{
+  for(const birthday of [{year:1992,month:5,day:14},{year:1980,month:12,day:28},{year:1960,month:2,day:3},{year:2024,month:2,day:10},{year:1910,month:1,day:1}]){
+    const r=read(birthday);
+    const stages=futureLife(r);
+    assert.equal(stages[0].phase,'current');
+    assert.equal(stages[0].fromAge,r.ageExact);
+    assert.ok(stages.every(s=>s.phase!=='past'));
+    assert.ok(r.ageExact>=r.ageYears&&r.ageExact<r.ageYears+1);
+    assert.deepEqual(ageDate(r,r.ageExact),{year:2027,month:1,day:2,hour:0,minute:0});
+    for(const s of stages)for(const p of s.periods){
+      assert.ok(p.fromAge>=r.ageExact&&p.toAge>p.fromAge);
+      assert.ok(p.fromAge>=p.age&&p.toAge<=p.endAge);
+      assert.ok(p.fromAge>=s.start&&p.toAge<=(s.end??Infinity));
+    }
+    assert.equal(stages.flatMap(s=>s.periods).filter(p=>p.active).length,r.luck.periods.some(p=>p.age<=r.ageExact&&r.ageExact<p.age+10)?1:0);
+  }
+  const r=read({year:1992,month:1,day:3});
+  assert.equal(futureLife(r)[0].title,'청년기');
+  assert.equal(ageDate(r,35).year,2027);
+  assert.equal(ageDate(r,35).day,3);
+  const leap=read({year:2000,month:2,day:29});
+  assert.equal(ageDate(leap,27).month,3);
+});
+test('rich profile uses actual natal pillars, not this year, and excludes ambiguous ones',()=>{
+  const samples=[
+    {year:1992,month:5,day:14,hour:10,minute:30},
+    {year:1960,month:2,day:3,hour:23,minute:15,direction:'female'},
+    {year:2001,month:11,day:20,hour:18,direction:'female'},
+    {year:1992,month:1,day:3,hour:null,direction:''},
+    {year:2024,month:2,day:4,hour:null,direction:''},
+    {year:2025,month:6,day:1,calendar:'lunar',leap:true,hour:null},
+  ];
+  const outputs=samples.map(s=>natalProfile(read(s)));
+  assert.equal(new Set(outputs.map(p=>p.summary)).size,samples.length);
+  for(const p of outputs){
+    assert.equal(p.cards.length,4);
+    assert.ok(p.summary.length>100);
+    assert.ok(p.cards.every(c=>c.body.length>50&&c.basis));
+    assert.ok(p.cards.every(c=>!c.body.includes('undefined')));
+  }
+  const ambiguous=outputs[4];
+  assert.match(ambiguous.cards[0].basis,/월주 불확실/);
+  assert.match(ambiguous.cards[3].basis,/출생시각 미상/);
+  assert.doesNotMatch(ambiguous.cards[1].basis,/연주|월주/);
+  const input={...base,...samples[0]};
+  assert.deepEqual(natalProfile(engine.reading(input,now)),natalProfile(engine.reading(input,new Date('2028-12-03T12:00:00Z'))));
+});
+test('period reading distinguishes both ten gods and current seasonal year',()=>{
+  const r=read({year:1992,month:5,day:14});
+  const v=periodProfile(r.dayStem,r.annual);
+  assert.equal(v.god,tenGod(r.dayStem,r.annual.stem));
+  assert.equal(v.branchGod,tenGod(r.dayStem,r.annual.hidden[0]));
+  for(const key of ['description','work','money','relation','watch','action'])assert.ok(v[key].length>20);
+  assert.notEqual(v.god,periodProfile(r.dayStem,r.months[0].pillar).god);
+  assert.equal(r.currentSolar.zodiacYear,2026);
+  assert.equal(r.currentSolar.term.month,12);
+  assert.equal(r.currentSolar.year.han,'丙午');
+  const after=engine.reading({...base},new Date('2027-02-04T03:00:00Z'));
+  assert.equal(after.currentSolar.zodiacYear,2027);
 });
