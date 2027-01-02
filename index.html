@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090b14">
+  <meta name="theme-color" content="#faf9f7">
   <link rel="manifest" href="/manifest-ko.webmanifest">
   <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
   <script>
   (() => {
     const html = document.documentElement;
-    const home = !location.hash || location.hash === "#home";
+    const home = !location.hash || ["#start","#home"].includes(location.hash);
     if (!home) return;
 
     const finish = () => {
@@ -278,6 +278,7 @@ dialog .actions{justify-content:flex-end}
 <link rel="stylesheet" href="/app/share-card.css">
 <link rel="stylesheet" href="/app/dream-square.css">
 <link rel="stylesheet" href="/app/service-stats.css">
+<link rel="stylesheet" href="/app/light-theme.css">
 </head>
 <body>
   <div class="startup-splash" aria-hidden="true">
@@ -289,7 +290,7 @@ dialog .actions{justify-content:flex-end}
   </div>
   <div class="shell">
     <header class="topbar"><div class="top-inner">
-      <a class="brand" href="#home" aria-label="<!-- brand-label -->몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
+      <a class="brand" href="#start" aria-label="<!-- brand-label -->몽몽이 홈"><span class="brand-icon"><img src="/mongmongi-mascot.webp" alt=""></span><span class="brand-word"><span data-brand-name>몽몽이</span> <small>MONGMONG AI</small></span></a>
       <nav class="navigation" aria-label="<!-- navigation-label -->주 메뉴" id="navigation">
         <!-- static-navigation --><div class="navigation-primary"><a href="#home" aria-current="page">꿈 해몽</a><a href="#dictionary">꿈 해몽 사전</a><a href="#hall">명예의 전당</a><a href="#dream-square">꿈 광장</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">서비스 안내</span></a><!-- /static-navigation -->
       </nav>
@@ -336,6 +337,7 @@ import {homeStats,createStatsDisplay} from '/app/service-stats.js';
 import {setupInstall} from '/app/install.js';
 import {symbolSlug} from '/app/dictionary-links.js';
 import {homeHero,popularReadings} from '/app/home.js';
+import {dashboardHome,dashboardNavigation} from '/app/dashboard.js';
 import {installPageSwipe} from '/app/page-swipe.js';
 import {articles} from '/app/locales/symbol-pages.js';
 import legacyKo from '/app/locales/legacy-ko.js';
@@ -358,7 +360,7 @@ const formatCount=count=>count.toLocaleString(locale());
 const wordCount=count=>t(formatCount(count)+"개",formatCount(count)+" words");
 const moodLabel=name=>t(name,moodNames[name]);
 const key="dream-gyeol.records.v1";
-const pages=["home","dictionary","result","lottery","info","demo","hall","dream-square","admin"];
+const pages=["start","records","home","dictionary","result","lottery","info","demo","hall","dream-square","admin"];
 const state={dream:"",moods:[],active:null,search:"",category:"전체",shown:24,answers:[],recognition:null,
  wordMode:false,wordInitial:0,wordAnimals:false,wordPage:0,selectedWord:"",generating:false};
 import {recent,lastReading,saveReading,removeReading,selectReading} from '/app/dream-history.js';
@@ -411,6 +413,15 @@ function navigate(view,{swipeScroll}={}){
  else {render();window.scrollTo(0,0);}
 }
 function details(items){return `<dl class="details">${items.map(([name,text])=>`<div><dt>${esc(name)}</dt><dd>${esc(text)}</dd></div>`).join("")}</dl>`}
+const desktopNavigation=window.matchMedia("(min-width:1056px)");
+function syncNavigationMode(){
+ const more=document.querySelector(".navigation-more");
+ if(more)more.open=desktopNavigation.matches;
+}
+desktopNavigation.addEventListener("change",syncNavigationMode);
+function closeNavigationMenu(){
+ if(!desktopNavigation.matches){const more=document.querySelector(".navigation-more");if(more)more.open=false;}
+}
 function renderChrome(){
  document.documentElement.lang=language;
  metadata(language);
@@ -422,7 +433,8 @@ function renderChrome(){
  document.querySelector(".brand").setAttribute("aria-label",legacy("text3"));
  const nav=document.querySelector("#navigation");
  nav.setAttribute("aria-label",legacy("text4"));
- nav.innerHTML=globalUi.navigation();
+ nav.innerHTML=dashboardNavigation(language,{development:globalUi.development});
+ syncNavigationMode();
  const toggle=document.querySelector('[data-action="language"]');
  toggle.hidden=!globalUi.flags.languages || !globalUi.otherLanguage();
  toggle.lang=legacy("text9");
@@ -431,9 +443,9 @@ function renderChrome(){
 }
 function render(){
  trackNavigation();
- const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"home";
+ const view=pages.includes(location.hash.slice(1))?location.hash.slice(1):"start";
  if(view==="home" || view==="result")dreamView=view==="result" && state.active?"result":"home";
- if(view!=="home" && view!=="hall")statsDisplay.mount(null);
+ if(view!=="start" && view!=="home" && view!=="hall" && view!=="lottery")statsDisplay.mount(null);
  const activeMenu=view==="result"?"home":view==="lottery"?"hall":view;
  document.querySelectorAll(".navigation a").forEach(link=>{
   if(link.hash==="#"+activeMenu)link.setAttribute("aria-current","page");
@@ -446,7 +458,24 @@ function render(){
   document.dispatchEvent?.(new Event("mongmong:square-view"));
   return;
  }
- root.className=view==="home"?"home":"inner view-"+view;
+ root.className=view==="start"?"home view-start":view==="home"?"home view-dream":"inner view-"+view;
+ if(view==="start"){
+  const latest=recent()[0]||lastReading();
+  const numbers=latest?.entry?.numbers?.filter(n=>Number.isInteger(n))??[];
+  const record=latest?{title:globalUi.title(latest),date:new Date(latest.createdAt).toLocaleDateString(locale()),numbers,special:latest.entry?.special}:null;
+  root.innerHTML=dashboardHome(language,{stats:homeStats(language),record,count:recent().length})+
+   '<div class="site-width mm-editorial">'+popularReadings(language)+globalUi.ads("home")+'</div>';
+  statsDisplay.mount(root.querySelector("[data-service-stats]"));
+  return;
+ }
+ if(view==="records"){
+  const items=recent();const last=lastReading();
+  if(last&&!items.some(item=>item.createdAt===last.createdAt))items.unshift(last);
+  root.innerHTML=intro(t("내 꿈 기록","My dreams"),t("나의 꿈 해몽과 행운번호를 한 곳에서 확인해요.","Revisit your dream readings and lucky numbers."))+
+   (items.length?'<div class="mm-record-list">'+items.slice(0,10).map(item=>`<article class="panel mm-history-card"><div><small>${esc(new Date(item.createdAt).toLocaleString(locale()))}</small><h2>${esc(globalUi.title(item))}</h2>${item.entry?.numbers?.length?`<div class="mm-balls">${item.entry.numbers.filter(Number.isInteger).map(n=>`<span>${n}</span>`).join("")}${Number.isInteger(item.entry.special)?`<span class="mm-special" aria-label="${t("특별 번호","Special number")} ${item.entry.special}">${item.entry.special}</span>`:""}</div>`:""}</div><div class="actions"><button type="button" class="primary" data-action="restore-reading" data-id="${item.createdAt}">${t("결과 보기","View reading")}</button><button type="button" class="secondary" data-action="remove-reading" data-id="${item.createdAt}">${t("삭제","Delete")}</button></div></article>`).join("")+'</div><button class="text-button mm-delete-all" data-action="clear-legacy">'+t("전체 삭제","Delete all")+'</button>':
+    '<section class="panel result-panel mm-record-empty"><h2>'+t("아직 저장된 꿈이 없어요","No saved dreams yet")+'</h2><p>'+t("해몽 결과는 이 브라우저에 최근 10건까지 자동 저장돼요.","Your last 10 dream readings are automatically saved in this browser.")+'</p><a class="primary" href="#home">'+t("꿈 해몽 시작","Start a dream reading")+'</a></section>');
+  return;
+ }
  if(view==="lottery" || view==="hall" || view==="info"){
   root.innerHTML=view==="info"?globalUi.info():globalUi.hall();
   if(view==="hall" || view==="lottery")statsDisplay.mount(root.querySelector("[data-service-stats]"));
@@ -470,9 +499,9 @@ function render(){
 <details><summary>${t("자세히 보기","View details")}</summary><p>${globalUi.copy(globalUi.storyChoices()?"storyNotice":"hallInputNotice")}</p><p>${globalUi.copy("storyHint")} <a ${t('href="/ko/privacy/"','href="/en/privacy/"')}>${globalUi.copy("privacy")}</a></p></details></aside>
   <button class="primary w-full" type="submit" aria-describedby="hall-registration"${state.generating?" disabled":""}>${state.generating?globalUi.copy("aiLoading"):"✦ "+legacy("text26")}</button>
   ${globalUi.readingGameField()}
-  <p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form>${historyPanel()}${popularReadings(language)}${homeStats(language)}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
+  <p class="composer-note">${globalUi.liveReports()?globalUi.copy("livePrivacy"):"♧ "+legacy("text27")}</p>${globalUi.previousLucky()}</form>${historyPanel()}<section class="popular"><div class="spread"><h2>✧ ${legacy("text28")}</h2><a class="text-button" href="#dictionary">${legacy("text29")} ›</a></div><div class="chips">${currentSymbols().slice(0,6).map((s,i)=>chip(s.mark+" "+s.name,`data-action="sample" data-index="${i}"`)).join("")}</div></section>${globalUi.ads("home")}</div>`;
  if(view==="home")fitDream(root.querySelector("#dream"));
- if(view==="home")statsDisplay.mount(root.querySelector("[data-service-stats]"));
+ if(view==="home")statsDisplay.mount(null);
  if(view==="home"&&!globalUi.flags.interpretation){
   const form=root.querySelector("#dream-form");
   const submit=form.querySelector('button[type="submit"]');
@@ -681,17 +710,18 @@ document.addEventListener("submit",async event=>{
   if(saveReading(state.active)===false)notice(t("브라우저에 저장하지 못했어요.","Could not save in this browser."));
   state.answers=[];
   dreamView="result";
-  if(location.hash==="#home"||!location.hash)navigate("result");
+  if(location.hash==="#home")navigate("result");
  } catch(error) {
   const message=globalUi.dreamError(error);
-  if(location.hash==="#home"||!location.hash)showDreamError(globalUi.copy(message));
+  if(location.hash==="#home")showDreamError(globalUi.copy(message));
  } finally {
   endRitual?.();
   state.generating=false;
-  if(location.hash==="#home"||!location.hash)updateDreamSubmit(root.querySelector("#dream-form"));
+  if(location.hash==="#home")updateDreamSubmit(root.querySelector("#dream-form"));
  }
 });
 document.addEventListener("click",async event=>{
+ if(!desktopNavigation.matches && !event.target.closest(".navigation-more"))closeNavigationMenu();
  const footerLanguage=event.target.closest("[data-footer-language]");
  if(footerLanguage && globalUi.flags.languages && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
   event.preventDefault();
@@ -700,6 +730,7 @@ document.addEventListener("click",async event=>{
   return;
  }
  const menu=event.target.closest('#navigation a[href^="#"]');
+ if(menu)closeNavigationMenu();
  if(menu && menu.hash===location.hash && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
   event.preventDefault();
   window.scrollTo(0,0);
@@ -809,7 +840,9 @@ function scrollToInstall(){
  document.querySelector("#app-install").scrollIntoView?.({block:"start"});
  return true;
 }
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!desktopNavigation.matches&&document.querySelector(".navigation-more[open]")){closeNavigationMenu();document.querySelector(".navigation-more-toggle")?.focus();}});
 window.addEventListener("hashchange",()=>{
+ closeNavigationMenu();
  if(typeof history.state?.swipeScroll==="number" && location.hash!=="#app-install"){
   renderAtSwipeScroll(history.state.swipeScroll);
   return;
@@ -839,7 +872,7 @@ document.addEventListener("visibilitychange",()=>{
 document.addEventListener("mongmong:square-open",()=>navigate("dream-square"));
 renderChrome();
 render();
-installPageSwipe(document.querySelector("#page-swipe-surface"),{getView:()=>location.hash.slice(1)||"home",getDreamView:()=>dreamView,navigate});
+installPageSwipe(document.querySelector("#page-swipe-surface"),{getView:()=>location.hash.slice(1)||"start",getDreamView:()=>dreamView,navigate});
 scrollToInstall();
 window.mongmongStartupDone?.();
 setupSharing({

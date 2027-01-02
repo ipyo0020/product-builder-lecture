@@ -14,7 +14,8 @@ import {symbols,englishSymbols,categoryNames} from '../app/locales/symbol-data.j
 import legacyKo from '../app/locales/legacy-ko.js';
 import legacyEn from '../app/locales/legacy-en.js';
 import {featured} from '../editorial/featured-ko.js';
-import {homeHero,popularReadings} from '../app/home.js';
+import {popularReadings} from '../app/home.js';
+import {dashboardHome,dashboardNavigation} from '../app/dashboard.js';
 import {serviceIntroduction} from '../app/service-introduction.js';
 import {symbolSlug} from '../app/dictionary-links.js';
 import {siteFooter} from '../app/footer.js';
@@ -254,19 +255,14 @@ for(const [code,locale] of Object.entries(languages)){
     .replaceAll('<span data-brand-name>몽몽이</span>',`<span data-brand-name>${escape(labels.text2)}</span>`)
     .replace('href="/en/" lang="en">English</a>',`href="/${other}/" lang="${other}">${escape(labels.text10)}</a>`)
     .replace(/<!-- static-navigation -->[\s\S]*?<!-- \/static-navigation -->/,
-      `<div class="navigation-primary"><a href="#home" aria-current="page">${locale.homeMenu}</a><a href="${hubPath}">${locale.dictionary}</a><a href="#hall">${locale.hall}</a><a href="#dream-square">${t('꿈 광장','Dream Square')}</a></div><a data-route="info" href="#info"><span class="nav-info-icon" aria-hidden="true">ⓘ</span><span class="nav-info-label">${locale.menuMore}</span></a>`)
+      dashboardNavigation(code,{staticPage:true}))
     .replace('<!-- startup-title -->꿈과 현실이 만나는 순간',t('꿈과 현실이 만나는 순간','Where dreams meet reality'))
     .replace('<!-- startup-status -->꿈의 세계를 준비하고 있어요…',t('꿈의 세계를 준비하고 있어요…','Getting your dream space ready…'))
     .replace(/<!-- static-home -->[\s\S]*?<!-- \/static-home -->/,
-      `${homeHero(t,labels)}
-      <div class="site-width home-content">
-        <section class="panel composer static-composer" aria-labelledby="static-dream-title">
-          <div class="composer-heading"><span class="section-icon" aria-hidden="true">✎</span><div><h2 id="static-dream-title">${escape(labels.text18)}</h2><p>${escape(labels.text19)}</p></div></div>
-          ${localPreview && !livePreview ? lotteryChoice(code,key=>locale[key],escape,code==='ko'?'lotto645':'powerball') : ''}
-          <p>${t('꿈 해몽에는 JavaScript가 필요해요. 아래에서 꿈 해몽 사전을 둘러볼 수 있어요.','Dream readings require JavaScript. You can still explore the dream dictionary below.')}</p>
-        </section>
+      `${dashboardHome(code,{stats:homeStats(code),staticPage:true})}
+      <div class="site-width home-content mm-editorial">
         ${popularReadings(code)}
-        ${homeStats(code)}
+        <noscript><p>${t('꿈 해몽에는 JavaScript가 필요해요. 아래에서 꿈 해몽 사전을 둘러볼 수 있어요.','Dream readings require JavaScript. You can still explore the dream dictionary below.')}</p></noscript>
         <section class="popular" id="dictionary">
           <details><summary>${escape(locale.dictionary)}</summary><p><a href="${hubPath}">${t('꿈 해몽 사전 전체 보기','Browse the dream dictionary')}</a></p><ul>${links}</ul></details>
           <details><summary>${escape(locale.lottery)}</summary><p>${t('공식 추첨 번호와 발급 번호의 비교 결과는 JavaScript를 켜면 확인할 수 있어요. 번호 일치 기록은 실제 복권 당첨을 증명하지 않아요.','Enable JavaScript to see official draw numbers and number matches. A recorded match does not prove a lottery prize.')}</p><a href="/${code}/about/">${t('번호 비교 방식 안내','How number matching works')}</a></details>
@@ -280,7 +276,7 @@ for(const [code,locale] of Object.entries(languages)){
   const manifest={
     id:'/', name:'몽몽이 MONGMONG AI', short_name:'몽몽이', lang:code,
     description:locale.description, start_url:`/${code}/`, scope:'/', display:'standalone',
-    theme_color:'#090b14', background_color:'#090b14',
+    theme_color:'#faf9f7', background_color:'#faf9f7',
     related_applications:[{platform:'webapp',id:origin+'/',url:origin+'/manifest-'+code+'.webmanifest'}],
     icons:[
       {src:'/pwa/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},

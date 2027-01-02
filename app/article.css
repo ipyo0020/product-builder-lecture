@@ -110,3 +110,24 @@ main > .share-block {
   .worksheet-print-note { display:block; white-space:pre-wrap; overflow-wrap:anywhere; min-height:3rem; border-bottom:1px solid #999; }
   .worksheet-step { break-inside:avoid; }
 }
+
+/* Light reading surfaces shared with the Mongmong dashboard. */
+@media screen {
+ :root{color-scheme:light;background:#faf9f7;color:#292344}
+ body{background:#faf9f7}
+ article,.dictionary-hub section,.related-dreams,main>.share-block{background:#fff;border-color:#e9e5ed;border-radius:24px}
+ a,.supplementary-dictionary summary{color:#6447b0}
+ a:focus-visible{outline-color:#9877dc}
+ .article-cta,.dream-worksheet button{background:#6447b0;border-color:#6447b0;color:white;min-height:44px;box-sizing:border-box}
+ .symbol-article header{background:radial-gradient(ellipse at top,#eee7fa,transparent 75%);border-color:#e9e5ed}
+ .symbol-article header span,.dictionary-hub h2,.related-dreams h2,.symbol-lead,.lab h2,.lab small,.worksheet-step h2,.dream-scenarios h3::before{color:#6447b0}
+ .symbol-article header p,.dream-scenarios p,.lab article header p,.lab-grid span,.editorial-note,.supplementary-dictionary p,.worksheet-example{color:#666077}
+ .symbol-article .folk,.lab-tags a{background:#f5f2f9}
+ .lab article header,.dream-scenarios>div,.editorial-note,.reading-nav{border-color:#e9e5ed}
+ .lab-grid a{background:#fff;border-color:#e9e5ed}
+ .lab-grid a:hover{border-color:#a887db;background:#f8f5ff}
+ .lab-grid strong{color:#292344}
+ .worksheet-step textarea{background:#fff;color:#292344;border-color:#c9bfd7}
+ .page-breadcrumbs li+li::before{color:#81798d}
+ .reading-nav a{min-height:44px;display:inline-flex;align-items:center}
+}

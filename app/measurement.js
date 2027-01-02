@@ -2,7 +2,7 @@ import {siteOrigin} from './site.js';
 
 const actions = new Set(['dream_start','dream_complete','lucky_number_issued',
   'dream_card_share','pwa_install','push_subscribe','dictionary_use']);
-const screens = new Set(['home','result','hall','lottery','dream-square','dictionary','info']);
+const screens = new Set(['home','records','result','hall','lottery','dream-square','dictionary','info']);
 let previous = '';
 let fields;
 
@@ -54,3 +54,4 @@ export function screenView() {
   }
   return true;
 }
+
