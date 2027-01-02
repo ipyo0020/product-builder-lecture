@@ -87,3 +87,22 @@
 .life-period small,.life-period strong { display:block; }
 .life-period strong{color:#e6d0a9;font-size:.88rem;}
 .life-period p{font-size:.85rem;}
+.saju-result-nav { display:flex; flex-wrap:wrap; gap:.5rem; margin:0 0 1rem; }
+.saju-result-nav a { flex:1 1 auto; padding:.52rem .6rem; border:1px solid #5b4c73; border-radius:.55rem; text-align:center; text-decoration:none; font-weight:650; font-size:.84rem; color:#f6e5c7; background:#211e33; }
+.saju-result-nav a:hover,.saju-result-nav a:focus-visible { background:#3b3051; outline-offset:2px; }
+.saju-main [id^="saju-"] { scroll-margin-top:1rem; }
+.profile-strengths { margin-top:.75rem; }
+.saju-section .life-source { font-size:.82rem; color:#c9b6e8; }
+.saju-detail-fields { margin:.75rem 0 0; display:grid; gap:.5rem; }
+.saju-detail-fields > div { border-top:1px solid #403b52; padding:.6rem 0 .15rem; }
+.saju-detail-fields dt { font-size:.88rem; font-weight:700; color:#f0d59e; }
+.saju-detail-fields dd { color:#e1dbea; margin:.18rem 0 0; line-height:1.65; font-size:.94rem; overflow-wrap:anywhere; }
+.saju-current-period { background:#27213a; border:1px solid #59456f; border-radius:.65rem; padding:.75rem; margin:.85rem 0; }
+.saju-current-period strong,.life-calendar { color:#f0d5a1; }
+.saju-life-stage .life-calendar { font-size:.85rem; color:#e7c98f; margin:.2rem 0 .8rem; }
+.life-period summary { cursor:pointer; list-style:none; position:relative; padding-right:1.25rem; }
+.life-period summary::after { content:'＋'; position:absolute; right:.1rem; top:1rem; color:#eac98a; }
+.life-period[open] summary::after { content:'−'; }
+.life-period summary span { display:block; color:#bdb0d0; font-size:.78rem; }
+.life-period.active-period { border-left-color:#dfbd7e; }
+.saju-luck .luck-active { border-color:#e8c68a; background:#33283f; }

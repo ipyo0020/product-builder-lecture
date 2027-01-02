@@ -727,8 +727,9 @@ async function testReadings(browser){
       assert.equal(await page.locator('.saju-life-stage[data-stage="later-life"] h3').textContent(),'노년기');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.equal(await page.locator('#optional-analytics,script[src*="analytics"],.display-ad').count(),0);
-      await page.locator('.saju-month summary').first().click();
-      assert.equal(await page.locator('.saju-month[open]').count(),1);
+      if(await page.locator('.saju-month').first().getAttribute('open')===null)await page.locator('.saju-month summary').first().click();
+      assert.ok(await page.locator('.saju-month').first().locator('p').count()>=4);
+      assert.equal(await page.locator('.saju-month').first().getAttribute('open'),'');
       await page.reload();
       await page.locator('.saju-chart').waitFor();
       assert.equal(await page.locator('#saju-loader').isVisible(),false);
@@ -736,6 +737,25 @@ async function testReadings(browser){
       await page.locator('#saju-delete').click();
       await page.locator('#saju-form').waitFor();
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('mongmong-saju-session-v1')),null);
+      // Verify the actual rendered future-only timeline using a 46-47 year-old
+      // test profile; both current and remaining life bands must be age-specific.
+      await page.locator('#saju-date').fill('19800514');
+      await page.locator('#saju-time').fill('10:30');
+      await page.locator('input[name="direction"][value="male"]').check();
+      await page.locator('#saju-form button[type="submit"]').click();
+      await page.locator('.saju-chart').waitFor();
+      assert.equal(await page.locator('.saju-life-stage').count(),3);
+      assert.equal(await page.locator('.saju-life-stage').first().getAttribute('data-stage'),'midlife');
+      assert.match(await page.locator('.life-now').textContent(),/현재 만 4[5-9]세/);
+      assert.equal(await page.locator('.saju-life-stage[aria-current="step"]').count(),1);
+      assert.ok(await page.locator('.life-period.active-period').count()===1);
+      assert.equal(await page.locator('.saju-life-stage[data-stage="childhood"]').count(),0);
+      assert.ok(await page.locator('.saju-detail-fields dt').count()>12);
+      assert.ok(await page.locator('.saju-insights').last().textContent().then(s=>s.length>350));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.locator('#saju-delete').click();
+      await page.locator('#saju-form').waitFor();
+
       await page.locator('input[name="calendar"][value="lunar"]').check();
       await page.locator('#saju-leap').check();
       await page.locator('#saju-date').fill('20250601');
